@@ -375,6 +375,30 @@
     return preview("Магазин", shops) + preview("В чеке", products);
   }
 
+  function renderOperationNote(value, query) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (/^https?:\/\/[^\s\\]+$/i.test(text)) {
+      try {
+        const url = new URL(text);
+        if (!url.username && !url.password) {
+          const { matches } = window.App.search;
+          const showFull = query && matches(text, query) && !matches(url.host, query);
+          return `<a class="operation-comment-link" href="${escapeHtml(url.href)}" title="${escapeHtml(text)}" target="_blank" rel="noopener noreferrer">${highlightText(showFull ? text : url.host, query)} ${window.App.icons.svg("external")}</a>`;
+        }
+      } catch {
+        // An incomplete address is still a readable note.
+      }
+    }
+    return `<span class="operation-comment-text">${highlightText(text, query)}</span>`;
+  }
+
+  function renderOperationComment(item, query, receiptPreview = renderReceiptSearchMatches(item, query)) {
+    const note = renderOperationNote(item.note, query);
+    const tags = window.App.purchaseTags.chips(window.App.purchaseTags.all(item));
+    return `<div class="operation-comment">${[note, tags, receiptPreview].filter(Boolean).join(" ")}</div>`;
+  }
+
   function createOperationRow(item, options = {}) {
     const preview = options.preview === true;
     const compact = options.compact === true;
@@ -384,7 +408,7 @@
     const category = options.category || null;
     const kindClass = item.kind === "income" ? "income" : "expense";
     const kindText = core.kindLabel(item.kind);
-    const noteText = item.note || "";
+    const commentHtml = renderOperationComment(item, searchQuery);
     const hasReceiptItems = Array.isArray(item.receipt_items) && item.receipt_items.length > 0;
     const categories = Array.isArray(options.categories) && options.categories.length
       ? options.categories
@@ -407,7 +431,7 @@
         <td data-label="Тип"><span class="kind-pill kind-pill-${kindClass}">${highlightText(kindText, searchQuery)}</span></td>
         <td data-label="Категория">${categoryCellHtml}</td>
         <td data-label="Сумма">${formatOperationAmountHtml(item, kindClass)}</td>
-        <td class="mobile-note-cell" data-label="Комментарий">${highlightText(noteText, searchQuery)} ${window.App.purchaseTags.chips(window.App.purchaseTags.all(item))}${renderReceiptSearchMatches(item, searchQuery)}</td>
+        <td class="mobile-note-cell" data-label="Комментарий">${commentHtml}</td>
       `;
       row.dataset.item = JSON.stringify(item);
       row.dataset.operationRowId = String(item.id);
@@ -427,7 +451,7 @@
         <td><span class="kind-pill kind-pill-${kindClass}">${highlightText(kindText, searchQuery)}</span></td>
         <td>${previewCategoryCellHtml}</td>
         <td>${formatOperationAmountHtml(item, kindClass)}</td>
-        <td>${highlightText(noteText, searchQuery)} ${window.App.purchaseTags.chips(window.App.purchaseTags.all(item))}${renderReceiptSearchMatches(item, searchQuery)}</td>
+        <td class="mobile-note-cell">${commentHtml}</td>
         <td><span class="muted-small">—</span></td>
       `;
       row.classList.add("preview-row");
@@ -453,7 +477,7 @@
       <td data-label="Категория">${contextChipsHtml ? `<div class="operation-category-stack">${categoryHtml}${contextChipsHtml}</div>` : categoryHtml}</td>
       <td data-label="Чек" class="operation-receipt-chip-cell">${receiptCellHtml}</td>
       <td data-label="Сумма">${formatOperationAmountHtml(item, kindClass)}</td>
-      <td class="mobile-note-cell" data-label="Комментарий">${highlightText(noteText, searchQuery)} ${window.App.purchaseTags.chips(window.App.purchaseTags.all(item))}${renderReceiptSearchMatches(item, searchQuery)}</td>
+      <td class="mobile-note-cell" data-label="Комментарий">${commentHtml}</td>
       <td class="mobile-actions-cell table-kebab-cell" data-label="Действия">
         <div class="record-icon-actions">${menuItems}</div>
       </td>
@@ -482,7 +506,6 @@
         : "Операция";
     const title = item?.title || "Событие";
     const subtitle = item?.subtitle || "";
-    const noteText = item?.note || "";
     const eventTone = sourceKind === "debt"
       ? (flowDirection === "inflow" ? "positive" : "negative")
       : sourceKind === "fx"
@@ -584,7 +607,7 @@
       <td data-label="Контекст">${categoryCellHtml}</td>
       <td data-label="Источник">${sourceCellHtml}</td>
       <td data-label="Сумма">${formatFlowAmountHtml(item)}</td>
-      <td class="mobile-note-cell" data-label="Комментарий">${highlightText(noteText, searchQuery)} ${window.App.purchaseTags.chips(window.App.purchaseTags.all(item))}${receiptPreview}</td>
+      <td class="mobile-note-cell" data-label="Комментарий">${renderOperationComment(item, searchQuery, receiptPreview)}</td>
       <td class="mobile-actions-cell table-kebab-cell" data-label="Действия">
         ${menuItems ? `<div class="record-icon-actions">${menuItems}</div>` : "<span class='muted-small'>—</span>"}
       </td>

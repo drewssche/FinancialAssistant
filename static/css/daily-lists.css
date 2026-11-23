@@ -25,6 +25,32 @@
 #operationsSection .table-kebab-cell { width: auto; }
 #operationsSection .operations-table td { vertical-align: middle; }
 #operationsSection .operations-table th:last-child { min-width: 146px; }
+#operationsSection .operations-table .category-chip-list { max-width: 100%; }
+#operationsSection .operations-table .category-chip-text { white-space: normal; }
+.operation-comment {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.operation-comment-text { white-space: pre-line; }
+.operation-comment-link { color: inherit; text-decoration: underline; text-underline-offset: .18em; }
+.operation-comment-link:hover, .operation-comment-link:focus-visible { color: var(--accent); }
+.operation-comment-link .action-icon { display: inline-block; width: .9em; height: .9em; vertical-align: -.08em; }
+@media (min-width: 641px) {
+  #operationsSection .table-wrap { container-type: inline-size; }
+  #operationsSection .operations-table .mobile-note-cell { width: 28%; }
+  /* Size the column independently of the text while letting the row grow in height. */
+  #operationsSection .operations-table .operation-comment { contain: inline-size; }
+  @container (max-width: 52rem) {
+    #operationsSection .operations-table :is(th, td) { padding-inline: var(--space-1); }
+    #operationsSection .operations-table td[data-label="Контекст"] { white-space: normal; }
+    #operationsSection .operations-table .mobile-note-cell { width: 24%; }
+    #operationsSection .operations-table th:last-child { width: 20%; min-width: 0; }
+    #operationsSection .record-icon-actions { min-width: 0; }
+  }
+}
 /* Plans: explicitly labelled summary and a single date per record. */
 #plansSection .plans-kpi-shell { margin: 8px 0 14px; }
 #plansSection .plans-financial-kpi-card { padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-start; }

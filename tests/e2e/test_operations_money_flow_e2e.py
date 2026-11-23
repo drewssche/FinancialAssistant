@@ -1096,6 +1096,66 @@ def test_search_shows_receipt_shop_once_and_one_reset(static_server_url, page_wi
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize(("page_with_money_flow_api_mock", "width"), [
+    ("desktop", 1440), ("desktop", 820), ("phone", 390),
+], indirect=["page_with_money_flow_api_mock"])
+def test_journal_long_comments_keep_columns_and_links(static_server_url, page_with_money_flow_api_mock, width, tmp_path):
+    page = page_with_money_flow_api_mock
+    page.set_viewport_size({"width": width, "height": 900})
+    expect = sync_api.expect
+    url = "https://shop.example/product/" + "cable-adapters-" * 9 + "sku-1895/?color=black&size=1"
+    note = "Кабель для поездок. " * 7 + "\nНомер заказа <" + "1234567890" * 9 + ">"
+    common = {"source_kind": "operation", "flow_direction": "outflow", "event_date": "2026-11-23",
+              "currency": "BYN", "base_currency": "BYN", "original_amount": "15.87", "amount": "15.87",
+              "category_name": "Электроника и аксессуары", "note": "Заказ"}
+    items = [{**common, "id": f"operation:{i}", "source_id": i} for i in (1, 2)]
+    items[0]["receipt_items"] = [{"name": "Кабель", "shop_name": "Магазин",
+                                  "category_name": common["category_name"], "quantity": "1", "unit_price": "15.87",
+                                  "line_total": "15.87"}]
+    items[0]["tags"] = ["поездки"]
+    page.route("**/api/v1/operations/money-flow?*", lambda route: route.fulfill(
+        json={"items": items, "total": len(items), "page": 1, "page_size": 20},
+    ))
+    _open_app(page, static_server_url)
+    if page.locator("#mobileNavToggleBtn").is_visible():
+        page.locator("#mobileNavToggleBtn").click()
+    page.locator("button[data-section='operations']").click()
+    row = page.locator("#operationsBody [data-operation-row-id='1']")
+    other_note = page.locator("#operationsBody [data-operation-row-id='2'] .mobile-note-cell")
+    expect(other_note).to_have_text("Заказ")
+    page.evaluate("document.fonts.ready")
+    widths = "tr => Array.from(tr.cells, cell => cell.getBoundingClientRect().width)"
+    before = row.evaluate(widths)
+
+    items[0]["note"], items[1]["note"] = url, note
+    page.locator("#operationsSourceTabs [data-operations-source='operation']").click()
+    link = row.get_by_role("link", name="shop.example", exact=True)
+    expect(link).to_have_attribute("href", url)
+    expect(link).to_have_attribute("title", url)
+    expect(row.get_by_role("button", name="#поездки")).to_be_visible()
+    text = other_note.locator(".operation-comment-text")
+    assert text.text_content() == note
+    assert text.evaluate("el => el.getClientRects().length > 2")
+    assert row.evaluate(widths) == pytest.approx(before, abs=1)
+    assert other_note.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    table_wrap = page.locator("#operationsSection .table-wrap")
+    assert table_wrap.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    table_wrap.screenshot(path=tmp_path / f"journal-notes-{width}.png", scale="css")
+
+    page.context.route("https://shop.example/**", lambda route: route.fulfill(body="Товар"))
+    with page.expect_popup() as opened:
+        link.click()
+    opened.value.wait_for_url(url)
+    opened.value.close()
+    expect(page.locator("#editModal")).to_be_hidden()
+    page.locator("#filterQ").fill("sku-1895")
+    matched_link = row.get_by_role("link")
+    expect(matched_link.locator("mark")).to_have_text("sku-1895")
+    expect(matched_link).to_have_attribute("href", url)
+    assert table_wrap.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+
+
+@pytest.mark.e2e
 @pytest.mark.parametrize("page_with_money_flow_api_mock", ["desktop", "phone"], indirect=True)
 def test_historical_card_expense_keeps_receipt_currency_in_editor(static_server_url, page_with_money_flow_api_mock):
     page = page_with_money_flow_api_mock
