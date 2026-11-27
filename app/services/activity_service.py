@@ -38,7 +38,7 @@ class ActivityService:
         "item_brand": "Бренд",
         "item_source": "Источник",
         "currency_trade": "Валютная сделка",
-        "currency_portfolio": "Валютный портфель",
+        "currency_portfolio": "Курсы и обмены",
         "work_payment_link": "Связь выплаты",
     }
     ENUM_LABELS = {
@@ -378,8 +378,8 @@ class ActivityService:
         entity_id = int(row.entity_id)
         if entity_type == "currency_portfolio":
             return {
-                "entity_label": "Валютный портфель",
-                "entity_summary": "Курсы, позиции и валютные сделки",
+                "entity_label": "Курсы и обмены",
+                "entity_summary": "Курсы валют и записанные обмены",
                 "entity_exists": True,
                 "available_actions": ["open"],
             }

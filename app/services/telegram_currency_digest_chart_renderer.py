@@ -41,16 +41,12 @@ class CurrencyDigestChartPanel:
     currency: str
     display_label: str
     series: Sequence[CurrencyDigestChartSeries]
-    position_summary: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class TelegramCurrencyDigestChartPayload:
     as_of: date
     panels: Sequence[CurrencyDigestChartPanel]
-    base_currency: str = "BYN"
-    total_current_value: Decimal | None = None
-    total_result_value: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,8 +67,6 @@ class TelegramCurrencyDigestChartRenderer:
     _TEXT = "#F1F5F9"
     _MUTED = "#91A4BF"
     _GRID = "#24344B"
-    _POSITIVE = "#58D6A2"
-    _NEGATIVE = "#FB7185"
     _SERIES_STYLES: dict[CurrencyDigestChartSeriesKind, _SeriesStyle] = {
         "nbrb": _SeriesStyle(color="#A7B7D3", dashed=True),
         "bank_buy": _SeriesStyle(color="#5EEAD4"),
@@ -96,8 +90,6 @@ class TelegramCurrencyDigestChartRenderer:
         self._fonts = {
             "title": self._load_font(bold_path, 44, bold=True),
             "subtitle": self._load_font(regular_path, 23),
-            "summary_label": self._load_font(regular_path, 18),
-            "summary_value": self._load_font(bold_path, 30, bold=True),
             "panel_title": self._load_font(bold_path, 28, bold=True),
             "metric_label": self._load_font(regular_path, 16),
             "metric_value": self._load_font(bold_path, 21, bold=True),
@@ -113,7 +105,6 @@ class TelegramCurrencyDigestChartRenderer:
         period_start = payload.as_of - timedelta(days=6)
 
         self._draw_header(draw, payload=payload, period_start=period_start)
-        self._draw_summary(draw, payload=payload)
         self._draw_panels(draw, payload=payload, period_start=period_start)
         self._draw_footer(draw, payload=payload, period_start=period_start)
 
@@ -153,55 +144,6 @@ class TelegramCurrencyDigestChartRenderer:
             fill="#C8D6EA",
         )
 
-    def _draw_summary(self, draw: ImageDraw.ImageDraw, *, payload: TelegramCurrencyDigestChartPayload) -> None:
-        draw.rounded_rectangle(
-            (56, 158, 1024, 274),
-            radius=24,
-            fill=self._CARD,
-            outline=self._CARD_BORDER,
-            width=2,
-        )
-        self._draw_summary_metric(
-            draw,
-            x=84,
-            label="Текущая оценка портфеля",
-            value=payload.total_current_value,
-            suffix=payload.base_currency,
-            color=self._TEXT,
-        )
-        draw.line((540, 181, 540, 250), fill=self._CARD_BORDER, width=2)
-        result = self._decimal(payload.total_result_value)
-        result_color = self._POSITIVE if result is not None and result >= 0 else self._NEGATIVE
-        self._draw_summary_metric(
-            draw,
-            x=574,
-            label="Итоговый результат",
-            value=result,
-            suffix=payload.base_currency,
-            color=result_color,
-            signed=True,
-        )
-
-    def _draw_summary_metric(
-        self,
-        draw: ImageDraw.ImageDraw,
-        *,
-        x: int,
-        label: str,
-        value: Decimal | None,
-        suffix: str,
-        color: str,
-        signed: bool = False,
-    ) -> None:
-        draw.text((x, 181), label, font=self._fonts["summary_label"], fill=self._MUTED)
-        numeric = self._decimal(value)
-        if numeric is None:
-            value_text = "Нет данных"
-            color = self._MUTED
-        else:
-            value_text = self._format_decimal(numeric, places=2, signed=signed) + f" {suffix}"
-        draw.text((x, 216), value_text, font=self._fonts["summary_value"], fill=color)
-
     def _draw_panels(
         self,
         draw: ImageDraw.ImageDraw,
@@ -213,10 +155,10 @@ class TelegramCurrencyDigestChartRenderer:
         if not panels:
             self._draw_empty_state(draw)
             return
-        available_height = 916
+        available_height = 1090
         gap = 18
-        panel_height = min(292, int((available_height - gap * (len(panels) - 1)) / len(panels)))
-        top = 296
+        panel_height = (available_height - gap * (len(panels) - 1)) // len(panels)
+        top = 158
         for panel in panels:
             self._draw_panel(
                 draw,
@@ -228,11 +170,11 @@ class TelegramCurrencyDigestChartRenderer:
             top += panel_height + gap
 
     def _draw_empty_state(self, draw: ImageDraw.ImageDraw) -> None:
-        box = (56, 296, 1024, 596)
+        box = (56, 158, 1024, 458)
         draw.rounded_rectangle(box, radius=24, fill=self._CARD, outline=self._CARD_BORDER, width=2)
         text = "За выбранный период данных о курсах пока нет"
         width = self._text_width(draw, text, self._fonts["empty"])
-        draw.text(((1080 - width) / 2, 418), text, font=self._fonts["empty"], fill=self._MUTED)
+        draw.text(((1080 - width) / 2, 290), text, font=self._fonts["empty"], fill=self._MUTED)
 
     def _draw_panel(
         self,
@@ -246,17 +188,6 @@ class TelegramCurrencyDigestChartRenderer:
         left, top, right, bottom = box
         draw.rounded_rectangle(box, radius=24, fill=self._CARD, outline=self._CARD_BORDER, width=2)
         draw.text((left + 26, top + 18), panel.display_label, font=self._fonts["panel_title"], fill=self._TEXT)
-        if panel.position_summary:
-            available = right - (left + 250) - 26
-            summary = self._ellipsize(draw, panel.position_summary, self._fonts["small"], available)
-            summary_width = self._text_width(draw, summary, self._fonts["small"])
-            draw.text(
-                (right - 26 - summary_width, top + 28),
-                summary,
-                font=self._fonts["small"],
-                fill=self._MUTED,
-            )
-
         series_by_kind = {series.kind: series for series in panel.series}
         metric_top = top + 63
         metric_left = left + 26
@@ -320,7 +251,7 @@ class TelegramCurrencyDigestChartRenderer:
             detail_parts.append(f"на {latest_day:%d.%m}")
         if len(available) >= 2:
             delta = latest_value - available[0][1]  # type: ignore[operator]
-            detail_parts.append(self._format_decimal(delta, places=4, signed=True))
+            detail_parts.append(f"{self._format_decimal(delta, places=4, signed=True)} за период")
         if detail_parts:
             detail = self._ellipsize(draw, " · ".join(detail_parts), self._fonts["small"], width)
             draw.text((x, y + 53), detail, font=self._fonts["small"], fill=self._MUTED)

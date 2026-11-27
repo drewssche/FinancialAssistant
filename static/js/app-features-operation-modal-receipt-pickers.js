@@ -252,8 +252,7 @@
       return selectedSourceId ? null : (offers.length === 1 ? offers[0] : null);
     }
 
-    function receiptProductPresentation(product, shopName = "", sourceId = null) {
-      const offer = receiptProductOfferForSource(product, shopName, sourceId);
+    function receiptProductPresentation(product, shopName = "", sourceId = null, offer = receiptProductOfferForSource(product, shopName, sourceId)) {
       return {
         ...offer,
         ...product,
@@ -323,6 +322,33 @@
       )) || null;
     }
 
+    function receiptCodeSuggestions(product, query, shopName, sourceId) {
+      const variants = product.barcode_variants || [];
+      const offers = (product.offers || []).filter(offer => {
+        if (sourceId) return Number(offer.source_id) === Number(sourceId);
+        return !shopName || normalizeReceiptName(offer.shop_name || offer.source_name).toLowerCase() === normalizeReceiptName(shopName).toLowerCase();
+      });
+      const rows = [];
+      const add = (offer, variant, codes, barcode = false) => {
+        const rank = code => window.App.search.codeRank(code, query, barcode);
+        const code = codes.find(value => rank(value) === 0) || codes.find(value => rank(value) === 1);
+        if (code) rows.push({
+          ...receiptProductPresentation(product, shopName, sourceId, offer),
+          matched_code: code, code_rank: rank(code), matched_variant: variant,
+        });
+      };
+      for (const variant of variants) {
+        if (!variant.codes.some(code => window.App.search.codeRank(code, query, true) < 2)) continue;
+        const compatible = offers.filter(offer => (offer.barcodes || []).some(code => variant.codes.includes(code)));
+        for (const offer of compatible.length ? compatible : [null]) add(offer, variant, variant.codes, true);
+      }
+      for (const offer of offers) {
+        if (!variants.length) add(offer, null, offer.barcodes || [], true);
+        if (!rows.some(row => row.selected_offer === offer)) add(offer, null, offer.store_codes || []);
+      }
+      return rows;
+    }
+
     function getReceiptTemplateSuggestions(query, shopName = "", limit = 50, brandId = null, sourceId = null) {
       const normalized = normalizeReceiptName(query).toLowerCase();
       const selectedBrandId = brandId ? Number(brandId) : null;
@@ -336,22 +362,39 @@
         && (!selectedBrandId || Number(item.brand_id || 0) === selectedBrandId)
       ));
       const shopCi = normalizeReceiptName(shopName).toLowerCase();
-      const scopedTemplates = [...products, ...legacy.filter((item) => !shopCi || (item.shop_name_ci || "") === shopCi)];
+      const scopedLegacy = legacy.filter(item => sourceId ? Number(item.source_id) === Number(sourceId)
+        : !shopCi || (item.shop_name_ci || "") === shopCi);
+      const scopedTemplates = [...products, ...scopedLegacy];
       if (!normalized) {
         return limit > 0 ? scopedTemplates.slice(0, limit) : scopedTemplates;
       }
+      const byCode = (state.receiptProductHints || [])
+        .filter(item => !selectedBrandId || Number(item.brand_id) === selectedBrandId)
+        .flatMap(item => receiptCodeSuggestions(item, normalized, shopName, sourceId))
+        .concat(scopedLegacy.flatMap(item => {
+          const code = (item.store_codes || []).find(value => window.App.search.codeRank(value, normalized) === 0)
+            || (item.store_codes || []).find(value => window.App.search.codeRank(value, normalized) === 1);
+          return code ? [{ ...item, matched_code: code, code_rank: window.App.search.codeRank(code, normalized), selected_offer: item }] : [];
+        }))
+        .sort((a, b) => a.code_rank - b.code_rank);
       const matches = scopedTemplates
         .filter((item) => (window.App.search.matches(item.name_ci, normalized) || item.tags?.some(tag => window.App.search.matches("#" + tag, normalized))))
+        .filter(item => !byCode.some(hit => hit.product_id === item.product_id && hit.id === item.id))
         .sort((a, b) => window.App.search.compare(query, a.name_ci, b.name_ci)
           || Number(window.App.search.normalize(b.name_ci).startsWith(window.App.search.normalize(query)))
           - Number(window.App.search.normalize(a.name_ci).startsWith(window.App.search.normalize(query))));
-      return limit > 0 ? matches.slice(0, limit) : matches;
+      const results = [...byCode, ...matches];
+      return limit > 0 ? results.slice(0, limit) : results;
     }
 
     function getReceiptScanSuggestions(query, shopName = "", limit = 6) {
       const search = window.App.search;
       const candidates = getReceiptTemplateSuggestions("", shopName, 0);
       if (!query.trim()) return candidates.slice(0, limit);
+      const byCode = (state.receiptProductHints || []).flatMap(item => receiptCodeSuggestions(item, query, shopName))
+        .sort((a, b) => a.code_rank - b.code_rank);
+      const codeHits = byCode.map(item => ({ ...item, scan_match: { exact: item.code_rank === 0 } }));
+      if (byCode[0]?.code_rank === 0 || (byCode.length && /\d/.test(query) && !/\s/.test(query))) return codeHits.slice(0, limit);
       // Extra receipt words must not dilute a useful keyword match. Numbers,
       // packaging and generic processing terms cannot establish product identity.
       const clean = value => search.normalize(value).replace(/[aceopxykmthb]/g, c => ({a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',m:'м',t:'т',h:'н',b:'в'})[c]);
@@ -379,7 +422,7 @@
       for(const r of records)for(const word of new Set(r.aliases.flatMap(a=>a.words.map(stem))))frequency.set(word,(frequency.get(word)||0)+1);
       const variants=search.variants(query).map(v=>({raw:v,words:tokens(v)})).filter(v=>v.words.length);
       const queryMeasures=measures(query);
-      return records.map(r=>{
+      const named = records.map(r=>{
         let best={score:0,words:[],exact:false,sizeConflict:false};
         for(const alias of r.aliases)for(const variant of variants){
           const hits=new Map();
@@ -406,6 +449,7 @@
         return {...r,...best};
       }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,limit)
         .map(r=>({...r.item,scan_match:{words:r.words,exact:r.exact,sizeConflict:r.sizeConflict}}));
+      return [...named, ...codeHits.filter(hit => !named.some(item => item.product_id === hit.product_id))].slice(0, limit);
     }
 
     function getReceiptBrandSuggestions(query = "") {
@@ -546,6 +590,7 @@
         source_image_id: item.source_image_id || null,
         last_category_id: item.last_category_id ? Number(item.last_category_id) : null,
         latest_unit_price: Number(item.latest_unit_price || 0) || 0,
+        ...("store_codes" in item ? {store_codes: item.store_codes, barcodes: item.barcodes || []} : {}),
         ...("catalog_price" in item ? {catalog_price: item.catalog_price} : {}),
         ...("last_purchase_price" in item ? {last_purchase_price: item.last_purchase_price} : {}),
       };
@@ -689,7 +734,7 @@
 
     function receiptProductSourcesLabel(item) {
       const sources = new Map();
-      const offers = item.product_id ? (item.offers || []) : [item];
+      const offers = item.matched_code && item.selected_offer ? [item.selected_offer] : item.product_id ? (item.offers || []) : [item];
       for (const offer of offers) {
         const name = normalizeReceiptName(offer.source_name || offer.shop_name || "");
         if (!name) continue;
@@ -706,7 +751,7 @@
       const suggestionsHtml = suggestions.map((item) => {
         const price = item.last_purchase_price || item.catalog_price;
         return `
-        <button type="button" class="chip-btn receipt-template-suggestion" ${item.product_id ? `data-receipt-product-id="${item.product_id}"` : `data-receipt-template-id="${item.id}"`} data-receipt-item-id="${draftId}" title="${escHtml(item.name)}">
+        <button type="button" class="chip-btn receipt-template-suggestion" ${item.product_id ? `data-receipt-product-id="${item.product_id}"` : `data-receipt-template-id="${item.id}"`} data-receipt-item-id="${draftId}" ${item.matched_code ? `data-code-offer="${Number(item.selected_offer?.id || 0)}" data-code-variant="${Number(item.matched_variant?.id || 0)}"` : ""} title="${escHtml(item.name)}">
           ${window.App.getRuntimeModule?.("catalog-media")?.renderThumb?.(item.product_image_id || item.image_id, { kind: "item", size: "picker", alt: item.name, fallback: String(item.name || "П").slice(0, 1) }) || ""}
           <span class="receipt-template-suggestion-main">
             <span class="receipt-template-suggestion-name">${core.highlightText?.(item.name, query) || escHtml(item.name)}</span>
@@ -714,6 +759,7 @@
               ${item.brand_name ? `<span class="receipt-template-suggestion-brand">${renderReceiptBrandChip(item)}</span>` : ""}
               ${showPrices && price?.currency && Number(price.amount) > 0 ? `<span>${core.formatMoney(price.amount, {currency: price.currency})}</span>` : ""}
               <span class="receipt-template-suggestion-sources">${escHtml(receiptProductSourcesLabel(item))}</span>
+              ${item.matched_code ? `<span>${core.highlightText?.(item.matched_code, query) || escHtml(item.matched_code)}</span>` : ""}
               ${item.scan_match?.sizeConflict ? "<span>Другая фасовка</span>" : ""}
             </span>
           </span>
@@ -729,7 +775,7 @@
       picker.innerHTML = `<div class="receipt-product-options">${suggestionsHtml || (!createHtml ? `<span class="muted-small receipt-picker-empty">${escHtml(emptyText)}</span>` : "")}</div>${createHtml ? `<div class="receipt-product-create-footer">${createHtml}</div>` : ""}`;
     }
 
-    function renderReceiptNamePickerForRow(rowNode, rowItem, query) {
+    function renderReceiptNamePickerForRow(rowNode, rowItem, query, loadRemote = true) {
       if (!rowNode || !rowItem) {
         return;
       }
@@ -752,32 +798,25 @@
           return;
         }
       }
+      const known = Boolean(exact) || suggestions.some(item => item.code_rank === 0);
       if (badge) {
-        badge.classList.toggle("hidden", Boolean(exact));
+        badge.classList.toggle("hidden", known);
       }
-      renderReceiptProductOptions(picker, {suggestions, query: normalizedQuery, draftId: rowItem.draft_id, allowCreate: !exact});
+      renderReceiptProductOptions(picker, {suggestions, query: normalizedQuery, draftId: rowItem.draft_id, allowCreate: !known});
       pickerUtils.setPopoverOpen(picker, true, {
         owners: [rowNode, rowNode.querySelector(".receipt-name-cell")],
         outsideScopes: [rowNode.querySelector(".receipt-name-cell")],
         onClose: hideAllReceiptPickers,
       });
-      receiptUiState.activePicker = { draft_id: Number(rowItem.draft_id), field: "name", mode: getReceiptModeFromNode(rowNode) };
-      if (normalizedQuery && !exact && suggestions.length < 50) {
+      const active = { draft_id: Number(rowItem.draft_id), field: "name", mode: getReceiptModeFromNode(rowNode) };
+      receiptUiState.activePicker = active;
+      if (loadRemote && normalizedQuery && !known && suggestions.length < 50) {
         Promise.all([loadReceiptTemplates(normalizedQuery), loadReceiptProducts(normalizedQuery).catch(() => [])])
           .then(([items, products]) => {
-            const prevCount = Array.isArray(state.receiptTemplateHints) ? state.receiptTemplateHints.length : 0;
-            const prevProductCount = Array.isArray(state.receiptProductHints) ? state.receiptProductHints.length : 0;
+            if (receiptUiState.activePicker !== active || picker.classList.contains("hidden")) return;
             mergeReceiptTemplateHints(items);
             rebuildReceiptProductHints(products);
-            const active = receiptUiState.activePicker;
-            if (
-              active?.field === "name"
-              && Number(active.draft_id) === Number(rowItem.draft_id)
-              && !picker.classList.contains("hidden")
-              && (state.receiptTemplateHints.length !== prevCount || state.receiptProductHints.length !== prevProductCount)
-            ) {
-              renderReceiptNamePickerForRow(rowNode, rowItem, query);
-            }
+            renderReceiptNamePickerForRow(rowNode, rowItem, query, false);
           })
           .catch(() => {});
       }
@@ -867,6 +906,7 @@
       const ownerId = state.currentUserId;
       const params = new URLSearchParams({ page_size: "100" });
       if (normalized) params.set("q", normalized);
+      if (resource === "catalog-products") params.set("include_identifiers", "true");
       let complete = true;
       let pages = 1;
       const items = [];

@@ -278,9 +278,9 @@ def page_with_currency_pagination_api_mock():
                             "point_date": "2026-03-27",
                             "book_value": "0.00",
                             "current_value": "0.00",
-                            "unrealized_result_value": "0.00",
-                            "realized_result_value": "0.00",
-                            "total_result_value": "0.00",
+                            "unrealized_result_value": "47.53",
+                            "realized_result_value": "5.00",
+                            "total_result_value": "52.53",
                         },
                     ],
                 },
@@ -483,6 +483,12 @@ def test_quotes_and_exchange_journal_are_independent(static_server_url, page_wit
     page.locator("#currencyResultDetails summary").click()
     page.wait_for_function("document.querySelector('#currencyExchangeResult').textContent.includes('обменов')")
     assert any("/performance/history" in url for _, url in calls)
+    chart = page.locator("#currencyPerformanceChart")
+    chart.locator('[data-currency-performance-index="1"] rect').dispatch_event("mousemove")
+    tooltip = chart.locator("..").locator(".analytics-chart-tooltip")
+    sync_api.expect(tooltip).to_contain_text("Результат продаж")
+    sync_api.expect(tooltip).to_contain_text("5,00")
+    sync_api.expect(chart).not_to_contain_text("52,53")
     page.locator("#currencyTradesPeriod").select_option("all_time")
     sync_api.expect(page.locator("#currencyTradesBody")).to_contain_text("Купил")
     sync_api.expect(page.get_by_role("button", name="Записать обмен")).to_have_count(1)

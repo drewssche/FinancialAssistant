@@ -15,7 +15,7 @@
     item_template: "позиции каталога",
     catalog_product: "товара",
     currency_trade: "валютной сделки",
-    currency_portfolio: "валютного портфеля",
+    currency_portfolio: "курсов и обменов",
     work_payment_link: "связи выплаты",
   };
 

@@ -6,9 +6,10 @@ from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.repositories.search import search_match, search_order
+from app.repositories.catalog_code_search import barcode_variants, matching_store_offers
 
 from app.db.models import (
-    CatalogProduct, CatalogVariant, CatalogVariantCode, CatalogOfferIdentity,
+    CatalogProduct,
     Category,
     CategoryGroup,
     ItemBrand,
@@ -100,6 +101,7 @@ class CatalogProductRepository:
         include_archived: bool,
         include_identifiers: bool = False,
     ) -> tuple[list[CatalogProduct], int]:
+        q = (q or "").strip()
         conditions = [CatalogProduct.user_id == user_id]
         if not include_archived:
             conditions.append(CatalogProduct.is_archived.is_(False))
@@ -120,20 +122,21 @@ class CatalogProductRepository:
                 offer_search_conditions.append(
                     OperationItemTemplate.is_archived.is_(False)
                 )
+            identifiers = []
+            if q and include_identifiers:
+                code_offers = select(OperationItemTemplate.product_id).where(
+                    OperationItemTemplate.user_id == user_id, OperationItemTemplate.is_archived.is_(False),
+                    OperationItemTemplate.id.in_(matching_store_offers(user_id, q, original_only=original_only)),
+                )
+                identifiers.append(CatalogProduct.id.in_(code_offers))
+                if q.isascii() and q.isdigit():
+                    variants = barcode_variants(user_id, q).subquery()
+                    identifiers.append(CatalogProduct.id.in_(select(variants.c.product_id)))
             return (
                 or_(
                     search_match(CatalogProduct.name, q, original_only=original_only),
                     search_match(CatalogProduct.tags, q, original_only=original_only),
-                    (or_(
-                        exists(select(CatalogVariantCode.id).join(CatalogVariant, CatalogVariant.id == CatalogVariantCode.variant_id).where(
-                            CatalogVariant.product_id == CatalogProduct.id, CatalogVariant.user_id == user_id,
-                            CatalogVariantCode.user_id == user_id, CatalogVariant.is_archived.is_(False),
-                            or_(search_match(CatalogVariantCode.code, q, original_only=original_only), CatalogVariantCode.gtin14 == str(q or '').strip().zfill(14)))),
-                        exists(select(CatalogOfferIdentity.template_id).join(OperationItemTemplate, OperationItemTemplate.id == CatalogOfferIdentity.template_id).where(
-                            OperationItemTemplate.product_id == CatalogProduct.id, OperationItemTemplate.user_id == user_id,
-                            CatalogOfferIdentity.user_id == user_id, OperationItemTemplate.is_archived.is_(False),
-                            search_match(CatalogOfferIdentity.retailer_code, q, original_only=original_only))),
-                    ) if include_identifiers else False),
+                    *identifiers,
                     exists(
                         select(ItemBrand.id).where(
                             ItemBrand.id == CatalogProduct.brand_id,

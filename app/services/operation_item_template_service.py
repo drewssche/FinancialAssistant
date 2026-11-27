@@ -16,6 +16,7 @@ from app.core.cache import (
 )
 from app.core.measurement import normalize_measurement
 from app.db.models import CatalogProduct, Category, OperationReceiptItem, PlanReceiptItem
+from app.repositories.catalog_code_search import page_identifiers
 from app.repositories.catalog_price_reference_repo import last_purchase_prices, offer_price_references
 from app.repositories.catalog_product_repo import CatalogProductRepository
 from app.repositories.item_brand_repo import ItemBrandRepository
@@ -74,7 +75,7 @@ class OperationItemTemplateService:
     ) -> tuple[list[dict], int]:
         cache_key = build_item_templates_cache_key(
             user_id=user_id,
-            view="list_with_purchase_currency",
+            view="list_with_search_codes",
             page=page,
             page_size=page_size,
             q=q,
@@ -90,6 +91,7 @@ class OperationItemTemplateService:
             q=q,
             brand_id=brand_id,
         )
+        _, codes = page_identifiers(self.db, user_id=user_id, products=[], offers=templates)
         template_ids = [item.id for item in templates]
         latest_prices = offer_price_references(self.db, user_id=user_id, template_ids=template_ids)
         purchases = last_purchase_prices(self.db, user_id=user_id, template_ids=template_ids)
@@ -103,6 +105,7 @@ class OperationItemTemplateService:
             payload.append(
                 {
                     "id": int(item.id),
+                    **codes[item.id],
                     "product_id": item.product_id,
                     "image_id": item.image_id,
                     "shop_name": item.shop_name,
@@ -961,6 +964,7 @@ class OperationItemTemplateService:
         return self._money(item["unit_price"])
 
     def _serialize_item_template(self, item) -> dict:
+        _, codes = page_identifiers(self.db, user_id=item.user_id, products=[], offers=[item])
         latest = offer_price_references(self.db, user_id=item.user_id, template_ids=[item.id]).get(item.id)
         purchase = last_purchase_prices(self.db, user_id=item.user_id, template_ids=[item.id]).get(item.id)
         brand_meta = self.brand_repo.brand_meta_for_templates(
@@ -998,6 +1002,7 @@ class OperationItemTemplateService:
             "latest_price_date": latest["recorded_at"] if latest else None,
             "catalog_price": latest,
             "last_purchase_price": purchase,
+            **codes[item.id],
         }
 
     def get_item_template(self, *, user_id: int, template_id: int) -> dict:

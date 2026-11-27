@@ -18,6 +18,7 @@ from app.core.cache import (
 from app.db.models import CatalogProduct, Category, ItemBrand, CatalogPackageReplacement, CatalogVariant, CatalogOfferIdentity
 from app.db.models.catalog_watch import CatalogWatch, CatalogOfferWatch, CatalogPriceEvent
 from app.repositories.catalog_price_reference_repo import last_purchase_prices, offer_price_references
+from app.repositories.catalog_code_search import page_identifiers
 from app.repositories.catalog_product_repo import CatalogProductRepository
 from app.repositories.catalog_measurement_repo import offer_measurements
 from app.repositories.operation_item_template_repo import (
@@ -122,6 +123,7 @@ class CatalogProductService:
                 user_id=user_id,
                 products=products,
                 include_archived_offers=include_archived,
+                include_identifiers=include_identifiers,
             ),
             total,
         )
@@ -847,6 +849,7 @@ class CatalogProductService:
         user_id: int,
         products: Sequence[CatalogProduct],
         include_archived_offers: bool = False,
+        include_identifiers: bool = False,
     ) -> list[dict]:
         if not products:
             return []
@@ -871,6 +874,7 @@ class CatalogProductService:
             offer_ids=[int(offer.id) for offer in offers],
         )
 
+        variants, codes = page_identifiers(self.db, user_id=user_id, products=products, offers=offers) if include_identifiers else ({}, {})
         template_ids = [offer.id for offer in offers]
         measurements = offer_measurements(self.db, user_id=user_id, template_ids=template_ids)
         purchases = last_purchase_prices(self.db, user_id=user_id, template_ids=template_ids)
@@ -891,6 +895,7 @@ class CatalogProductService:
             ]
             for payload in offer_payloads:
                 payload.update(measurements.get(payload['id'], {}))
+                payload.update(codes.get(payload['id'], {}))
                 payload['catalog_price'] = price_references.get(payload['id'])
                 payload['last_purchase_price'] = purchases.get(payload['id'])
             current_prices = [
@@ -929,6 +934,7 @@ class CatalogProductService:
                     "min_unit_price": min(current_prices) if current_prices else None,
                     "max_unit_price": max(current_prices) if current_prices else None,
                     "offers": offer_payloads,
+                    "barcode_variants": variants.get(product.id, []),
                     "created_at": product.created_at,
                     "updated_at": product.updated_at,
                 }

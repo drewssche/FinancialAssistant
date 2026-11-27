@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.core.logging import log_background_job_event
-from app.repositories.currency_repo import CurrencyRepository
+from app.repositories.currency_repo import NBRB_RATE_SOURCES, CurrencyRepository
 from app.repositories.preference_repo import PreferenceRepository
 from app.repositories.user_repo import UserRepository
 from app.services.activity_service import ActivityService
@@ -116,12 +116,31 @@ class TelegramCurrencyDigestBotService:
         chat_id: str,
         config: dict,
     ) -> TelegramCurrencyDigestDelivery:
-        overview = self.currency_service.get_overview(user_id=user_id, trades_limit=10)
-        text = self.build_digest_text(overview=overview, config=config)
+        as_of = datetime.now(config["timezone"]).date()
+        currencies = config["tracked_currencies"]
+        current_rates = {}
+        for currency in currencies:
+            rows = self.currency_service.get_rate_history(
+                user_id=user_id, currency=currency, limit=2, date_to=as_of, sources=NBRB_RATE_SOURCES,
+            )
+            if rows:
+                latest = rows[-1]
+                daily_change = None
+                if len(rows) == 2 and rows[0]["rate_date"] == latest["rate_date"] - timedelta(days=1):
+                    daily_change = latest["rate"] - rows[0]["rate"]
+                current_rates[currency] = {**latest, "change_value": daily_change}
+        bank_rows = self.currency_service.get_bank_rates(user_id=user_id, currencies=currencies)
+        bank_rates = {}
+        for currency in currencies:
+            fresh = [row for row in bank_rows if row["currency"] == currency and not row["stale"]]
+            if fresh:
+                bank_rates[currency] = self.chart_data_service.best_bank_rates(fresh)
+        text = self.build_digest_text(
+            currencies=currencies, current_rates=current_rates, bank_rates=bank_rates, as_of=as_of,
+        )
         photo_png = self._build_chart_png(
             user_id=user_id,
-            overview=overview,
-            config=config,
+            current_rates=current_rates, bank_rates=bank_rates, as_of=as_of, config=config,
         )
         return TelegramCurrencyDigestDelivery(
             chat_id=chat_id,
@@ -289,58 +308,31 @@ class TelegramCurrencyDigestBotService:
         preference.data = prefs
         self.db.commit()
 
-    def build_digest_text(self, *, overview: dict, config: dict) -> str:
-        lines = [title(ICON_CURRENCY, "Курсы и валютный портфель на сегодня")]
-        current_rates = {
-            str(item["currency"]).upper(): item
-            for item in overview.get("current_rates") or []
-        }
-        positions = {
-            str(item["currency"]).upper(): item
-            for item in overview.get("positions") or []
-        }
-        bank_rates = [item for item in overview.get("bank_rates") or [] if not item.get("stale")]
-        base_currency = str(overview.get("base_currency") or "BYN")
-        for currency in config["tracked_currencies"]:
-            rate_row = current_rates.get(currency)
-            position_row = positions.get(currency)
-            if rate_row:
-                line_icon = "ℹ️"
-                scale = display_scale(currency)
-                rate = Decimal(rate_row["rate"]) * scale
-                currency_label = f"{scale} {currency}" if scale > 1 else currency
-                rate_part = f"{currency_label}: курс НБРБ {rate:.4f}"
-                if rate_row.get("change_value") is not None:
-                    delta = Decimal(rate_row["change_value"]) * scale
-                    line_icon = trend_icon(delta)
-                    rate_part += f", {signed_decimal(delta, places=4)} за день"
+    @staticmethod
+    def build_digest_text(*, currencies, current_rates, bank_rates, as_of: date) -> str:
+        lines = [title(ICON_CURRENCY, "Курсы валют на сегодня")]
+        for currency in currencies:
+            scale = display_scale(currency)
+            label = f"{scale} {currency}" if scale > 1 else currency
+            row = current_rates.get(currency)
+            if row is None:
+                lines.append(f"ℹ️ {label} · нет курса НБРБ")
             else:
-                line_icon = "ℹ️"
-                rate_part = f"{currency}: курс пока не задан"
-            if position_row:
-                result_value = Decimal(position_row["result_value"])
-                if result_value:
-                    line_icon = trend_icon(result_value)
-                rate_part += (
-                    f", позиция {Decimal(position_row['quantity']):.2f} {currency}, "
-                    f"оценка {Decimal(position_row['current_value']):.2f} {base_currency}, "
-                    f"результат {signed_decimal(result_value, places=2)} {base_currency}"
-                )
-            lines.append(f"{line_icon} {rate_part}")
-            currency_bank_rates = [item for item in bank_rates if item.get("currency") == currency]
-            if currency_bank_rates:
-                best_buy = max(currency_bank_rates, key=lambda item: Decimal(item["buy_rate"]))
-                best_sell = min(currency_bank_rates, key=lambda item: Decimal(item["sell_rate"]))
+                change = row["change_value"]
+                icon = trend_icon(change) if change is not None else "ℹ️"
+                rate = Decimal(row["rate"]) * scale
+                line = f"{icon} {label} · курс НБРБ {rate:.4f}"
+                if row["rate_date"] != as_of:
+                    line += f" на {row['rate_date']:%d.%m.%Y}"
+                if change is not None:
+                    line += f", {signed_decimal(change * scale, places=4)} за день"
+                lines.append(line)
+            if currency in bank_rates:
+                buy, sell = bank_rates[currency]
                 lines.append(
-                    "🏦 Банки: покупка "
-                    f"{Decimal(best_buy['buy_rate']):.4f} в {best_buy['bank_name']}; "
-                    f"продажа {Decimal(best_sell['sell_rate']):.4f} в {best_sell['bank_name']}"
+                    f"🏦 Покупка {Decimal(buy['buy_rate']):.4f} ({buy['bank_name']}) · "
+                    f"Продажа {Decimal(sell['sell_rate']):.4f} ({sell['bank_name']})"
                 )
-        total_value = Decimal(overview.get("total_current_value") or 0)
-        total_result = Decimal(overview.get("total_result_value") or 0)
-        lines.append(
-            f"{trend_icon(total_result)} Итого: оценка {total_value:.2f} {base_currency}, результат {signed_decimal(total_result, places=2)} {base_currency}"
-        )
         return "\n".join(lines)
 
     def build_photo_caption(self, text: str) -> str:
@@ -377,17 +369,17 @@ class TelegramCurrencyDigestBotService:
                 upper = middle - 1
         return value[:lower]
 
-    def _build_chart_png(self, *, user_id: int, overview: dict, config: dict) -> bytes | None:
+    def _build_chart_png(self, *, user_id: int, current_rates: dict, bank_rates: dict, as_of: date, config: dict) -> bytes | None:
         if not config["chart_enabled"]:
             return None
         try:
-            now_local = datetime.now(config["timezone"])
             payload = self.chart_data_service.build_payload(
                 user_id=user_id,
                 tracked_currencies=config["tracked_currencies"],
                 bank_codes=config["bank_rate_banks"],
-                overview=overview,
-                as_of=now_local.date(),
+                current_rates=current_rates,
+                bank_rates=bank_rates,
+                as_of=as_of,
             )
             if self.chart_renderer is None:
                 self.chart_renderer = TelegramCurrencyDigestChartRenderer()

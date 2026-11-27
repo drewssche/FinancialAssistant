@@ -103,3 +103,39 @@ def test_archive_variant_keeps_mapping_but_rejects_new_assignments(client):
     r=client.put(f"/api/v1/operations/catalog-products/{p}/variants/{row['id']}",json={**row,'is_archived':False})
     assert r.status_code==200
     assert client.put(f'/api/v1/operations/catalog-products/{p}/offers/{offer}/identity',json={'variant_id':row['id']}).status_code==200
+
+
+def test_codes_find_catalog_offers_and_receipt_lines_without_crossing_stores(client):
+    item = product(client)
+    green = _source(client, 'Green')
+    first = _operation(client, product_id=item, source_id=green, name='Молоко', price='3', operation_date='2026-10-01')
+    _operation(client, product_id=item, source_id=_source(client, 'Санта'), name='Молоко', price='4', operation_date='2026-10-02')
+    offer = first['receipt_items'][0]['template_id']
+    size_id = variant(client, item).json()['variants'][0]['id']
+    identity = {'variant_id': size_id, 'retailer_code': 'Milk-001', 'internal_codes': ['0000765']}
+    url = f'/api/v1/operations/catalog-products/{item}/offers/{offer}/identity'
+    assert client.put(url, json=identity).status_code == 200
+
+    for query in [CODE, '0' + CODE, 'mILk-001', '0000765']:
+        products = client.get('/api/v1/operations/catalog-products', params={'q': query, 'include_identifiers': True}).json()
+        assert [row['id'] for row in products['items']] == [item]
+        assert products['items'][0]['barcode_variants'][0]['codes'] == [CODE]
+        offers = client.get('/api/v1/operations/item-templates', params={'q': query}).json()['items']
+        assert [(row['id'], row['store_codes'], row['barcodes']) for row in offers] == [(offer, ['Milk-001', '0000765'], [CODE])]
+        journal = client.get('/api/v1/operations/money-flow', params={'q': query}).json()
+        assert [row['source_id'] for row in journal['items']] == [first['id']]
+        assert journal['items'][0]['receipt_items'][0]['matched_code_query'] == query
+
+    receipt = client.post('/api/v1/operations', json={
+        'kind': 'expense', 'operation_date': '2026-10-03',
+        'receipt_items': [{'name': 'Исторический товар', 'shop_name': 'Green', 'quantity': '1', 'unit_price': '2',
+                           'receipt_codes': [{'kind': 'retailer', 'code': 'old-0007'}]}],
+    })
+    assert receipt.status_code == 201, receipt.text
+    for term, ids in [('OLD-0007', [receipt.json()['id']]), ('retailer', [])]:
+        journal = client.get('/api/v1/operations/money-flow', params={'q': term}).json()
+        assert [row['source_id'] for row in journal['items']] == ids
+
+    app.dependency_overrides[get_current_user_id] = lambda: 2
+    for path in ['item-templates', 'money-flow', 'catalog-products']:
+        assert client.get(f'/api/v1/operations/{path}', params={'q': '0000765', 'include_identifiers': True}).json()['total'] == 0

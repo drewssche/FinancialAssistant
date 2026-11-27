@@ -138,9 +138,9 @@
         const windowLabel = state.currencyPerformancePeriodAnchor === "previous" ? "Предыдущее окно" : "Текущее окно";
         el.currencyPerformanceRangeLabel.textContent = `${scope} · ${windowLabel}: ${from} - ${to}`;
       }
-      const values = points.map((item) => Number(item.total_result_value || 0)).filter(Number.isFinite);
+      const values = points.map((item) => Number(item.realized_result_value || 0)).filter(Number.isFinite);
       if (points.length < 2 || values.length < 2) {
-        renderEmpty("Недостаточно истории результата по валютным сделкам");
+        renderEmpty("Недостаточно данных для графика продаж");
         return;
       }
       const width = 980;
@@ -152,13 +152,14 @@
       const yRange = maxValue - minValue || 1;
       const xStep = (width - padX * 2) / Math.max(1, points.length - 1);
       const toX = (index) => padX + index * xStep;
-      const toY = (value) => height - padY - ((value - minValue) / yRange) * (height - padY * 2);
+      const toY = (value) => minValue === maxValue ? height / 2 : height - padY - ((value - minValue) / yRange) * (height - padY * 2);
       const last = points[points.length - 1];
       const middle = points[Math.floor(points.length / 2)];
-      const lineColor = Number(last.total_result_value || 0) >= 0 ? "#62d39a" : "#ff7c98";
-      const polyline = points.map((item, index) => `${toX(index)},${toY(Number(item.total_result_value || 0))}`).join(" ");
-      const dots = points.map((item, index) => `<circle cx="${toX(index)}" cy="${toY(Number(item.total_result_value || 0))}" r="2.8" fill="rgba(255,255,255,0.82)"></circle>`).join("");
-      const yMarks = [minValue, minValue + yRange / 2, maxValue].map((value) => `
+      const lineColor = Number(last.realized_result_value || 0) >= 0 ? "#62d39a" : "#ff7c98";
+      const polyline = points.map((item, index) => `${toX(index)},${toY(Number(item.realized_result_value || 0))}`).join(" ");
+      const dots = points.map((item, index) => `<circle cx="${toX(index)}" cy="${toY(Number(item.realized_result_value || 0))}" r="2.8" fill="rgba(255,255,255,0.82)"></circle>`).join("");
+      const levels = minValue === maxValue ? [minValue] : [minValue, minValue + yRange / 2, maxValue];
+      const yMarks = levels.map((value) => `
         <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
         <text x="${width - padX}" y="${Math.max(padY + 10, toY(value) - 8)}" text-anchor="end" class="analytics-chart-empty">${escapeHtml(core.formatMoney(value))}</text>
       `).join("");
@@ -172,7 +173,7 @@
         <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" class="analytics-axis-line"></line>
         <line x1="${padX}" y1="${padY}" x2="${padX}" y2="${height - padY}" class="analytics-axis-line"></line>
         <polyline fill="none" stroke="${lineColor}" stroke-width="4" points="${polyline}"></polyline>
-        ${dots}<circle cx="${toX(points.length - 1)}" cy="${toY(Number(last.total_result_value || 0))}" r="5" fill="${lineColor}"></circle>
+        ${dots}<circle cx="${toX(points.length - 1)}" cy="${toY(Number(last.realized_result_value || 0))}" r="5" fill="${lineColor}"></circle>
         ${yMarks}${hitboxes}
         <text x="${padX}" y="${height - 8}" class="analytics-chart-empty">${escapeHtml(core.formatDateRu(points[0].point_date))}</text>
         <text x="${toX(Math.floor(points.length / 2))}" y="${height - 8}" text-anchor="middle" class="analytics-chart-empty">${escapeHtml(core.formatDateRu(middle.point_date))}</text>
@@ -195,10 +196,7 @@
         tooltip.innerHTML = `
           <div class="analytics-chart-tooltip-title">${escapeHtml(core.formatDateRu(point.point_date))}</div>
           <div class="analytics-chart-tooltip-grid">
-            <span class="analytics-chart-tooltip-balance">Итог: ${escapeHtml(core.formatMoney(point.total_result_value || 0))}</span>
-            <span class="analytics-chart-tooltip-income">Реализованный: ${escapeHtml(core.formatMoney(point.realized_result_value || 0))}</span>
-            <span class="analytics-chart-tooltip-expense">Нереализованный: ${escapeHtml(core.formatMoney(point.unrealized_result_value || 0))}</span>
-            <span class="analytics-chart-tooltip-ops">Оценка: ${escapeHtml(core.formatMoney(point.current_value || 0))}</span>
+            <span class="analytics-chart-tooltip-balance">Результат продаж · ${escapeHtml(core.formatMoney(point.realized_result_value || 0))}</span>
           </div>
         `;
         tooltip.classList.remove("hidden");

@@ -36,7 +36,6 @@ def _panel(currency: str, display_label: str, offset: Decimal) -> CurrencyDigest
     return CurrencyDigestChartPanel(
         currency=currency,
         display_label=display_label,
-        position_summary=f"Позиция 10,00 {currency}",
         series=(
             CurrencyDigestChartSeries(
                 kind="nbrb",
@@ -74,8 +73,6 @@ def test_renderer_builds_compact_telegram_png_with_expected_metadata():
             # The caller supplies the already scaled value for 100 RUB.
             _panel("RUB", "100 RUB (₽)", Decimal("3.58")),
         ),
-        total_current_value=Decimal("765.43"),
-        total_result_value=Decimal("12.34"),
     )
 
     content = TelegramCurrencyDigestChartRenderer().render(payload)

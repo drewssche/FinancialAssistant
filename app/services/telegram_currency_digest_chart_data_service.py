@@ -35,22 +35,19 @@ class TelegramCurrencyDigestChartDataService:
         user_id: int,
         tracked_currencies: Iterable[str],
         bank_codes: list[str] | None,
-        overview: dict,
+        current_rates: dict,
+        bank_rates: dict,
         as_of: date,
     ) -> TelegramCurrencyDigestChartPayload:
         date_from = as_of - timedelta(days=self.PERIOD_DAYS - 1)
-        positions = {
-            str(item.get("currency") or "").upper(): item
-            for item in overview.get("positions") or []
-        }
-        base_currency = str(overview.get("base_currency") or "BYN").upper()
+        yesterday = as_of - timedelta(days=1)
         panels = []
         seen = set()
         for raw_currency in tracked_currencies:
             if len(panels) >= self.MAX_PANELS:
                 break
             currency = str(raw_currency or "").strip().upper()
-            if not currency or currency == base_currency or currency in seen:
+            if not currency or currency == "BYN" or currency in seen:
                 continue
             seen.add(currency)
             scale = Decimal(display_scale(currency))
@@ -59,7 +56,7 @@ class TelegramCurrencyDigestChartDataService:
                 currency=currency,
                 limit=32,
                 date_from=date_from,
-                date_to=as_of,
+                date_to=yesterday,
                 sources=NBRB_RATE_SOURCES,
             )
             bank_rows = self.bank_rate_service.get_user_rate_history(
@@ -67,9 +64,12 @@ class TelegramCurrencyDigestChartDataService:
                 currency=currency,
                 bank_codes=bank_codes or None,
                 date_from=date_from,
-                date_to=as_of,
+                date_to=yesterday,
                 limit=self.PERIOD_DAYS,
             )
+            current = current_rates.get(currency)
+            if current and current["rate_date"] == as_of:
+                nbrb_rows = [*nbrb_rows, current]
             series = [
                 CurrencyDigestChartSeries(
                     kind="nbrb",
@@ -85,6 +85,10 @@ class TelegramCurrencyDigestChartDataService:
                 )
             ]
             best_buy, best_sell = self._best_bank_points(bank_rows)
+            if currency in bank_rates:
+                buy, sell = bank_rates[currency]
+                best_buy.append(CurrencyDigestChartPoint(as_of, Decimal(buy["buy_rate"]), buy["bank_name"]))
+                best_sell.append(CurrencyDigestChartPoint(as_of, Decimal(sell["sell_rate"]), sell["bank_name"]))
             if best_buy:
                 series.append(
                     CurrencyDigestChartSeries(
@@ -106,19 +110,11 @@ class TelegramCurrencyDigestChartDataService:
                     currency=currency,
                     display_label=f"{int(scale)} {currency}" if scale > 1 else currency,
                     series=tuple(series),
-                    position_summary=self._position_summary(
-                        positions.get(currency),
-                        currency=currency,
-                        base_currency=base_currency,
-                    ),
                 )
             )
         return TelegramCurrencyDigestChartPayload(
             as_of=as_of,
             panels=tuple(panels),
-            base_currency=base_currency,
-            total_current_value=Decimal(overview.get("total_current_value") or 0),
-            total_result_value=Decimal(overview.get("total_result_value") or 0),
         )
 
     @staticmethod
@@ -130,8 +126,15 @@ class TelegramCurrencyDigestChartDataService:
         return date.fromisoformat(str(value))
 
     @staticmethod
+    def best_bank_rates(rows: list[dict]) -> tuple[dict, dict]:
+        return (
+            max(rows, key=lambda row: Decimal(row["buy_rate"])),
+            min(rows, key=lambda row: Decimal(row["sell_rate"])),
+        )
+
+    @classmethod
     def _best_bank_points(
-        rows: list[dict],
+        cls, rows: list[dict],
     ) -> tuple[list[CurrencyDigestChartPoint], list[CurrencyDigestChartPoint]]:
         by_day: dict[date, list[dict]] = defaultdict(list)
         for row in rows:
@@ -139,9 +142,7 @@ class TelegramCurrencyDigestChartDataService:
         best_buy = []
         best_sell = []
         for day in sorted(by_day):
-            day_rows = by_day[day]
-            buy_row = max(day_rows, key=lambda item: Decimal(item["buy_rate"]))
-            sell_row = min(day_rows, key=lambda item: Decimal(item["sell_rate"]))
+            buy_row, sell_row = cls.best_bank_rates(by_day[day])
             best_buy.append(
                 CurrencyDigestChartPoint(
                     day=day,
@@ -157,16 +158,3 @@ class TelegramCurrencyDigestChartDataService:
                 )
             )
         return best_buy, best_sell
-
-    @staticmethod
-    def _position_summary(
-        row: dict | None,
-        *,
-        currency: str,
-        base_currency: str,
-    ) -> str | None:
-        if not row:
-            return None
-        quantity = Decimal(row.get("quantity") or 0)
-        current_value = Decimal(row.get("current_value") or 0)
-        return f"Позиция {quantity:.2f} {currency} · оценка {current_value:.2f} {base_currency}"

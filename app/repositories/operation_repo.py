@@ -9,6 +9,7 @@ from app.core.receipt_pricing import pricing_snapshot
 from app.core.receipt_variant import receipt_code_snapshot, variant_snapshot
 from app.core.measurement import normalize_measurement
 from app.core.search import search_variants
+from app.repositories.catalog_code_search import receipt_code_match
 from app.repositories.search import search_match, search_order
 
 from app.db.models import (
@@ -147,6 +148,9 @@ class OperationRepository:
 
     @staticmethod
     def _search_condition(user_id: int, q: str | None, *, original_only: bool = False):
+        q = (q or "").strip()
+        if not q:
+            return search_match(Operation.note, q)
         search_clauses = []
         receipt_category = aliased(Category)
         receipt_brand = aliased(ItemBrand)
@@ -164,6 +168,7 @@ class OperationRepository:
                         search_match(OperationReceiptItem.name, q, original_only=original_only),
                         search_match(OperationReceiptItem.tags, q, original_only=original_only),
                         search_match(OperationReceiptItem.shop_name, q, original_only=original_only),
+                        receipt_code_match(OperationReceiptItem, user_id, q, original_only=original_only),
                     ),
                 )),
                 search_match(Category.name, q, original_only=original_only),
@@ -658,6 +663,13 @@ class OperationRepository:
         for row in rows:
             row.source_operation_id = operation_id
         self.db.flush()
+
+    def receipt_items_matching_code(self, *, user_id: int, operation_ids: list[int], q: str):
+        return self.db.scalars(select(OperationReceiptItem.id).where(
+            OperationReceiptItem.user_id == user_id,
+            OperationReceiptItem.operation_id.in_(operation_ids),
+            receipt_code_match(OperationReceiptItem, user_id, q.strip()),
+        )).all()
 
     def list_receipt_items_for_operations(
         self,

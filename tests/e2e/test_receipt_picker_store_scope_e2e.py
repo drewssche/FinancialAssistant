@@ -1950,9 +1950,11 @@ def test_catalog_product_add_source_keeps_parent_edits_and_updates_sources(
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("picker_width", [390, 1440])
 def test_catalog_products_default_view_offers_merge_labels_and_source_matched_picker(
     static_server_url: str,
     page_with_receipt_api_mock,
+    picker_width,
 ):
     page = page_with_receipt_api_mock
     product_name = "Сырок с печеньем клубника 40г"
@@ -1994,7 +1996,12 @@ def test_catalog_products_default_view_offers_merge_labels_and_source_matched_pi
 
     green_offer = make_offer(501, 401, 304, "Green", "0.82")
     euroopt_offer = make_offer(502, 401, 303, "Евроопт", "0.81")
+    barcode = "4006381333931"
+    green_offer.update(store_codes=["000-MILK"], barcodes=[barcode], variant_id=41)
+    euroopt_offer.update(store_codes=["E-003"], barcodes=[])
     catalog_product = make_product(401, [green_offer, euroopt_offer])
+    catalog_product["barcode_variants"] = [{"id": 41, "codes": [barcode], "sale_unit": "piece",
+                                             "package_quantity": "40", "package_unit": "g"}]
     duplicate_green = make_product(411, [make_offer(511, 411, 304, "Green", "0.82")])
     duplicate_euroopt = make_product(412, [make_offer(512, 412, 303, "Евроопт", "0.81")])
 
@@ -2086,6 +2093,7 @@ def test_catalog_products_default_view_offers_merge_labels_and_source_matched_pi
 
     page.click("button[data-section='operations']")
     page.wait_for_selector("#operationsSection:not(.hidden)")
+    page.set_viewport_size({"width": picker_width, "height": 900})
     page.click("#addOperationCta")
     page.wait_for_selector("#createModal:not(.hidden)")
     page.locator('#createOperationModeSwitch button[data-operation-mode="receipt"]').click()
@@ -2095,12 +2103,23 @@ def test_catalog_products_default_view_offers_merge_labels_and_source_matched_pi
     receipt_row.locator('[data-receipt-field="shop_name"]').fill("Green")
     page.wait_for_function("() => Number(window.App.state.createReceiptItems[0]?.source_id) === 304")
     receipt_row.locator('[data-receipt-field="name"]').click()
-    receipt_row.locator('[data-receipt-product-id="401"]').click()
+    name = receipt_row.locator('[data-receipt-field="name"]')
+    name.fill("E-003")
+    expect(receipt_row.locator('[data-receipt-product-id="401"]')).to_have_count(0)
+    name.fill("000-milk")
+    expect(receipt_row.locator('[data-receipt-product-id="401"]')).to_contain_text("000-MILK")
+    name.fill("0" + barcode)
+    expect(receipt_row.locator('[data-receipt-product-id="401"]')).to_contain_text(barcode)
+    if picker_width == 390:
+        receipt_row.locator('[data-receipt-product-id="401"]').click()
+    else:
+        name.press("Enter")
     payload = page.evaluate("() => window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()")
     assert payload[0]["product_id"] == 401
     assert payload[0]["template_id"] == 501
     assert payload[0]["source_id"] == 304
     assert payload[0]["unit_price"] == "0.82"
+    assert payload[0]["variant_id"] == 41
 
 
 @pytest.mark.e2e

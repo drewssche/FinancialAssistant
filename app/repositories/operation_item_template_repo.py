@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.repositories.catalog_code_search import matching_offers
 from app.repositories.search import search_any, search_order
 
 from app.db.models import (
@@ -199,12 +200,19 @@ class OperationItemTemplateRepository:
         q: str | None,
         brand_id: int | None = None,
     ) -> tuple[list[OperationItemTemplate], int]:
+        q = (q or "").strip()
         conditions = [
             OperationItemTemplate.user_id == user_id,
             OperationItemTemplate.is_archived.is_(False),
         ]
+        def matches(original_only=False):
+            return or_(
+                search_any(q, OperationItemTemplate.name, OperationItemTemplate.shop_name, CatalogProduct.name,
+                           original_only=original_only),
+                OperationItemTemplate.id.in_(matching_offers(user_id, q, original_only=original_only)),
+            )
         if q:
-            conditions.append(search_any(q, OperationItemTemplate.name, OperationItemTemplate.shop_name, CatalogProduct.name))
+            conditions.append(matches())
         if brand_id is not None:
             conditions.append(
                 or_(
@@ -220,7 +228,7 @@ class OperationItemTemplateRepository:
             .outerjoin(CatalogProduct, CatalogProduct.id == OperationItemTemplate.product_id)
             .where(and_(*conditions))
             .order_by(
-                *search_order(q, OperationItemTemplate.name, OperationItemTemplate.shop_name, CatalogProduct.name),
+                *search_order(q, predicate=matches(True) if q else None),
                 OperationItemTemplate.use_count.desc(),
                 OperationItemTemplate.last_used_at.desc().nullslast(),
                 OperationItemTemplate.id.desc(),

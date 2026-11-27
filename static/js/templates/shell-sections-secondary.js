@@ -407,7 +407,7 @@
               <div id="currencyPerformanceRangeLabel" class="subtitle"></div>
             </div>
             <div class="analytics-trend-chart-wrap">
-              <svg id="currencyPerformanceChart" class="analytics-trend-chart" viewBox="0 0 980 280" preserveAspectRatio="none" aria-label="История валютного результата"></svg>
+              <svg id="currencyPerformanceChart" class="analytics-trend-chart" viewBox="0 0 980 280" preserveAspectRatio="none" aria-label="Результат записанных продаж валюты"></svg>
             </div>
             </details>
           </section>
@@ -599,7 +599,7 @@
             </section>
           <section id="itemCatalogPositionsView" class="panel hidden">
             <div class="table-search-row">
-              <input id="itemCatalogSearchQ" class="table-search-input" type="search" placeholder="Поиск по источнику, бренду и позиции" />
+              <input id="itemCatalogSearchQ" class="table-search-input" type="search" placeholder="Источник, бренд, товар, штрихкод или артикул" />
               <div class="toolbar section-action-toolbar search-toolbar item-catalog-controls">
                 <label class="item-catalog-brand-filter-field">
                   <span class="sr-only">Фильтр по бренду</span>

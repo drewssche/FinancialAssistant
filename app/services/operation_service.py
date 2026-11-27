@@ -487,7 +487,7 @@ class OperationService:
         product_id: int | None = None,
         brand_id: int | None = None,
     ) -> tuple[list[dict], int]:
-        return self.money_flow.list(
+        items, total = self.money_flow.list(
             user_id=user_id,
             page=page,
             page_size=page_size,
@@ -504,6 +504,15 @@ class OperationService:
             product_id=product_id,
             brand_id=brand_id,
         )
+        if q:
+            operation_ids = [item["source_id"] for item in items if item["source_kind"] == "operation" and item["receipt_items"]]
+            if operation_ids:
+                matched = set(self.repo.receipt_items_matching_code(user_id=user_id, operation_ids=operation_ids, q=q))
+                for item in items:
+                    for row in item.get("receipt_items", []):
+                        if row["id"] in matched:
+                            row["matched_code_query"] = q
+        return items, total
 
     def summarize_money_flow(
         self,

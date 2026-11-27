@@ -166,6 +166,7 @@ def page_with_money_flow_api_mock(request):
                 },
                 {
                     "name": "Сэндвич",
+                    "receipt_codes": [{"kind": "retailer", "code": "CAFE-0007"}],
                     "quantity": "1.000",
                     "unit_price": "20.00",
                     "line_total": "20.00",
@@ -1085,6 +1086,13 @@ def test_search_shows_receipt_shop_once_and_one_reset(static_server_url, page_wi
     matched = page.locator("#operationsBody [data-operation-row-id='1'] .mobile-note-cell")
     page.wait_for_function("""() => document.querySelector('#operationsBody [data-operation-row-id="1"] .mobile-note-cell')?.textContent.includes('Магазин')""")
     assert matched.inner_text().count("Кофейня") == 1
+    search.fill("cafe-0007")
+    sync_api.expect(matched).to_contain_text("В чеке · Сэндвич")
+    page.locator("#operationsBody button[data-receipt-view-id='1']").first.click()
+    found = page.locator("#operationReceiptItems [data-matched-product]")
+    sync_api.expect(found).to_have_count(1)
+    sync_api.expect(found).to_contain_text("Сэндвич")
+    page.locator("#closeOperationReceiptModalBtn").click()
     reset = page.get_by_role("button", name="Сбросить", exact=True)
     reset.click()
     assert search.input_value() == ""

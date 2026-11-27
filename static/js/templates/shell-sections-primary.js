@@ -376,7 +376,7 @@
             </div>
             <div class="muted-small operations-count"><span id="operationsTotalCountLabel">Операций найдено</span>: <span id="operationsTotalCount">0</span></div>
             <div class="table-search-row sticky-search operations-search-row">
-              <input id="filterQ" class="table-search-input" type="text" enterkeyhint="search" placeholder="Магазин или товар" aria-label="Поиск по магазину, товару или комментарию" />
+              <input id="filterQ" class="table-search-input" type="text" enterkeyhint="search" placeholder="Магазин, товар, штрихкод или артикул" aria-label="Поиск по магазину, товару, комментарию, штрихкоду или артикулу" />
               <button id="resetOperationsFiltersBtn" class="btn btn-secondary" type="button" disabled>Сбросить</button>
             </div>
 

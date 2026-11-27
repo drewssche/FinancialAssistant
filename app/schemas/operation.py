@@ -70,6 +70,7 @@ class OperationReceiptItemIn(MeasurementFields):
 
 
 class OperationReceiptItemOut(MeasurementFields):
+    matched_code_query: str | None = None
     tags: TagNames = Field(default_factory=list)
     receipt_codes: list[ReceiptCodeIn] = Field(default_factory=list, max_length=10)
     variant_snapshot: ReceiptVariantSnapshot | None = None
@@ -385,7 +386,13 @@ class CatalogProductUpdate(MeasurementFields):
     category_id: int | None = Field(default=None, ge=1)
 
 
+class CatalogSearchVariant(MeasurementFields):
+    id: int
+    codes: list[str]
+
+
 class CatalogProductOut(MeasurementFields):
+    barcode_variants: list[CatalogSearchVariant] = Field(default_factory=list)
     tags: TagNames = Field(default_factory=list)
     id: int
     name: str

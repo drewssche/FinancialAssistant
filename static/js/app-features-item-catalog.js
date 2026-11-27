@@ -234,7 +234,7 @@
         (row) => Number(row?.id || 0) === Number(item?.brand_id || 0),
       );
       const brandName = String(item?.brand_name || brand?.name || "").toLowerCase();
-      return window.App.search.matches(name, query) || window.App.search.matches(source, query) || window.App.search.matches(categoryName, query) || window.App.search.matches(brandName, query);
+      return window.App.search.offerMatchesCode(item, query) || window.App.search.matches(name, query) || window.App.search.matches(source, query) || window.App.search.matches(categoryName, query) || window.App.search.matches(brandName, query);
     });
   }
 

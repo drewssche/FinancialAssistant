@@ -119,7 +119,7 @@ def test_manual_digest_endpoint_sends_current_users_cached_digest(client_and_ses
     assert payload["audit_recorded"] is True
     assert payload["message"] == "Валютный дайджест успешно отправлен в Telegram"
     assert deliveries[0].chat_id == "100500"
-    assert "USD: курс НБРБ 3.2500" in deliveries[0].text
+    assert "USD · курс НБРБ 3.2500" in deliveries[0].text
 
     db = testing_session()
     activity = db.query(ActivityEvent).one()

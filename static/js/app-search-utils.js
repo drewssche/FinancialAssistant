@@ -42,10 +42,29 @@
     return Array.from(String(value ?? "").matchAll(new RegExp(pattern, "giu")), (match) => [match.index, match.index + match[0].length]);
   }
 
-  function matchingReceiptProduct(row, query) {
-    if (!query) return "";
-    return [row.product_name, row.name].find(name => name && matches(name, query)) || "";
+  function codeRank(code, query, barcode = false) {
+    const value = normalize(code);
+    const needle = normalize(query);
+    if (!value || !needle) return 2;
+    if (value === needle) return 0;
+    const gtin = /^(?:[0-9]{8}|[0-9]{12,14})$/;
+    if (barcode && gtin.test(value) && gtin.test(needle) && value.padStart(14, "0") === needle.padStart(14, "0")) return 0;
+    return matches(value, needle) ? 1 : 2;
   }
 
-  window.App.search = { normalize, variants, rank, matches, compare, prioritize, highlightRanges, matchingReceiptProduct };
+  function offerMatchesCode(offer, query) {
+    return (offer.store_codes || []).some(code => codeRank(code, query) < 2)
+      || (offer.barcodes || []).some(code => codeRank(code, query, true) < 2);
+  }
+
+  function matchingReceiptProduct(row, query) {
+    if (!query) return "";
+    const name = [row.product_name, row.name].find(name => name && matches(name, query));
+    if (name) return name;
+    const printed = (row.receipt_codes || []).some(entry => codeRank(entry.code, query, entry.kind === "barcode") < 2);
+    const variant = (row.variant_snapshot?.codes || []).some(code => codeRank(code, query, true) < 2);
+    return printed || variant || normalize(row.matched_code_query) === normalize(query) ? row.product_name || row.name || "" : "";
+  }
+
+  window.App.search = { normalize, variants, rank, matches, compare, prioritize, highlightRanges, codeRank, offerMatchesCode, matchingReceiptProduct };
 })();

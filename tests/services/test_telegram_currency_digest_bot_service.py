@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -76,8 +76,8 @@ def test_list_due_deliveries_builds_currency_digest(monkeypatch):
                 user_id=1,
                 currency="USD",
                 rate=Decimal("3.25"),
-                rate_date=date(2026, 3, 26),
-                source="manual",
+                rate_date=datetime.now(timezone.utc).date() - timedelta(days=1),
+                source="nbrb_auto_unit",
             )
         )
         db.add(
@@ -86,8 +86,8 @@ def test_list_due_deliveries_builds_currency_digest(monkeypatch):
                 user_id=1,
                 currency="USD",
                 rate=Decimal("3.27"),
-                rate_date=date(2026, 3, 27),
-                source="manual",
+                rate_date=datetime.now(timezone.utc).date(),
+                source="nbrb_auto_unit",
             )
         )
         db.commit()
@@ -106,54 +106,35 @@ def test_list_due_deliveries_builds_currency_digest(monkeypatch):
         assert len(deliveries) == 1
         delivery = deliveries[0]
         assert delivery.chat_id == "100500"
-        assert delivery.text.startswith("💱 Курсы")
-        assert "📈 USD:" in delivery.text
-        assert "USD: курс НБРБ 3.2700, +0.0200 за день" in delivery.text
-        assert "позиция 100.00 USD" in delivery.text
-        assert "оценка 327.00 BYN" in delivery.text
+        assert delivery.text.splitlines() == [
+            "💱 Курсы валют на сегодня", "📈 USD · курс НБРБ 3.2700, +0.0200 за день",
+        ]
     finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
 
 
-def test_digest_bank_rates_are_labeled_from_the_bank_perspective():
+def test_digest_uses_same_fresh_bank_quotes_for_both_outputs(monkeypatch):
     engine, SessionLocal = _make_session()
-    db = SessionLocal()
-    try:
+    with SessionLocal() as db:
         service = TelegramCurrencyDigestBotService(db)
-        text = service.build_digest_text(
-            overview={
-                "base_currency": "BYN",
-                "current_rates": [],
-                "positions": [],
-                "bank_rates": [
-                    {
-                        "currency": "USD",
-                        "bank_name": "Приорбанк",
-                        "buy_rate": "3.0200",
-                        "sell_rate": "3.0500",
-                        "stale": False,
-                    },
-                    {
-                        "currency": "USD",
-                        "bank_name": "Технобанк",
-                        "buy_rate": "3.0100",
-                        "sell_rate": "3.0400",
-                        "stale": False,
-                    },
-                ],
-                "total_current_value": "0",
-                "total_result_value": "0",
-            },
-            config={"tracked_currencies": ["USD"]},
-        )
-
-        assert "🏦 Банки: покупка 3.0200 в Приорбанк; продажа 3.0400 в Технобанк" in text
-        assert "Банки: продать" not in text
-        assert "; купить" not in text
-    finally:
-        db.close()
-        Base.metadata.drop_all(bind=engine)
+        quotes = [
+            {"currency": "USD", "bank_name": "Приорбанк", "buy_rate": "3.02", "sell_rate": "3.05", "stale": False},
+            {"currency": "USD", "bank_name": "Технобанк", "buy_rate": "3.01", "sell_rate": "3.04", "stale": False},
+            {"currency": "USD", "bank_name": "Старый", "buy_rate": "3.10", "sell_rate": "3.01", "stale": True},
+        ]
+        monkeypatch.setattr(service.currency_service, "get_bank_rates", lambda **kw: quotes)
+        monkeypatch.setattr(service.currency_service, "get_overview", lambda **kw: pytest.fail("digest loaded personal trades"))
+        monkeypatch.setattr(service.currency_service, "get_rate_history", lambda **kw: [])
+        chart = {}
+        monkeypatch.setattr(service, "_build_chart_png", lambda **kw: chart.update(kw))
+        delivery = service._build_delivery(user_id=1, chat_id="123", config={
+            "timezone": timezone.utc, "tracked_currencies": ["USD"],
+        })
+        assert "🏦 Покупка 3.0200 (Приорбанк) · Продажа 3.0400 (Технобанк)" in delivery.text
+        assert "Старый" not in delivery.text
+        assert chart["bank_rates"]["USD"] == (quotes[0], quotes[1])
+    Base.metadata.drop_all(bind=engine)
 
 
 def test_mark_delivery_sent_persists_last_digest_sent_on(monkeypatch):
@@ -267,20 +248,6 @@ def test_due_delivery_attaches_rendered_chart_and_caption(monkeypatch):
         service = TelegramCurrencyDigestBotService(db)
         monkeypatch.setattr(service.refresh_service, "refresh_user_tracked_rates", lambda **kwargs: [])
         monkeypatch.setattr(service.bank_refresh_service, "refresh_user_selected_rates", lambda **kwargs: [])
-        monkeypatch.setattr(
-            service.currency_service,
-            "get_overview",
-            lambda **kwargs: {
-                "base_currency": "BYN",
-                "current_rates": [
-                    {"currency": "USD", "rate": "3.20", "change_value": "0.01"},
-                ],
-                "positions": [],
-                "bank_rates": [],
-                "total_current_value": "0",
-                "total_result_value": "0",
-            },
-        )
         chart_calls = []
         monkeypatch.setattr(
             service.chart_data_service,
@@ -319,7 +286,7 @@ def test_chart_render_failure_keeps_text_digest_available(monkeypatch):
         monkeypatch.setattr(service.chart_data_service, "build_payload", _fail)
         photo = service._build_chart_png(
             user_id=1,
-            overview={},
+            current_rates={}, bank_rates={}, as_of=date(2026, 8, 26),
             config={
                 "chart_enabled": True,
                 "timezone": service._get_digest_config({"ui": {"timezone": "UTC"}})["timezone"],
@@ -406,7 +373,7 @@ def test_manual_delivery_uses_cached_rates_even_when_schedule_is_disabled(monkey
 
         assert delivery.chat_id == "100500"
         assert delivery.tracked_currencies == ["USD"]
-        assert "USD: курс НБРБ 3.2500" in delivery.text
+        assert "USD · курс НБРБ 3.2500" in delivery.text
         assert delivery.photo_png is None
     finally:
         db.close()

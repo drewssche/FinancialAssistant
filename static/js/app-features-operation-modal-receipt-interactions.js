@@ -97,7 +97,8 @@
         ? (state.receiptProductHints || []).find((item) => Number(item.id) === productId) || template
         : null;
       if (!rowItem.tags_touched && (Number(rowItem.product_id) !== Number(productId) || rowItem.tags_input == null)) rowItem.tags_input = product?.tags?.join(", ") ?? null;
-      const offer = product ? (template.selected_offer || resolveOffer(product, rowItem)) : template;
+      const offer = template.matched_code ? template.selected_offer
+        : product ? (template.selected_offer || resolveOffer(product, rowItem)) : template;
       if (Number(rowItem.product_id) !== Number(productId)) {
         rowItem.variant_id = null;
         rowItem.variant_snapshot = null;
@@ -106,7 +107,8 @@
       }
       if (!rowItem.measurement_touched) {
         Object.assign(rowItem, window.App.measurements.snapshot(offer?.measurement_source ? offer : template.measurement_source ? template : product || template));
-        rowItem.variant_id = offer?.variant_id || template.variant_id || null;
+        if (template.matched_variant) Object.assign(rowItem, window.App.measurements.snapshot(template.matched_variant));
+        rowItem.variant_id = template.matched_variant?.id || offer?.variant_id || template.variant_id || null;
         rowItem.variant_snapshot = null;
       }
       rowItem.site_selection=null;rowItem.site_name="";
@@ -466,7 +468,12 @@
         return;
       }
       const exact = getReceiptTemplateMatch(query, rowItem.shop_name || "", rowItem.brand_id, rowItem.source_id);
-      const first = exact || getReceiptTemplateSuggestions(query, rowItem.shop_name || "", 1, rowItem.brand_id, rowItem.source_id)[0] || null;
+      const suggestions = exact ? [exact] : getReceiptTemplateSuggestions(query, rowItem.shop_name || "", 2, rowItem.brand_id, rowItem.source_id);
+      if (suggestions[0]?.code_rank === 0 && suggestions[1]?.code_rank === 0) {
+        row.querySelector(".receipt-template-suggestion")?.focus();
+        return;
+      }
+      const first = suggestions[0];
       if (first) {
         applyReceiptTemplateToItem(rowItem, first, mode);
       } else {
@@ -634,7 +641,13 @@
         const rowItem = getReceiptItemByDraftId(draftId, mode);
         const product = (state.receiptProductHints || []).find((item) => Number(item.id) === Number(productBtn.dataset.receiptProductId));
         if (rowItem && product) {
-          applyReceiptTemplateToItem(rowItem, { ...product, product_id: product.id, product_name: product.name, product_image_id: product.image_id }, mode);
+          const selected = { ...product, product_id: product.id, product_name: product.name, product_image_id: product.image_id };
+          if (productBtn.hasAttribute("data-code-offer")) {
+            selected.matched_code = true;
+            selected.selected_offer = product.offers.find(o => Number(o.id) === Number(productBtn.dataset.codeOffer)) || null;
+            selected.matched_variant = product.barcode_variants?.find(v => Number(v.id) === Number(productBtn.dataset.codeVariant));
+          }
+          applyReceiptTemplateToItem(rowItem, selected, mode);
           if (!rowItem.quantity || Number(rowItem.quantity) <= 0) rowItem.quantity = 1;
           inheritReceiptShopFromFirstRow(draftId, mode);
           receiptUiState.activePicker = null;
