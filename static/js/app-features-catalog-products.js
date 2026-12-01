@@ -8,6 +8,7 @@
   const CACHE_TTL_MS = 20000;
   let requestController = null;
   let searchTimer = null;
+  let archiveHints = { query: "", matches: [] };
   let bound = false;
   let editorProduct = null;
   let editorRequest = 0;
@@ -240,7 +241,8 @@
     products.sort((a, b) => window.App.search.compare(query, searchValues(a), searchValues(b)));
     el.catalogProductsBody.innerHTML = products.length
       ? products.map(renderProduct).join("")
-      : `<tr><td colspan="8"><div class="empty">${state.catalogProductsLoading ? "Загрузка товаров…" : query.trim() ? 'В активном каталоге совпадений нет <button type="button" class="btn btn-secondary btn-xs" data-search-archived>Проверить архив</button><div role="status" data-archive-results></div>' : "Товары не найдены"}</div></td></tr>`;
+      : `<tr><td colspan="8"><div class="empty">${state.catalogProductsLoading ? "Загрузка товаров…" : query.trim() ? "В активном каталоге совпадений нет" : "Товары не найдены"}</div></td></tr>`;
+    renderArchiveHints();
     renderKpis();
     syncSelection();
     media().hydrate?.(el.catalogProductsBody);
@@ -270,10 +272,12 @@
     }).join("") || "<div class='empty'>Возможных совпадений нет</div>";
   }
 
-  async function fetchAllProducts(query, signal, includeArchived = false) {
+  async function fetchAllProducts(query, signal) {
     const params = new URLSearchParams({ page: "1", page_size: "100", include_identifiers: "true" });
-    if (query) params.set("q", query);
-    if (includeArchived) params.set("include_archived", "true");
+    if (query) {
+      params.set("q", query);
+      params.set("include_archived_matches", "true");
+    }
     const first = await core.requestJson(`/api/v1/operations/catalog-products?${params}`, { headers: core.authHeaders(), signal });
     const items = (Array.isArray(first) ? first : (first.items || [])).slice();
     const total = Number(first?.total || items.length);
@@ -284,7 +288,7 @@
       const payload = await core.requestJson(`/api/v1/operations/catalog-products?${next}`, { headers: core.authHeaders(), signal });
       items.push(...(Array.isArray(payload) ? payload : (payload.items || [])));
     }
-    return { items, total };
+    return { items, total, archived_matches: first.archived_matches || [] };
   }
 
   async function loadMergeCandidates(options = {}) {
@@ -310,6 +314,7 @@
       requestController?.abort();
       requestController = null;
       state.catalogProductsLoading = false;
+      archiveHints = {query, matches: cached.archived_matches || []};
       state.catalogProducts = cached.items.map(normalizeProduct);
       state.catalogProductsTotal = Number(cached.total || state.catalogProducts.length);
       state.catalogProductsLoaded = true;
@@ -329,6 +334,7 @@
       if (controller.signal.aborted) return state.catalogProducts;
       const payload = await fetchAllProducts(query, controller.signal);
       if (controller.signal.aborted || requestController !== controller) return state.catalogProducts;
+      archiveHints = {query, matches: payload.archived_matches};
       state.catalogProducts = payload.items.map(normalizeProduct).filter((item) => item.id);
       state.catalogProductsTotal = payload.total;
       state.catalogProductsLoaded = true;
@@ -560,6 +566,7 @@
     core.invalidateUiRequestCache?.("op:receipt:products");
     core.invalidateUiRequestCache?.("op:receipt:templates");
     core.invalidateUiRequestCache?.("item-catalog");
+    archiveHints = {query: "", matches: []};
     state.catalogProductsLoaded = false;
     state.receiptProductHints = [];
     state.receiptTemplateHints = [];
@@ -707,35 +714,19 @@
     core.bringModalToFront?.(el.itemTemplateModal);
   }
 
-  async function searchArchived(button) {
-    const query = el.catalogProductsSearchQ.value.trim();
-    if (!query) return;
-    const results = button.parentElement.querySelector("[data-archive-results]");
-    const isCurrent = () => button.isConnected && el.catalogProductsSearchQ.value.trim() === query;
-    button.disabled = true;
-    results.textContent = "Проверяем архив…";
-    try {
-      const {items} = await fetchAllProducts(query, undefined, true);
-      if (!isCurrent()) return;
-      results.replaceChildren();
-      for (const item of items) {
-        const line = document.createElement("div");
-        line.textContent = item.name + (item.is_archived ? " · Карточка в архиве" : " · Найдено с учётом архива");
-        results.append(line);
-      }
-      if (!items.length) results.textContent = "В архиве совпадений тоже нет.";
-      button.hidden = true;
-    } catch {
-      if (isCurrent()) {
-        results.textContent = "Не удалось проверить архив. Попробуйте ещё раз.";
-        button.disabled = false;
-      }
-    }
+  function renderArchiveHints() {
+    const field = el.catalogProductsSearchQ;
+    const container = field?.parentElement.querySelector("[data-archive-results]");
+    if (!container) return;
+    const matches = archiveHints.query === field.value.trim() ? archiveHints.matches : [];
+    container.innerHTML = matches.map(item => {
+      const size = window.App.receiptCodes.packageLabel(item);
+      const detail = [size && !item.name.includes(size) ? size : "", item.shop_name].filter(Boolean).join(" · ");
+      return `<div class="code-match"><span class="code-match-main"><strong>${esc(item.name)}</strong>${detail ? `<small>${esc(detail)}</small>` : ""}<span class="code-badge">Архив</span></span></div>`;
+    }).join("");
   }
 
   function handleBodyClick(event) {
-    const archive = event.target.closest("[data-search-archived]");
-    if (archive) return searchArchived(archive);
     const toggle = event.target.closest("[data-toggle-catalog-product]");
     if (toggle) {
       const id = Number(toggle.dataset.toggleCatalogProduct);
@@ -801,6 +792,8 @@
       }
     });
     el.catalogProductsSearchQ?.addEventListener("input", () => {
+      requestController?.abort();
+      renderArchiveHints();
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => core.runAction({ errorPrefix: "Не удалось найти товары", action: () => load({ force: true }) }), 220);
     });
@@ -845,6 +838,7 @@
     clearTimeout(searchTimer);
     state.catalogProducts = [];
     state.catalogProductsTotal = 0;
+    archiveHints = {query: "", matches: []};
     state.catalogProductsLoaded = false;
     state.catalogProductMergeCandidates = [];
     state.catalogProductMergeCandidatesTotal = 0;

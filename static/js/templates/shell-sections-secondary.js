@@ -543,7 +543,10 @@
               </div>
             </div>
             <div class="table-search-row catalog-products-toolbar">
-              <input id="catalogProductsSearchQ" class="table-search-input" type="search" placeholder="Товар, бренд, источник, штрихкод или артикул" />
+              <div class="catalog-product-search">
+                <input id="catalogProductsSearchQ" class="table-search-input" type="search" placeholder="Товар, бренд, источник, штрихкод или артикул" aria-label="Поиск товаров" />
+                <div class="code-matches" data-archive-results aria-live="polite"></div>
+              </div>
               <div class="toolbar section-action-toolbar search-toolbar">
                 <button id="catalogProductsCollapseAllBtn" class="btn-icon btn btn-secondary btn-xs" type="button" title="Свернуть все" aria-label="Свернуть все">${window.App.icons.svg("collapse")}</button>
                 <button id="catalogProductsExpandAllBtn" class="btn-icon btn btn-secondary btn-xs" type="button" title="Развернуть все" aria-label="Развернуть все">${window.App.icons.svg("expand")}</button>

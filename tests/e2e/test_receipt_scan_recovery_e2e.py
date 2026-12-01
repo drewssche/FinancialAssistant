@@ -25,7 +25,7 @@ def test_new_form_resets_and_closed_review_resumes(static_server_url, page_with_
     expect(page.locator('#opNote')).to_have_value('')
     expect(page.locator('#opDate')).to_have_value(page.evaluate('window.App.core.getTodayIso()'))
     assert page.locator('#openReceiptScan').bounding_box()['width'] < 300
-    expect(page.locator('#openReceiptScan')).to_have_text('Продолжить проверку чека')
+    expect(page.locator('#openReceiptScan')).to_have_text('Продолжить чек')
     page.screenshot(path='/tmp/fa-compact-scan.png')
     page.click('#openReceiptScan')
     expect(page.locator('#scanRows [data-scan-field=name]').first).to_have_value('Исправленное молоко')
@@ -34,6 +34,12 @@ def test_new_form_resets_and_closed_review_resumes(static_server_url, page_with_
     attachment=page.evaluate("window.App.getRuntimeModule('receipt-scan').payload('create')")
     assert attachment['image'] and attachment['original_text']==TEXT
     assert attachment['review']['rows'][0]['name']=='Исправленное молоко'
+    page.locator('#opDate').fill('2026-10-15')
+    page.evaluate("window.App.getRuntimeModule('operation-modal').closeCreateModal()")
+    page.click('#addOperationCta')
+    page.click('#openReceiptScan')
+    expect(page.locator('#scanDate')).to_have_value('2026-10-15')
+    expect(page.locator('#scanRows [data-scan-field=name]').first).to_have_value('Исправленное молоко')
 
 
 @pytest.mark.e2e
@@ -115,3 +121,44 @@ def test_settings_photo_stats_and_confirmed_deletion(static_server_url,page_with
     page.click('#confirmDeleteBtn');expect(page.locator('#receiptPhotoStorage')).to_have_text('Нет сохранённых фото')
     expect(page.locator('#deleteReceiptPhotos')).to_be_disabled()
     assert len(deleted)==1
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize('width', [390, 1440])
+def test_unfinished_receipt_indicator_resumes_review_and_clears_after_save(static_server_url,page_with_receipt_api_mock,width):
+    p=page_with_receipt_api_mock
+    saves=[]
+    def save(route):
+        if route.request.method!='POST':
+            return route.fallback()
+        saves.append(route.request.post_data_json)
+        route.fulfill(status=201,json={'id':510})
+    p.route('**/api/v1/operations',save)
+    start(p,static_server_url,width)
+    journal=p.locator('#scanReceiptCta')
+    editor=p.locator('#openReceiptScan')
+    expect(editor).to_have_text('Сканировать чек')
+    p.click('#scanClose')
+    expect(editor).to_have_text('Сканировать чек')
+    p.click('#openReceiptScan')
+    reviewed(p)
+    p.click('#scanClose')
+    for button in (editor,journal):
+        expect(button).to_have_text('Продолжить чек')
+        assert button.evaluate("b=>getComputedStyle(b,'::after').backgroundColor")== 'rgb(255, 181, 91)'
+    # Recording an unrelated simple expense must not discard the waiting receipt.
+    p.evaluate("window.App.getRuntimeModule('receipt-scan').saved('create')")
+    p.evaluate("window.App.getRuntimeModule('operation-modal').closeCreateModal()")
+    expect(journal).to_be_visible()
+    expect(journal).to_have_text('Продолжить чек')
+    assert journal.evaluate('b=>b.scrollWidth<=b.clientWidth+1')
+    journal.click()
+    expect(p.locator('#scanReview')).to_be_visible()
+    expect(p.locator('#scanTotal')).to_have_value('7.50')
+    p.locator('#scanConfirmed').check()
+    p.click('#scanTransfer')
+    expect(p.locator('#receiptScanDialog')).to_be_hidden()
+    assert len(saves)==1
+    for button in (editor,journal):
+        expect(button).to_have_text('Сканировать чек')
+        assert button.evaluate("b=>!b.classList.contains('has-unfinished-receipt')")

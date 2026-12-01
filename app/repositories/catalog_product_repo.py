@@ -126,7 +126,8 @@ class CatalogProductRepository:
             if q and include_identifiers:
                 code_offers = select(OperationItemTemplate.product_id).where(
                     OperationItemTemplate.user_id == user_id,
-                    OperationItemTemplate.id.in_(matching_store_offers(user_id, q, original_only=original_only)),
+                    OperationItemTemplate.id.in_(matching_store_offers(user_id, q, original_only=original_only,
+                                                                        active_variants_only=not include_archived)),
                 )
                 if not include_archived:
                     code_offers = code_offers.where(OperationItemTemplate.is_archived.is_(False))

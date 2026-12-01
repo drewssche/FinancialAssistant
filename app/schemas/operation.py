@@ -41,6 +41,13 @@ class ReceiptCodeIn(BaseModel):
     code: str = Field(min_length=1, max_length=160)
 
 
+class ReceiptCodeTransferIn(ReceiptCodeIn):
+    from_product_id: int = Field(gt=0)
+    from_variant_id: int | None = Field(default=None, gt=0)
+    from_template_id: int | None = Field(default=None, gt=0)
+    from_archived: bool
+
+
 class OperationReceiptItemIn(MeasurementFields):
     tags: TagNames = Field(default_factory=list)
     receipt_codes: list[ReceiptCodeIn] = Field(default_factory=list, max_length=10)
@@ -49,6 +56,7 @@ class OperationReceiptItemIn(MeasurementFields):
     catalog_edit_variant_id: int | None = Field(default=None, ge=1)
     site_selection: str | None = Field(default=None, max_length=16000)
     catalog_codes: list[ReceiptCodeIn] = Field(default_factory=list, max_length=10)
+    code_transfers: list[ReceiptCodeTransferIn] = Field(default_factory=list, max_length=10)
     variant_id: int | None = Field(default=None, ge=1)
     variant_snapshot: ReceiptVariantSnapshot | None = None
     template_id: int | None = Field(default=None, ge=1)
@@ -417,8 +425,15 @@ class CatalogProductOut(MeasurementFields):
     updated_at: datetime
 
 
+class ArchivedProductMatch(MeasurementFields):
+    product_id: int
+    name: str
+    shop_name: str | None = None
+
+
 class CatalogProductListOut(BaseModel):
     items: list[CatalogProductOut]
+    archived_matches: list[ArchivedProductMatch] = Field(default_factory=list)
     total: int
     page: int = Field(ge=1)
     page_size: int = Field(ge=1)

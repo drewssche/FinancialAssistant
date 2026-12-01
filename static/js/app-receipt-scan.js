@@ -105,6 +105,7 @@
   const reviewText=()=>originalTextMode?editedText:node('scanText').value;
   let context='create', createRecovery=null, applied=false, openGeneration=0;
   let standalone=false, saving=false, attempt=null;
+  let storedAttempt=false, pendingRead=0;
   const pending={create:null,edit:null};
   function snapshot(){
     if(!draft&&!source)return null;
@@ -163,6 +164,9 @@
     for(const row of review?.rows||[]){
       delete row.merged_rows;delete row.source;delete row.code_match_result;delete row.site_selection;delete row.site_preview;
       if(row.catalog){delete row.catalog.site_selection;delete row.catalog.site_preview;}
+      for(const entry of [...(row.code_entries||[]),...(row.catalog?.code_entries||[])]){
+        if(entry.transfer){delete entry.transfer;delete entry.archive_only;}
+      }
     }
     return review;
   }
@@ -212,11 +216,13 @@
     standalone=mode==='create'&&Boolean(options.fromList);
     const next=mode==='create'?'create':String(state.editOperationId), token=++openGeneration;
     try{
-      if(standalone){
+      if(mode==='create'&&(standalone||attempt||storedAttempt)){
         const owner=state.currentUserId;
-        const saved = attempt || await window.App.receiptSubmissions.pending(owner).catch(() => null);
+        const saved = attempt || (!hasDraft() && await window.App.receiptSubmissions.pending(owner).catch(() => null));
         if (token !== openGeneration || owner !== state.currentUserId) return;
+        if(!saved&&!hasDraft()){storedAttempt=false;refreshEntry();}
         if (saved && saved.owner === owner) {
+          standalone = true;
           attempt = saved;
           cleanup();
           context = 'create';
@@ -241,7 +247,7 @@
         }
       }
       if(token!==openGeneration||(!standalone&&node(mode==='create'?'createModal':'editModal').classList.contains('hidden')))return;
-      if(applied&&!standalone)syncOperation();
+      if(applied&&(!standalone||pending.create))syncOperation();
       transferred=false;if(draft)validate();
       if(!dialog.open)dialog.showModal();
       (draft?node('scanDate'):node('scanDropzone')).focus();
@@ -627,6 +633,7 @@
         const key=codeLookupKey(row);
         const auto=!row.catalog_new&&!row.catalog&&row.code_auto_attempted!==key;row.code_auto_attempted=key;
         window.App.receiptCodes.mount(el.querySelector('.scan-codes-host'),{row,shop:()=>node('scanShop').value,auto,siteSearch:true,isActive:()=>dialog.open&&!transferred,
+          allowTransfer:standalone||context==='edit'||state.createFlowMode!=='plan',
           onSiteSelect:found=>{
             if(found.clear_measurement){
               if(row.site_measurement_before&&!row.measurement_user_edited)Object.assign(row,row.site_measurement_before);
@@ -873,7 +880,11 @@
         context = 'create';
         const payload = JSON.parse(current.body);
         const scan = payload.receipt_scan;
-        scan.review.rows.forEach((row, index) => { row.site_selection = payload.receipt_items[index]?.site_selection; });
+        scan.review.rows.forEach((row, index) => {
+          const item=payload.receipt_items[index];
+          row.site_selection=item?.site_selection;
+          window.App.receiptCodes.restoreTransfers(row,scan.review.shop,item?.code_transfers);
+        });
         await restore({...scan, currency: payload.currency});
       }
       node('scanConfirmed').checked = false;
@@ -939,6 +950,8 @@
     if (!isCurrent()) return;
     saving = false;
     attempt = null;
+    storedAttempt = false;
+    checkPending();
     hideSubmission();
     if (rejection) {
       await restoreRejectedExpense(current, rejection);
@@ -994,8 +1007,16 @@
   savedButton.innerHTML=icons.svg('receipt')+'<span>Исходный чек</span>';savedButton.hidden=true;savedButton.onclick=()=>open('edit');
   node('editOperationForm').before(savedButton);
   window.App.registerRuntimeModule('receipt-scan',{
-    open,
-    beginOperation(){pending.create=null;applied=false;if(context==='create')transferred=false;else if(createRecovery)createRecovery.applied=false;refreshEntry();},
+    open, checkPending,
+    beginOperation(){
+      if(pending.create&&state.createFlowMode==='operation'&&node('opOperationMode').value==='receipt'){
+        if(context==='create'&&applied)syncOperation();
+        else if(createRecovery?.applied)createRecovery.draft=operationReview('create',createRecovery.draft);
+      }
+      pending.create=null;applied=false;
+      if(context==='create')transferred=false;else if(createRecovery)createRecovery.applied=false;
+      refreshEntry();
+    },
     editOperation(item){openGeneration++;savedButton.hidden=!item.has_receipt_scan;pending.edit=null;if(context!=='create'){cleanup();context='';}},
     payload(mode){
       const entry=pending[mode];
@@ -1003,22 +1024,39 @@
       // Keep corrections made in the operation (including removed conflicting codes).
       return {...entry.value,review:savedReview(operationReview(mode,entry.value.review))};
     },
-    saved(mode){pending[mode]=null;if(mode==='create'){createRecovery=null;if(context==='create')cleanup();}else if(context!=='create'){cleanup();context='';}refreshEntry();},
+    saved(mode){
+      const attached=pending[mode];pending[mode]=null;
+      if(mode==='create'&&attached){createRecovery=null;applied=false;if(context==='create')cleanup();}
+      if(mode==='edit'&&context!=='create'){cleanup();context='';}
+      refreshEntry();
+    },
     photosDeleted(){
       // Never re-upload a removed saved photo from the open editor's cached attachment.
       if(pending.edit)pending.edit.value.image=null;
       if(context!=='create'){photoViewer.close();photoViewer.reset();if(busy)cancel();storedImage=null;source=null;canvas.width=canvas.height=1;canvas.hidden=true;node('scanNoPhoto').hidden=false;node('scanBack').hidden=true;node('scanRetry').hidden=true;}
     },
-    reset(){openGeneration++;attempt=null;saving=false;hideSubmission();if(dialog.open)dialog.close();cleanup();createRecovery=null;pending.create=pending.edit=null;context='create';},
+    reset(){openGeneration++;pendingRead++;storedAttempt=false;attempt=null;saving=false;hideSubmission();if(dialog.open)dialog.close();cleanup();createRecovery=null;pending.create=pending.edit=null;context='create';refreshEntry();},
   });
-  function refreshEntry(){
-    const review=context==='create'?draft:createRecovery?.draft;
-    const photo=context==='create'?source:createRecovery?.source;
-    const label=button.querySelector('span');
-    if(pending.create)label.textContent='Проверить скан чека';
-    else if(review)label.textContent='Продолжить проверку чека';
-    else label.textContent=photo?'Продолжить сканирование':'Сканировать чек';
+  function hasDraft(){
+    return Boolean(pending.create||(context==='create'?(draft||source):(createRecovery?.draft||createRecovery?.source)));
   }
+  async function checkPending(){
+    const owner=state.currentUserId, read=++pendingRead;
+    const exists=owner&&await window.App.receiptSubmissions.hasPending(owner).catch(()=>false);
+    if(read!==pendingRead||owner!==state.currentUserId)return;
+    storedAttempt=Boolean(exists);refreshEntry();
+  }
+  function refreshEntry(){
+    const draftReady=hasDraft(), awaiting=Boolean(attempt||(!draftReady&&storedAttempt));
+    const label=awaiting?'Проверить сохранение':draftReady?'Продолжить чек':'Сканировать чек';
+    const hint=awaiting?'Проверить, записался ли чек':draftReady?'Открыть незаписанный чек':'Сканировать чек';
+    for(const entry of [button,node('scanReceiptCta')]){
+      entry.querySelector('span').textContent=label;
+      entry.classList.toggle('has-unfinished-receipt',awaiting||draftReady);
+      entry.title=hint;
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.currentUserId)checkPending();});
   const sync=()=>{button.hidden=node('opEntryMode').value!=='operation'||state.createFlowMode==='plan';if(!standalone&&node(context==='create'?'createModal':'editModal').classList.contains('hidden')&&dialog.open)dialog.close();};
   new MutationObserver(sync).observe(node('createModal'),{attributes:true,attributeFilter:['class']});
   new MutationObserver(sync).observe(node('editModal'),{attributes:true,attributeFilter:['class']});

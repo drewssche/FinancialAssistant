@@ -400,6 +400,7 @@
         ? "currency"
         : "operation";
     await ensureCategoryCatalogReady("create");
+    window.App.getRuntimeModule?.("receipt-scan")?.beginOperation?.();
     state.createFlowMode = "operation";
     window.App.getRuntimeModule?.("plans")?.resetEditorContext?.();
     state.editPlanId = null;
@@ -419,7 +420,6 @@
     document.getElementById("opAmount").value = "";
     document.getElementById("opTags").value = "";
     document.getElementById("opNote").value = "";
-    window.App.getRuntimeModule?.("receipt-scan")?.beginOperation?.();
     setOperationKind("create", "expense");
     el.opCategory.value = "";
     el.opCategorySearch.value = "";

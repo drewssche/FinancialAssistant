@@ -43,6 +43,15 @@ def code_context(codes):
     return sorted(result)
 
 
+def matches_receipt_context(chosen, item, normalize):
+    # Older clients signed catalog registrations. New reviews sign the printed codes,
+    # which can include a code the user chose to keep only on this receipt.
+    for field in ('catalog_codes', 'receipt_codes'):
+        if chosen.get('codes') == [list(pair) for pair in normalize(item.get(field) or [])]:
+            return True
+    return False
+
+
 @lru_cache(maxsize=128)
 def discover(key, queries, bucket, saved_url=None):
     """Short bounded cache contains public retailer data only, never account data."""
@@ -214,7 +223,7 @@ class ReceiptSiteService:
     def attach_korona(self, *, user_id, template, item, chosen):
         source = ItemSourceService(self.db).get(user_id=user_id, source_id=template.source_id) if template.source_id else None
         if (chosen.get('user_id') != user_id or not korona.is_source(source['name'] if source else template.shop_name)
-                or chosen.get('codes') != [list(c) for c in self.korona_context(item.get('catalog_codes') or [])]
+                or not matches_receipt_context(chosen, item, self.korona_context)
                 or chosen.get('template_id') not in (None, template.id)):
             raise ValueError('Магазин, товар или коды изменились. Подтвердите карточку Короны заново.')
         snapshot = chosen['snapshot']
@@ -246,8 +255,7 @@ class ReceiptSiteService:
         if chosen.get('provider') == 'korona':
             return self.attach_korona(user_id=user_id, template=template, item=item, chosen=chosen)
         key = CatalogWatchService(self.db).provider(template)
-        context = code_context(item.get('catalog_codes') or [])
-        if chosen.get('user_id') != user_id or chosen.get('provider') != key or chosen.get('codes') != [list(c) for c in context]:
+        if chosen.get('user_id') != user_id or chosen.get('provider') != key or not matches_receipt_context(chosen, item, code_context):
             raise ValueError('Магазин или коды изменились. Повторите поиск товара на сайте в чеке.')
         snapshot = chosen['snapshot']
         provider_key, url = provider.identify_url(snapshot['url'])

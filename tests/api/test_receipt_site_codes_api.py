@@ -138,13 +138,14 @@ def test_korona_catalogue_link_does_not_claim_automatic_lookup(client):
     assert lookup(client, source_id=source_id).json()['state'] == 'missing_name'
 
 
-def test_signed_green_link_survives_receipt_only_archived_barcode(client,monkeypatch):
+@pytest.mark.parametrize('register_barcode', [False, True])
+def test_signed_green_link_survives_receipt_only_archived_barcode(client,monkeypatch,register_barcode):
     old = receipt(client,CODES[:1],name='Старая карточка',shop_name='Соседи').json()['receipt_items'][0]
     assert client.delete(f"/api/v1/operations/catalog-products/{old['product_id']}").status_code == 204
     url = 'https://green-dostavka.by/product/pelmeni-2186323/'
     monkeypatch.setattr(site.preview,'search_products',lambda key,query,kind:[{'url':url}])
     token = lookup(client,shop_name='Green').json()['items'][0]['site_selection']
-    saved = receipt(client,CODES,shop_name='Green',receipt_codes=CODES,site_selection=token,quantity='4',unit_price='0.95')
+    saved = receipt(client,CODES if register_barcode else CODES[1:],shop_name='Green',receipt_codes=CODES,site_selection=token,quantity='4',unit_price='0.95')
     assert saved.status_code == 201, saved.text
     row = saved.json()['receipt_items'][0]
     assert row['line_total']=='3.80' and row['receipt_codes']==CODES

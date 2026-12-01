@@ -712,7 +712,7 @@ class OperationItemTemplateService:
             )
             from app.services.receipt_catalog_edit_service import ReceiptCatalogEditService
             ReceiptCatalogEditService(self.db).apply(user_id=user_id, product=product, template=template, item=item)
-            if item.get("catalog_codes"):
+            if item.get("catalog_codes") or item.get("code_transfers"):
                 from app.services.receipt_code_service import ReceiptCodeService
                 ReceiptCodeService(self.db).attach(user_id=user_id, product=product, template=template, item=item, item_index=receipt_index)
             self._resolve_receipt_variant(user_id=user_id, product_id=int(product.id), item=item)
@@ -786,6 +786,8 @@ class OperationItemTemplateService:
     ) -> list[dict]:
         if not normalized_items:
             return []
+        if any(item.get("code_transfers") for item in normalized_items):
+            raise ValueError("Перенос кода доступен при сохранении чека")
         self._validate_receipt_brand_ids(user_id=user_id, items=normalized_items)
         self._validate_receipt_category_ids(
             user_id=user_id,

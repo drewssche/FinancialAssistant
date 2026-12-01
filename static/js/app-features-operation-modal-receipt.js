@@ -789,6 +789,7 @@
         const id=Number(host.closest('[data-receipt-item-id]').dataset.receiptItemId);
         const item=getReceiptItems(mode).find(item=>item.draft_id===id);
         window.App.receiptCodes.mount(host,{row:item,shop:()=>item.shop_name||'',loadKnown:item.details_expanded,
+          allowTransfer:mode==='edit'||state.createFlowMode!=='plan',
           onSelect:found=>{const empty=!hasReceiptRowName(item);window.App.receiptCodes.apply(item,found);if(empty&&!item.quantity)item.quantity=1;ensureTrailingReceiptRow(mode);renderReceiptItems(mode);renderReceiptSummary(mode);ctx.listNode.querySelector(`[data-receipt-item-id="${id}"] .receipt-codes .receipt-code-actions button`)?.focus({preventScroll:true});},
         });
       });
@@ -1100,6 +1101,7 @@
           name: normalizeReceiptName(item.name),
           ...(item.note ? { note: item.note } : {}),
           ...window.App.measurements.snapshot(item),
+          ...window.App.receiptCodes.transferFields(item),
           catalog_codes: window.App.receiptCodes.payload(item),
           receipt_codes: window.App.receiptCodes.receiptPayload(item),
           site_selection: item.site_selection || null,

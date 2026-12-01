@@ -78,7 +78,7 @@ def test_korona_source_link_in_catalogue_and_scan(static_server_url,page_with_re
     stub(p);upload(p);p.click('#scanRun')
     p.locator('#scanShop').fill('Корона');p.locator('#scanShop').press('Tab')
     row=open_scan_row(p.locator('.scan-row').first)
-    row.get_by_role('button',name='Найти по коду',exact=True).click()
+    expect(row.get_by_role('button',name='Найти по коду',exact=True)).to_have_count(0)
     expect(row.get_by_role('link',name='Каталог источника')).to_have_attribute('href',source['website_url'])
     p.click('#scanClose')
     p.evaluate("window.App.getRuntimeModule('item-catalog').openEditSourceGroupModal('Корона')")

@@ -64,13 +64,62 @@ def _gtin_query(q):
     return len(q) in (8, 12, 13, 14) and q.isascii() and q.isdigit()
 
 
-def matching_store_offers(user_id, q, *, original_only=False):
+def archived_matches(db, user_id, query, brand_id=None, category_id=None):
+    """Small search hints, including retired packages/offers of a still-active product."""
+    q = (query or "").strip()
+    if not q:
+        return []
+    product, variant, offer, identity = CatalogProduct, CatalogVariant, OperationItemTemplate, CatalogOfferIdentity
+    scope = [product.user_id == user_id]
+    if brand_id is not None:
+        scope.append(product.brand_id == brand_id)
+    if category_id is not None:
+        scope.append(product.category_id == category_id)
+    matches = {}
+
+    def add(p, v=None, shop=None):
+        size = v or p
+        key = (p.id, v.id if v else None, shop)
+        matches[key] = dict(product_id=p.id, name=p.name, shop_name=shop, **measurement_snapshot(size))
+
+    if _gtin_query(q):
+        rows = select(product, variant).join(variant, variant.product_id == product.id).join(
+            CatalogVariantCode, CatalogVariantCode.variant_id == variant.id).where(
+            *scope, variant.user_id == user_id, CatalogVariantCode.user_id == user_id,
+            CatalogVariantCode.gtin14 == q.zfill(14), or_(product.is_archived, variant.is_archived))
+        for p, v in db.execute(rows):
+            add(p, v)
+    code_match = identity.retailer_code == q
+    if q.isascii() and q.isdigit():
+        values = _array_values(identity.internal_codes).table_valued(column("value", String()))
+        code_match = or_(code_match, select(1).select_from(values).where(values.c.value == q).exists())
+    rows = (select(product, variant, offer.shop_name).select_from(product)
+            .join(offer, offer.product_id == product.id).join(identity, identity.template_id == offer.id)
+            .outerjoin(variant, and_(variant.id == identity.variant_id, variant.user_id == user_id))
+            .where(*scope, offer.user_id == user_id, identity.user_id == user_id, code_match,
+                   or_(product.is_archived, offer.is_archived, variant.is_archived)).order_by(product.name_ci, offer.id).limit(8))
+    for p, v, shop in db.execute(rows):
+        add(p, v, shop)
+    if len(q) >= 2 and any(c.isalpha() for c in q) and len(matches) < 8:
+        matched_ids = {key[0] for key in matches}
+        by_name = select(product).where(*scope, product.is_archived, product.id.not_in(matched_ids),
+            search_match(product.name, q)).order_by(product.name_ci, product.id).limit(8 - len(matches))
+        for p in db.scalars(by_name):
+            add(p)
+    return list(matches.values())[:8]
+
+
+def matching_store_offers(user_id, q, *, original_only=False, active_variants_only=False):
     identity = CatalogOfferIdentity
     condition = search_match(identity.retailer_code, q, original_only=original_only)
     if q.isascii() and q.isdigit():
         # Internal codes contain only digits. A digit substring cannot span two JSON members.
         condition = or_(condition, search_match(identity.internal_codes.cast(String), q, original_only=True))
-    return select(identity.template_id).where(identity.user_id == user_id, condition)
+    query = select(identity.template_id).where(identity.user_id == user_id, condition)
+    if active_variants_only:
+        retired = select(CatalogVariant.id).where(CatalogVariant.user_id == user_id, CatalogVariant.is_archived)
+        query = query.where(or_(identity.variant_id.is_(None), identity.variant_id.not_in(retired)))
+    return query
 
 
 def barcode_variants(user_id, q, *, include_archived=False):

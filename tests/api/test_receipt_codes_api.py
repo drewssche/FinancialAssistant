@@ -416,3 +416,102 @@ def test_archived_package_is_searchable_only_when_archive_requested(client):
         assert [v['id'] for v in result.json()['items']] == ([p] if archived else [])
     found = lookup(client,[{'kind':'barcode','code':'0'+CODE}])
     assert found['archived_owners'][0]['variant_id'] == size['id'] and not found['auto_match']
+
+
+def transfer_from(owner):
+    return {**{key: owner[key] for key in ('kind', 'code')},
+            **{'from_' + key: owner[key] for key in ('product_id', 'variant_id', 'template_id', 'archived')}}
+
+
+def test_transfer_from_archive_at_checkout_keeps_history_and_scans_in_another_shop(client):
+    root = '/api/v1/operations/catalog-products'
+    barcode = {'kind': 'barcode', 'code': '4810223024396'}
+    old_op = receipt(client, [barcode], name='Весёлые внучата', shop_name='Соседи').json()
+    old_row = old_op['receipt_items'][0]
+    assert client.delete(f"{root}/{old_row['product_id']}").status_code == 204
+    target = receipt(client, [], name='Сырок Бабушкина Крынка').json()['receipt_items'][0]
+    archive = lookup(client, [barcode])['owners'][0]
+    assert archive['archived'] and archive['template_id'] is None
+    params = {'q': '0' + barcode['code'], 'include_identifiers': True, 'include_archived_matches': True}
+    matches = client.get(root, params=params).json()
+    assert not matches['items']
+    assert [h['name'] for h in matches['archived_matches']] == ['Весёлые внучата']
+    selected = dict(product_id=target['product_id'], template_id=target['template_id'], name=target['name'],
+                    receipt_codes=[barcode], code_transfers=[transfer_from(archive)], quantity='4', unit_price='0.95')
+    saved = receipt(client, [barcode], **selected)
+    assert saved.status_code == 201, saved.text
+    row = saved.json()['receipt_items'][0]
+    assert row['line_total'] == '3.80' and row['receipt_codes'] == [barcode]
+    assert row['product_id'] == target['product_id'] and row['variant_snapshot']['codes'] == [barcode['code']]
+    assert get(client, old_row['product_id'])['variants'][0]['codes'] == []
+    historical = client.get('/api/v1/operations/'+str(old_op['id'])).json()['receipt_items'][0]
+    for key in ('variant_snapshot', 'receipt_codes', 'line_total', 'product_id'):
+        assert historical[key] == old_row[key]
+    next_scan = lookup(client, [barcode], shop='Другой магазин')
+    assert next_scan['auto_match'] and next_scan['items'][0]['product_id'] == target['product_id']
+    assert next_scan['items'][0]['template_id'] is None and not next_scan['archived_owners']
+    assert not client.get(root, params=params).json()['archived_matches']
+    # Stale archive decision must never take the code from its new owner.
+    again = receipt(client, [barcode], **{**selected, 'name':'Третья карточка', 'product_id':None, 'template_id':None})
+    assert again.status_code == 400 and again.json()['detail']['owners'][0]['product_id'] == target['product_id']
+
+
+def test_active_store_codes_transfer_only_in_the_selected_store_and_only_together_with_receipt(client):
+    sku = {'kind':'retailer', 'code':'001-45'}
+    local = {'kind':'internal', 'code':'00045'}
+    spare = {'kind':'internal', 'code':'00046'}
+    first = receipt(client, [sku, local, spare], name='Старый товар').json()['receipt_items'][0]
+    other = receipt(client, [sku, local], name='Товар в другом магазине', shop_name='Корона').json()['receipt_items'][0]
+    codes = [sku, local]
+    decisions = [transfer_from(o) for o in lookup(client, codes)['owners']]
+    assert {c['from_template_id'] for c in decisions} == {first['template_id']}
+    row = dict(name='Новая карточка', shop_name='Green', quantity=1, unit_price='2.17', catalog_codes=codes,
+               receipt_codes=codes, code_transfers=decisions)
+    blocked = client.post('/api/v1/operations', json={'kind':'expense','operation_date':'2026-12-01','receipt_items':[
+        row, {**row, 'name':'Ошибочная строка','code_transfers':[], 'catalog_codes':[{'kind':'barcode','code':'00000000'}]}]})
+    assert blocked.status_code == 400 and blocked.json()['detail']['item_index'] == 1
+    assert {o['product_id'] for o in lookup(client,codes)['owners']} == {first['product_id']}
+    wrong_store = receipt(client, codes, **{k:v for k,v in row.items() if k != 'catalog_codes'} | {'shop_name':'Корона'})
+    assert wrong_store.status_code == 400
+    saved = receipt(client, codes, name=row['name'], receipt_codes=codes, code_transfers=decisions)
+    assert saved.status_code == 201, saved.text
+    target = saved.json()['receipt_items'][0]
+    assert {o['product_id'] for o in lookup(client,codes)['owners']} == {target['product_id']}
+    assert {o['product_id'] for o in lookup(client,codes,shop='Корона')['owners']} == {other['product_id']}
+    assert lookup(client,[spare])['owners'][0]['product_id'] == first['product_id']
+    assert get(client,first['product_id'])['offers'][0]['retailer_code'] is None
+
+
+def test_transfer_requires_printed_code_exact_owner_and_archive_state(client):
+    code = {'kind':'barcode','code':CODE}
+    source = receipt(client, [code], name='Первый товар').json()['receipt_items'][0]
+    cmd = transfer_from(lookup(client,[code])['owners'][0])
+    for changes in ({'from_archived':True},{'from_product_id':source['product_id']+1},{'from_variant_id':None}):
+        result = receipt(client, [code], name='Цель', receipt_codes=[code], code_transfers=[cmd | changes])
+        assert result.status_code == 400 and result.json()['detail']['type'] == 'receipt_code_conflict'
+    for catalog, printed in (([code],[]),([],[code])):
+        result = receipt(client, catalog, name='Цель', receipt_codes=printed, code_transfers=[cmd])
+        assert result.status_code == 400
+    assert lookup(client,[code])['owners'][0]['product_id'] == source['product_id']
+
+
+def test_catalog_exact_archived_offer_hints_preserve_store_scope_and_active_results(client):
+    root = '/api/v1/operations/catalog-products'
+    sku = {'kind':'retailer','code':'001-45'}
+    internal = {'kind':'internal','code':'00145'}
+    barcode = {'kind':'barcode','code':CODE}
+    retired = receipt(client,[barcode,sku,internal],name='Старая упаковка',shop_name='Green').json()['receipt_items'][0]
+    current = receipt(client,[sku,internal],name='Действующий товар',shop_name='Корона').json()['receipt_items'][0]
+    identity = get(client,retired['product_id'])
+    size = identity['variants'][0]
+    archived = client.put(f"{root}/{retired['product_id']}/variants/{size['id']}",json={**size,'is_archived':True})
+    assert archived.status_code == 200, archived.text
+    def search(query):
+        return client.get(root,params={'q':query,'include_identifiers':True,'include_archived_matches':True}).json()
+    for code in (sku['code'],internal['code']):
+        listing=search(code)
+        assert [i['id'] for i in listing['items']] == [current['product_id']]
+        assert [(h['product_id'],h['shop_name']) for h in listing['archived_matches']] == [(retired['product_id'],'Green')]
+    assert not search('014')['archived_matches']
+    app.dependency_overrides[get_current_user_id]=lambda:2
+    assert not search(sku['code'])['archived_matches']

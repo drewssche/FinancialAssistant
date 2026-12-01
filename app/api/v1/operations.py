@@ -324,10 +324,12 @@ def list_catalog_products(
     category_id: int | None = Query(default=None, ge=1),
     include_archived: bool = Query(default=False),
     include_identifiers: bool = False,
+    include_archived_matches: bool = False,
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    items, total = CatalogProductService(db).list(
+    service = CatalogProductService(db)
+    items, total = service.list(
         user_id=user_id,
         page=page,
         page_size=page_size,
@@ -339,6 +341,7 @@ def list_catalog_products(
     )
     return CatalogProductListOut(
         items=items,
+        archived_matches=service.archived_matches(user_id, q, brand_id, category_id) if include_archived_matches and page == 1 else [],
         total=total,
         page=page,
         page_size=page_size,

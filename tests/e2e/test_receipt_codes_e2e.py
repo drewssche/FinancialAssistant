@@ -236,8 +236,9 @@ def test_save_conflict_highlights_exact_code_and_selects_owner_without_changing_
     expect(fields.first).to_be_visible()
     expect(row).to_have_class(__import__('re').compile('is-compact'))
     modal.locator(f'#submit{mode.title()}OperationBtn').click()
-    expect(row.locator('.receipt-code-error')).to_contain_text('Молоко из каталога')
-    expect(row.locator('.receipt-code-error')).to_contain_text(CODE)
+    code_match=row.locator('.receipt-code-field').first.locator('.code-matches')
+    expect(code_match).to_contain_text('Молоко из каталога')
+    expect(code_match).not_to_contain_text(CODE)
     expect(fields.first).to_have_attribute('aria-invalid','true')
     expect(fields.last).to_have_attribute('aria-invalid','false')
     expect(fields.first).to_be_focused()
@@ -295,7 +296,7 @@ def test_archive_match_and_conflict_recovery_preserve_the_review(static_server_u
     _login(p)
     _ensure_categories_loaded(p)
     p.click('#scanReceiptCta')
-    archive={'kind':'barcode','code':CODE,'product_id':742,'product_name':'Архивный сырок','archived':True}
+    archive={'kind':'barcode','code':CODE,'product_id':742,'product_name':'Архивный сырок','variant_id':441,'archived':True}
     calls=[]
     def identify(route):
         codes=route.request.post_data_json['codes']
@@ -319,15 +320,18 @@ def test_archive_match_and_conflict_recovery_preserve_the_review(static_server_u
     p.click('#scanRun')
     row=open_scan_row(p.locator('.scan-row').first)
     expect(row.locator('.receipt-codes')).to_contain_text('Архивный сырок')
-    expect(row.locator('.receipt-codes')).to_contain_text('Сохранится только в чеке')
+    expect(row.locator('.code-matches .code-badge')).to_have_text(['Архив','Только в чеке'])
     row.locator('[data-scan-field=name]').fill('Сырок, название исправлено')
+    row.get_by_role('button',name='Действия с кодом').click()
+    row.get_by_role('button',name='Перенести код').click()
     row.locator('summary').click()
     p.locator('#scanConfirmed').check()
     p.click('#scanTransfer')
-    expect(row.get_by_role('button',name='Оставить код только в чеке')).to_be_visible()
+    row.get_by_role('button',name='Действия с кодом').click()
+    expect(row.get_by_role('button',name='Только в чеке',exact=True)).to_be_visible()
     expect(row.locator('input[aria-label="Код товара"]')).to_have_attribute('aria-invalid','true')
     expect(p.locator('#scanTransfer')).to_be_disabled()
-    row.get_by_role('button',name='Оставить код только в чеке').click()
+    row.get_by_role('button',name='Только в чеке',exact=True).click()
     p.locator('#scanConfirmed').check()
     p.click('#scanTransfer')
     expect(p.locator('#receiptScanDialog')).to_be_hidden()
@@ -336,8 +340,8 @@ def test_archive_match_and_conflict_recovery_preserve_the_review(static_server_u
     assert second[0]['receipt_codes']==first[0]['receipt_codes']==[{'kind':'barcode','code':CODE}]
     assert first[0]['catalog_codes'] and not second[0]['catalog_codes']
     assert second[0]['name']=='Сырок, название исправлено'
-    assert [{k:v for k,v in row.items() if k!='catalog_codes'} for row in first]==[
-        {k:v for k,v in row.items() if k!='catalog_codes'} for row in second]
+    assert [{k:v for k,v in row.items() if k not in ('catalog_codes','code_transfers')} for row in first]==[
+        {k:v for k,v in row.items() if k not in ('catalog_codes','code_transfers')} for row in second]
 
 
 @pytest.mark.e2e
@@ -357,8 +361,9 @@ def test_entered_code_on_selected_store_product_offers_the_exact_owner_before_su
     row.get_by_role('button',name='Добавить код',exact=True).click()
     row.get_by_role('textbox',name='Код товара',exact=True).fill(CODE)
     expect(row.locator('.receipt-code-result')).to_contain_text(FOUND['product_name'])
-    expect(row.locator('.receipt-code-result')).to_contain_text('Предложение для магазина «Соседи» добавится')
-    expect(row.get_by_role('button',name='Оставить код только в чеке')).to_be_visible()
+    expect(row.locator('.receipt-code-result')).to_contain_text('Новый магазин')
+    row.get_by_role('button',name='Действия с кодом').click()
+    expect(row.get_by_role('button',name='Только в чеке',exact=True)).to_be_visible()
     p.locator('#scanConfirmed').check()
     expect(p.locator('#scanTransfer')).to_be_disabled()
     row.locator('.receipt-code-result').click()
@@ -367,3 +372,66 @@ def test_entered_code_on_selected_store_product_offers_the_exact_owner_before_su
     item=p.evaluate("window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()[0]")
     assert item['product_id']==999 and item['variant_id']==41 and not item.get('template_id')
     assert item['shop_name']=='Соседи' and item['unit_price']=='4.99' and item['quantity']=='1'
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize('width,standalone', [(390,True), (1440,False)])
+def test_stage_transfer_from_compact_match_then_save_or_transfer_draft(static_server_url,page_with_receipt_api_mock,width,standalone,tmp_path):
+    from tests.e2e.test_receipt_picker_store_scope_e2e import _login, _ensure_categories_loaded
+    p = page_with_receipt_api_mock
+    if standalone:
+        p.set_viewport_size({'width':width,'height':840})
+        p.goto(static_server_url+'/static/index.html')
+        _login(p)
+        _ensure_categories_loaded(p)
+        p.click('#scanReceiptCta')
+    else:
+        start(p,static_server_url,width)
+    name = 'Весёлые внучата 23% какао'
+    owner = {'kind':'barcode','code':CODE,'product_id':742,'product_name':name,'variant_id':441,'archived':True}
+    p.route('**/catalog-products/lookup-codes',lambda r:r.fulfill(json={'items':[], 'owners':[owner], 'auto_match':False}))
+    saved = []
+    def save(route):
+        if route.request.method != 'POST':
+            return route.fallback()
+        saved.append(route.request.post_data_json)
+        route.fulfill(status=201,json={'id':81})
+    p.route('**/api/v1/operations',save)
+    stub(p,TEXT)
+    upload(p)
+    p.click('#scanRun')
+    row = open_scan_row(p.locator('.scan-row').first)
+    match = row.locator('.receipt-code-field .code-matches')
+    actions = match.get_by_role('button',name='Действия с кодом')
+    move = match.get_by_role('button',name='Перенести код')
+    expect(match.locator('strong')).to_have_text(name)
+    expect(match.locator('.code-badge')).to_have_text(['Архив','Только в чеке'])
+    expect(move).to_be_hidden()
+    expect(match).not_to_contain_text(CODE)
+    match.screenshot(path=str(tmp_path/f'archived-match-{width}.png'))
+    assert match.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+    actions.click()
+    expect(match.locator('.code-match-target')).to_contain_text('Молоко 900 мл')
+    move.click()
+    expect(match.locator('.code-badge.pending')).to_have_text('К переносу')
+    actions.click()
+    match.get_by_role('button',name='Отменить').click()
+    expect(match.locator('.code-badge')).to_have_text(['Архив','Только в чеке'])
+    actions.click()
+    move.click()
+    assert not saved
+    p.locator('#scanConfirmed').check()
+    p.click('#scanTransfer')
+    expect(p.locator('#receiptScanDialog')).to_be_hidden()
+    if standalone:
+        assert len(saved) == 1
+        item = saved[0]['receipt_items'][0]
+        assert 'transfer' not in saved[0]['receipt_scan']['review']['rows'][0]['code_entries'][0]
+    else:
+        assert not saved
+        item = p.evaluate("window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()[0]")
+    assert item['code_transfers'] == [{'kind':'barcode','code':CODE,'from_product_id':742,
+                                       'from_variant_id':441,'from_template_id':None,'from_archived':True}]
+    assert item['receipt_codes'] == item['catalog_codes'] == [{'kind':'barcode','code':CODE}]
+    assert item['quantity'] == '2' and float(item['unit_price']) == 3
+    assert float(item['regular_unit_price']) == 3.10 and float(item['discount_value']) == .2

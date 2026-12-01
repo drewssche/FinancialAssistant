@@ -475,6 +475,7 @@
       logout(false, { preserveLoginAlert: true });
       throw new Error(reason);
     }
+    window.App.getRuntimeModule?.("receipt-scan")?.checkPending?.();
   }
 
   function logout(showMessage = true, options = {}) {

@@ -776,6 +776,8 @@ def test_review_saves_expense_once(static_server_url, page_with_receipt_api_mock
         assert expense_ledger.get(path).json()['total'] == 1 and len(calls) == 1
         page.reload()
         _login(page)
+        expect(page.locator('#scanReceiptCta')).to_have_text('Проверить сохранение')
+        expect(page.locator('#scanReceiptCta')).to_have_attribute('title','Проверить, записался ли чек')
         page.click('#scanReceiptCta')
         page.get_by_role('button', name='Повторить сохранение').click()
     expect(page.locator('#receiptScanDialog')).to_be_hidden()
@@ -796,6 +798,7 @@ def test_review_saves_expense_once(static_server_url, page_with_receipt_api_mock
     attachment = expense_ledger.get(f"{path}/{saved['id']}/receipt-scan").json()
     assert attachment['image'] and attachment['original_text'] and attachment['review']['total'] == 750
     assert attachment['review']['printed_discount'] == 50
+    expect(page.locator('#scanReceiptCta')).to_have_text('Сканировать чек')
     page.click('#scanReceiptCta')
     expect(page.locator('#scanDropzone')).to_be_visible()
     expect(page.locator('#scanSubmitRetry')).to_be_hidden()

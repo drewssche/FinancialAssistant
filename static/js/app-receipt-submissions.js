@@ -27,6 +27,7 @@
   }
 
   window.App.receiptSubmissions = {
+    hasPending: owner => access("readonly", store => store.index("owner").count(owner)).then(count => count > 0),
     pending: owner => access("readonly", store => store.index("owner").get(owner)),
     remember: attempt => access("readwrite", store => store.add(attempt)),
     forget: key => access("readwrite", store => store.delete(key)),

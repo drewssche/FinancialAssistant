@@ -18,7 +18,7 @@ from app.core.cache import (
 from app.db.models import CatalogProduct, Category, ItemBrand, CatalogPackageReplacement, CatalogVariant, CatalogOfferIdentity
 from app.db.models.catalog_watch import CatalogWatch, CatalogOfferWatch, CatalogPriceEvent
 from app.repositories.catalog_price_reference_repo import last_purchase_prices, offer_price_references
-from app.repositories.catalog_code_search import page_identifiers
+from app.repositories.catalog_code_search import archived_matches, page_identifiers
 from app.repositories.catalog_product_repo import CatalogProductRepository
 from app.repositories.catalog_measurement_repo import offer_measurements
 from app.repositories.operation_item_template_repo import (
@@ -95,6 +95,9 @@ class CatalogProductService:
         if item is None:
             raise ValueError("Category not found")
         return int(item.id)
+
+    def archived_matches(self, user_id, query, brand_id=None, category_id=None):
+        return archived_matches(self.db, user_id, query, brand_id, category_id)
 
     def list(
         self,

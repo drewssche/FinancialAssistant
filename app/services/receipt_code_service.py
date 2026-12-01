@@ -70,13 +70,19 @@ class ReceiptCodeService:
     def _archived(variant, offer, product):
         return bool(product.is_archived or (variant and variant.is_archived) or (offer and offer.is_archived))
 
+    def _owner(self, code, kind, variant, offer, product):
+        return dict(code=code, kind=kind, product_id=product.id, product_name=product.name,
+                    variant_id=variant.id if variant else None, variant_name=variant.name if variant else None,
+                    template_id=offer.id if offer else None, archived=self._archived(variant, offer, product),
+                    **measurement_snapshot(variant or product, json_safe=True))
+
     def lookup(self, *, user_id, codes, shop_name='', source_id=None):
         from app.services.item_source_service import canonical_source_name
         shop_name = canonical_source_name(shop_name)
         source_query = select(ItemSource).where(ItemSource.user_id == user_id, ItemSource.is_archived.is_(False))
         source = self.db.scalar(source_query.where(ItemSource.id == source_id)) if source_id else self.db.scalar(source_query.where(ItemSource.name_ci == ' '.join((shop_name or '').split()).casefold()))
         results, warnings, matched = {}, [], set()
-        archived, reserved = [], set()
+        owners, reserved = [], set()
         for index, entry in enumerate(codes):
             code, kind = entry['code'].strip(), entry['kind']
             canonical = None
@@ -101,10 +107,9 @@ class ReceiptCodeService:
             pairs = []
             for method in methods:
                 for variant, offer, product in self._claims(user_id, code, method, source.id if source else None, canonical):
-                    if self._archived(variant, offer, product):
-                        archived.append(dict(kind=method, code=code, product_id=product.id, product_name=product.name,
-                                             variant_id=variant.id if variant else None,
-                                             variant_name=variant.name if variant else None, archived=True))
+                    owner = self._owner(code, method, variant, offer, product)
+                    owners.append(owner)
+                    if owner['archived']:
                         reserved.add(index)
                         continue
                     if method == 'barcode' and source:
@@ -125,10 +130,13 @@ class ReceiptCodeService:
                         category_id=product.category_id, brand_id=product.brand_id,
                         variant_id=variant.id if variant else None,
                         variant_snapshot=dict(variant_id=variant.id, name=variant.name, codes=variant_codes) if variant else None,
-                        **measurement_snapshot(variant or product, json_safe=True), matched_by=[], matched_codes=[])
+                        **measurement_snapshot(variant or product, json_safe=True), matched_by=[], matched_codes=[], matched_entries=[])
                 result = results[key]
                 if method not in result['matched_by']: result['matched_by'].append(method)
                 result['matched_codes'].append(code)
+                pair = {'kind': method, 'code': code}
+                if pair not in result['matched_entries']:
+                    result['matched_entries'].append(pair)
                 matched.add(index)
         # An SKU without a package link can corroborate one exact barcode result for the same offer.
         for key, entry in list(results.items()):
@@ -138,6 +146,7 @@ class ReceiptCodeService:
                 target = specific[0]
                 target['matched_by'] = list(dict.fromkeys(target['matched_by'] + entry['matched_by']))
                 target['matched_codes'] = list(dict.fromkeys(target['matched_codes'] + entry['matched_codes']))
+                target['matched_entries'].extend(pair for pair in entry['matched_entries'] if pair not in target['matched_entries'])
                 del results[key]
         items = list(results.values())
         from app.repositories.catalog_price_reference_repo import offer_price_references
@@ -147,7 +156,7 @@ class ReceiptCodeService:
             item['catalog_price'] = prices.get(item['template_id'])
         # Two codes resolving to different variants/offers must not silently select one.
         return dict(items=items[:20], auto_match=len(items) == 1 and len(matched) == len(codes) and not reserved,
-                    archived_owners=archived,
+                    owners=owners, archived_owners=[owner for owner in owners if owner['archived']],
                     warnings=list(dict.fromkeys(warnings)), unmatched=[c['code'] for i,c in enumerate(codes) if i not in matched and i not in reserved])
 
     def attach(self, *, user_id, product, template, item, item_index=None):
@@ -174,14 +183,60 @@ class ReceiptCodeService:
         entries = [{"kind": "barcode", "code": codes[c.gtin14]} for c in existing]
         raise ReceiptCodeConflict(message, entries or [{"kind": "barcode", "code": c} for c in codes.values()], owners)
 
+    def _release_for_transfer(self, user_id, template, transfer):
+        """Release only the exact registration the user reviewed, in the receipt transaction."""
+        kind, code = transfer['kind'], transfer['code'].strip()
+        entry = dict(kind=kind, code=code)
+        if kind == 'barcode':
+            canonical = next(iter(normalize_codes([code])))
+            registration = self.db.scalar(select(CatalogVariantCode).where(
+                CatalogVariantCode.user_id == user_id, CatalogVariantCode.gtin14 == canonical).with_for_update())
+        else:
+            canonical = None
+            self.db.scalar(select(ItemSource).where(ItemSource.user_id == user_id,
+                ItemSource.id == template.source_id).with_for_update())
+            registration = self.db.scalar(select(CatalogOfferIdentity).where(
+                CatalogOfferIdentity.user_id == user_id, CatalogOfferIdentity.template_id == transfer.get('from_template_id'),
+                CatalogOfferIdentity.template_id.in_(select(OperationItemTemplate.id).where(
+                    OperationItemTemplate.user_id == user_id, OperationItemTemplate.source_id == template.source_id))
+            ).with_for_update())
+        claims = self._claims(user_id, code, kind, template.source_id, canonical)
+        owners = [self._owner(code, kind, *claim) for claim in claims]
+        if registration is None or len(owners) != 1 or any(
+            owners[0][key] != transfer.get('from_' + key) for key in ('product_id', 'variant_id', 'template_id', 'archived')
+        ):
+            raise ReceiptCodeConflict('Привязка изменилась. Проверьте совпадение.', [entry], owners)
+        if kind == 'barcode':
+            self.db.delete(registration)
+        elif kind == 'retailer':
+            registration.retailer_code = None
+        else:
+            registration.internal_codes = [value for value in registration.internal_codes if value != code]
+        self.db.flush()
+
     def _attach(self, *, user_id, product, template, item):
         entries = item.get('catalog_codes') or []
-        if not entries: return
-        # Serialize competing attachments to this product; GTIN also has a global per-owner unique constraint.
-        self.db.scalar(select(CatalogProduct).where(CatalogProduct.id == product.id, CatalogProduct.user_id == user_id).with_for_update())
+        transfers = item.get('code_transfers') or []
+        # Catalog editors also lock the product. Protect both ends while checking the reviewed owner.
+        product_ids = {product.id, *(t['from_product_id'] for t in transfers)}
+        locked = select(CatalogProduct).where(CatalogProduct.id.in_(product_ids),
+            CatalogProduct.user_id == user_id).order_by(CatalogProduct.id).with_for_update()
+        if transfers:
+            self.db.flush()
+            locked = locked.execution_options(populate_existing=True)
+        self.db.scalars(locked).all()
+        if transfers and product.is_archived:
+            raise ValueError('Для переноса выберите действующий товар')
         # A receipt records what was printed even when an archived card still owns that code.
-        # Never move the registration or rewrite the original codes used by signed site links.
         printed = {(e['kind'], e['code'].strip()) for e in item.get('receipt_codes') or []}
+        requested = {(e['kind'], e['code'].strip()) for e in entries}
+        seen = set()
+        for transfer in sorted(transfers, key=lambda t: (t['kind'], t['code'])):
+            key = transfer['kind'], transfer['code'].strip()
+            if key not in printed or key not in requested or key in seen or (variable_code(key[1]) and key[0] != 'internal'):
+                raise ReceiptCodeConflict('Проверьте код для переноса.', [dict(kind=key[0], code=key[1])])
+            self._release_for_transfer(user_id, template, transfer)
+            seen.add(key)
         registrations = []
         for entry in entries:
             code, kind = entry['code'].strip(), entry['kind']

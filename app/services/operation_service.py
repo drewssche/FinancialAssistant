@@ -1317,6 +1317,8 @@ class OperationService:
         normalized: list[dict] = []
         receipt_total = Decimal("0")
         for item in receipt_items:
+            if item.get("code_transfers") and not item.get("receipt_codes"):
+                raise ValueError("Для переноса укажите код из чека")
             shop_name_raw = " ".join(str(item.get("shop_name") or "").split())
             shop_name = shop_name_raw or None
             name = " ".join(str(item.get("name") or "").split())
@@ -1352,6 +1354,7 @@ class OperationService:
                     "shop_name": shop_name,
                     "name": name,
                     "catalog_codes": item.get("catalog_codes") or [],
+                    "code_transfers": item.get("code_transfers") or [],
                     "site_selection": item.get("site_selection"),
                     **normalize_measurement(item),
                     **({"tags": item["tags"]} if "tags" in item else {}),

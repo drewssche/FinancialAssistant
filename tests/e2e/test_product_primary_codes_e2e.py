@@ -202,18 +202,21 @@ def test_internal_codes_are_editable_per_source_without_replacing_sku(static_ser
 
 
 @pytest.mark.e2e
-def test_search_active_identifiers_and_check_archive_from_empty_catalog(static_server_url,page_with_receipt_api_mock):
+@pytest.mark.parametrize('width', [390, 1440])
+def test_search_shows_archived_code_below_the_field_even_with_active_matches(static_server_url,page_with_receipt_api_mock,width):
     from urllib.parse import parse_qs
     page=page_with_receipt_api_mock
+    page.set_viewport_size({'width':width,'height':840})
     queries=[]
     def search(route):
         params=parse_qs(urlparse(route.request.url).query)
         code=params.get('q',[''])[0]
         queries.append(params)
         active=code in ('4810729017151','1402511') and params.get('include_identifiers')==['true']
-        archived=code=='4810223024396' and params.get('include_archived')==['true']
-        rows=[{'id':42,'name':'Действующий товар' if active else 'Сырок в архиве','is_archived':archived,'offers':[]}] if active or archived else []
-        route.fulfill(json={'items':rows,'total':len(rows),'page':1,'page_size':100})
+        archive=code in ('4810223024396','1402511') and params.get('include_archived_matches')==['true']
+        rows=[{'id':42,'name':'Действующий товар','offers':[]}] if active else []
+        hints=[{'name':'Сырок в архиве','shop_name':'Соседи'}] if archive else []
+        route.fulfill(json={'items':rows,'total':len(rows),'page':1,'page_size':100,'archived_matches':hints})
     page.route('**/api/v1/operations/catalog-products?*',search)
     page.goto(static_server_url+'/static/index.html')
     _login(page)
@@ -225,7 +228,13 @@ def test_search_active_identifiers_and_check_archive_from_empty_catalog(static_s
         with page.expect_response(lambda response: ('/catalog-products?' in response.url and 'q='+query in response.url)):
             field.fill(query)
         expect(table).to_contain_text('Действующий товар')
+    hints=page.locator('[data-archive-results]')
+    expect(hints).to_contain_text('Сырок в архиве')
     field.fill('4810223024396')
-    table.get_by_role('button',name='Проверить архив').click()
-    expect(table).to_contain_text('Сырок в архиве · Карточка в архиве')
+    expect(table).to_contain_text('В активном каталоге совпадений нет')
+    expect(hints.locator('.code-badge')).to_have_text('Архив')
+    assert hints.bounding_box()['y'] >= field.bounding_box()['y'] + field.bounding_box()['height']
+    assert hints.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
     assert queries[-1]['q']==['4810223024396']
+    field.fill('')
+    expect(hints).to_be_empty()
