@@ -1120,7 +1120,15 @@
 
     function getReceiptPayload(mode, validate) {
       if (!isReceiptModeEnabled(mode)) return [];
-      if (validate) validateForeignPrices(mode);
+      if (validate) {
+        validateForeignPrices(mode);
+        const conflict = getReceiptItems(mode).find(item => item.name && item.code_errors?.length);
+        if (conflict) {
+          const element = getReceiptContext(mode).listNode?.querySelector(`[data-receipt-item-id="${conflict.draft_id}"]`);
+          element?.querySelector('.receipt-code-line input[aria-invalid=true]')?.focus();
+          throw new Error(`«${conflict.name}». ${conflict.code_errors[0].message}`);
+        }
+      }
       const category = mode === "create" ? el.opCategory : el.editCategory;
       const defaultCategoryId = category?.value ? Number(category.value) : null;
       return serializeReceiptItems(getReceiptItems(mode), item => resolveReceiptPayloadCategoryId(item, mode, defaultCategoryId));

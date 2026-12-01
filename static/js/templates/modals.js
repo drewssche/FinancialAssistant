@@ -40,9 +40,9 @@
             <span id="planCompletedHint" class="muted-small hidden">Изменения плана не меняют проведённые операции. Включите повторение, чтобы запланировать следующие платежи.</span>
           </div>
 
-          <div class="segmented" id="createOperationModeSwitch" aria-label="Формат операции">
-            <button class="segmented-btn active" data-operation-mode="common" type="button">Без позиций</button>
-            <button class="segmented-btn" data-operation-mode="receipt" type="button">Чек с товарами</button>
+          <div class="segmented" id="createOperationModeSwitch" role="group" aria-label="Формат операции">
+            <button class="segmented-btn active" data-operation-mode="common" type="button" aria-pressed="true">Одной суммой</button>
+            <button class="segmented-btn" data-operation-mode="receipt" type="button" aria-pressed="false">Чек по позициям</button>
           </div>
           <input id="opOperationMode" type="hidden" value="common" />
           <div id="opDateField" class="date-input-wrap" data-date-stepper>
@@ -396,9 +396,9 @@
             <strong id="editDebtMovementContext"></strong>
 
           </div>
-          <div class="segmented compact-segmented" id="editOperationModeSwitch" aria-label="Формат операции">
-            <button class="segmented-btn active" data-operation-mode="common" type="button">Без позиций</button>
-            <button class="segmented-btn" data-operation-mode="receipt" type="button">Чек с товарами</button>
+          <div class="segmented compact-segmented" id="editOperationModeSwitch" role="group" aria-label="Формат операции">
+            <button class="segmented-btn active" data-operation-mode="common" type="button" aria-pressed="true">Одной суммой</button>
+            <button class="segmented-btn" data-operation-mode="receipt" type="button" aria-pressed="false">Чек по позициям</button>
           </div>
           <input id="editOperationMode" type="hidden" value="common" />
           <div id="editDateField" class="date-input-wrap" data-date-stepper>

@@ -125,12 +125,14 @@ class CatalogProductRepository:
             identifiers = []
             if q and include_identifiers:
                 code_offers = select(OperationItemTemplate.product_id).where(
-                    OperationItemTemplate.user_id == user_id, OperationItemTemplate.is_archived.is_(False),
+                    OperationItemTemplate.user_id == user_id,
                     OperationItemTemplate.id.in_(matching_store_offers(user_id, q, original_only=original_only)),
                 )
+                if not include_archived:
+                    code_offers = code_offers.where(OperationItemTemplate.is_archived.is_(False))
                 identifiers.append(CatalogProduct.id.in_(code_offers))
                 if q.isascii() and q.isdigit():
-                    variants = barcode_variants(user_id, q).subquery()
+                    variants = barcode_variants(user_id, q, include_archived=include_archived).subquery()
                     identifiers.append(CatalogProduct.id.in_(select(variants.c.product_id)))
             return (
                 or_(

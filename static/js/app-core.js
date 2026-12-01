@@ -144,7 +144,9 @@
     const buttons = container.querySelectorAll(`button[data-${attr}]`);
     const dataAttr = `data-${attr}`;
     for (const btn of buttons) {
-      btn.classList.toggle("active", btn.getAttribute(dataAttr) === value);
+      const selected = btn.getAttribute(dataAttr) === value;
+      btn.classList.toggle("active", selected);
+      if (btn.hasAttribute("aria-pressed")) btn.setAttribute("aria-pressed", String(selected));
     }
   }
 

@@ -373,3 +373,46 @@ def test_named_size_can_be_saved_without_barcode_conflict_and_preserves_history(
     assert lookup(client,[{'kind':'barcode','code':CODE}])['items'][0]['package_quantity']=='40.000'
     historic=client.get(f"/api/v1/operations/{old['id']}").json()['receipt_items'][0]
     assert historic['package_quantity'] is None
+
+
+def test_archived_codes_remain_printed_on_new_receipts_without_moving_the_registration(client):
+    code = '4810223024396'
+    barcode = {'kind': 'barcode', 'code': code}
+    sku = {'kind': 'retailer', 'code': 'SKU-045'}
+    internal = {'kind': 'internal', 'code': '123456'}
+    root = '/api/v1/operations/catalog-products'
+    archived = receipt(client, [barcode, sku, internal], name='Весёлые внучата').json()['receipt_items'][0]
+    assert client.delete(f"{root}/{archived['product_id']}").status_code == 204
+    current = receipt(client, [], name='Сырок Бабушкина Крынка какао 45г').json()['receipt_items'][0]
+    for entry in (barcode, sku, internal):
+        found = lookup(client, [entry])
+        assert not found['auto_match'] and not found['items'] and not found['unmatched']
+        assert [(v['kind'], v['product_id']) for v in found['archived_owners']] == [(entry['kind'], archived['product_id'])]
+        products = client.get(root, params={'q': entry['code'], 'include_identifiers': True, 'include_archived': True})
+        assert [p['id'] for p in products.json()['items']] == [archived['product_id']]
+    original = [barcode, sku, internal]
+    # Old review tabs submit both catalog registrations and the printed receipt.
+    new = receipt(client, original, receipt_codes=original, product_id=current['product_id'],
+                  template_id=current['template_id'], name=current['name'], unit_price='0.95', quantity='4')
+    assert new.status_code == 201, new.text
+    row = new.json()['receipt_items'][0]
+    assert row['receipt_codes'] == original and row['line_total'] == '3.80'
+    assert row['template_id'] == current['template_id'] and row['product_id'] == current['product_id']
+    assert not get(client,current['product_id'])['variants']
+    assert get(client,archived['product_id'])['variants'][0]['codes'] == [code]
+    assert not lookup(client,[sku],shop='Соседи')['archived_owners']
+    # Without printed evidence an attempted registration must still respect the reservation.
+    assert receipt(client,[barcode],receipt_codes=[],product_id=current['product_id']).status_code == 400
+
+
+def test_archived_package_is_searchable_only_when_archive_requested(client):
+    p = product(client)
+    size = variant(client,p).json()['variants'][0]
+    assert client.put(f"/api/v1/operations/catalog-products/{p}/variants/{size['id']}",
+                      json={**size,'is_archived':True}).status_code == 200
+    for archived in (False, True):
+        result = client.get('/api/v1/operations/catalog-products',
+                            params={'q':CODE,'include_identifiers':True,'include_archived':archived})
+        assert [v['id'] for v in result.json()['items']] == ([p] if archived else [])
+    found = lookup(client,[{'kind':'barcode','code':'0'+CODE}])
+    assert found['archived_owners'][0]['variant_id'] == size['id'] and not found['auto_match']

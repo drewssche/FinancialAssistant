@@ -240,7 +240,7 @@
     products.sort((a, b) => window.App.search.compare(query, searchValues(a), searchValues(b)));
     el.catalogProductsBody.innerHTML = products.length
       ? products.map(renderProduct).join("")
-      : `<tr><td colspan="8"><div class="empty">${state.catalogProductsLoading ? "Загрузка товаров…" : "Товары не найдены"}</div></td></tr>`;
+      : `<tr><td colspan="8"><div class="empty">${state.catalogProductsLoading ? "Загрузка товаров…" : query.trim() ? 'В активном каталоге совпадений нет <button type="button" class="btn btn-secondary btn-xs" data-search-archived>Проверить архив</button><div role="status" data-archive-results></div>' : "Товары не найдены"}</div></td></tr>`;
     renderKpis();
     syncSelection();
     media().hydrate?.(el.catalogProductsBody);
@@ -270,9 +270,10 @@
     }).join("") || "<div class='empty'>Возможных совпадений нет</div>";
   }
 
-  async function fetchAllProducts(query, signal) {
+  async function fetchAllProducts(query, signal, includeArchived = false) {
     const params = new URLSearchParams({ page: "1", page_size: "100", include_identifiers: "true" });
     if (query) params.set("q", query);
+    if (includeArchived) params.set("include_archived", "true");
     const first = await core.requestJson(`/api/v1/operations/catalog-products?${params}`, { headers: core.authHeaders(), signal });
     const items = (Array.isArray(first) ? first : (first.items || [])).slice();
     const total = Number(first?.total || items.length);
@@ -306,6 +307,9 @@
     const cacheKey = `catalog-products:q=${query.toLowerCase()}`;
     const cached = !force ? core.getUiRequestCache?.(cacheKey, CACHE_TTL_MS) : null;
     if (cached?.items) {
+      requestController?.abort();
+      requestController = null;
+      state.catalogProductsLoading = false;
       state.catalogProducts = cached.items.map(normalizeProduct);
       state.catalogProductsTotal = Number(cached.total || state.catalogProducts.length);
       state.catalogProductsLoaded = true;
@@ -703,7 +707,35 @@
     core.bringModalToFront?.(el.itemTemplateModal);
   }
 
+  async function searchArchived(button) {
+    const query = el.catalogProductsSearchQ.value.trim();
+    if (!query) return;
+    const results = button.parentElement.querySelector("[data-archive-results]");
+    const isCurrent = () => button.isConnected && el.catalogProductsSearchQ.value.trim() === query;
+    button.disabled = true;
+    results.textContent = "Проверяем архив…";
+    try {
+      const {items} = await fetchAllProducts(query, undefined, true);
+      if (!isCurrent()) return;
+      results.replaceChildren();
+      for (const item of items) {
+        const line = document.createElement("div");
+        line.textContent = item.name + (item.is_archived ? " · Карточка в архиве" : " · Найдено с учётом архива");
+        results.append(line);
+      }
+      if (!items.length) results.textContent = "В архиве совпадений тоже нет.";
+      button.hidden = true;
+    } catch {
+      if (isCurrent()) {
+        results.textContent = "Не удалось проверить архив. Попробуйте ещё раз.";
+        button.disabled = false;
+      }
+    }
+  }
+
   function handleBodyClick(event) {
+    const archive = event.target.closest("[data-search-archived]");
+    if (archive) return searchArchived(archive);
     const toggle = event.target.closest("[data-toggle-catalog-product]");
     if (toggle) {
       const id = Number(toggle.dataset.toggleCatalogProduct);

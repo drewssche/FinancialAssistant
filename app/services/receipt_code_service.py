@@ -36,12 +36,47 @@ class ReceiptCodeService:
     def __init__(self, db):
         self.db = db
 
+    def _claims(self, user_id, code, kind, source_id, canonical=None):
+        """Return registered identifiers, including reserved identifiers of archived cards."""
+        if kind == 'barcode':
+            query = (select(CatalogVariant, CatalogProduct)
+                     .join(CatalogVariantCode, CatalogVariantCode.variant_id == CatalogVariant.id)
+                     .join(CatalogProduct, CatalogProduct.id == CatalogVariant.product_id)
+                     .where(CatalogVariantCode.user_id == user_id, CatalogVariant.user_id == user_id,
+                            CatalogProduct.user_id == user_id, CatalogVariantCode.gtin14 == canonical))
+            return [(variant, None, product) for variant, product in self.db.execute(query)]
+        if not source_id:
+            return []
+        if kind == 'internal':
+            rows = CatalogInternalCodeService(self.db).matches(
+                user_id=user_id, source_id=source_id, codes=[code], include_archived=True)
+        else:
+            query = (select(CatalogOfferIdentity, OperationItemTemplate, CatalogProduct)
+                     .join(OperationItemTemplate, OperationItemTemplate.id == CatalogOfferIdentity.template_id)
+                     .join(CatalogProduct, CatalogProduct.id == OperationItemTemplate.product_id)
+                     .where(CatalogOfferIdentity.user_id == user_id, OperationItemTemplate.user_id == user_id,
+                            CatalogProduct.user_id == user_id, OperationItemTemplate.source_id == source_id,
+                            CatalogOfferIdentity.retailer_code == code))
+            rows = self.db.execute(query)
+        claims = []
+        for mapping, offer, product in rows:
+            variant = self.db.get(CatalogVariant, mapping.variant_id) if mapping.variant_id else None
+            if mapping.variant_id and (not variant or variant.user_id != user_id or variant.product_id != product.id):
+                continue
+            claims.append((variant, offer, product))
+        return claims
+
+    @staticmethod
+    def _archived(variant, offer, product):
+        return bool(product.is_archived or (variant and variant.is_archived) or (offer and offer.is_archived))
+
     def lookup(self, *, user_id, codes, shop_name='', source_id=None):
         from app.services.item_source_service import canonical_source_name
         shop_name = canonical_source_name(shop_name)
         source_query = select(ItemSource).where(ItemSource.user_id == user_id, ItemSource.is_archived.is_(False))
         source = self.db.scalar(source_query.where(ItemSource.id == source_id)) if source_id else self.db.scalar(source_query.where(ItemSource.name_ci == ' '.join((shop_name or '').split()).casefold()))
         results, warnings, matched = {}, [], set()
+        archived, reserved = [], set()
         for index, entry in enumerate(codes):
             code, kind = entry['code'].strip(), entry['kind']
             canonical = None
@@ -54,40 +89,34 @@ class ReceiptCodeService:
                         warnings.append(f'{code}: проверьте цифры штрихкода')
             if internal and not source:
                 warnings.append('Для внутреннего штрихкода выберите магазин')
-            variants = []
+            methods = []
             if canonical:
-                variants = self.db.scalars(select(CatalogVariant).join(CatalogVariantCode, CatalogVariantCode.variant_id == CatalogVariant.id).where(
-                    CatalogVariant.user_id == user_id, CatalogVariantCode.user_id == user_id,
-                    CatalogVariantCode.gtin14 == canonical, CatalogVariant.is_archived.is_(False))).all()
-            pairs = []
-            for variant in variants:
-                offers = self.db.scalars(select(OperationItemTemplate).outerjoin(CatalogOfferIdentity, CatalogOfferIdentity.template_id == OperationItemTemplate.id).where(
-                    OperationItemTemplate.user_id == user_id, OperationItemTemplate.product_id == variant.product_id,
-                    OperationItemTemplate.source_id == source.id, OperationItemTemplate.is_archived.is_(False),
-                    or_(CatalogOfferIdentity.variant_id.is_(None), CatalogOfferIdentity.variant_id == variant.id))).all() if source else []
-                pairs.extend((variant, offer, 'barcode') for offer in (offers or [None]))
-            if source and (internal or kind == 'unknown'):
-                for mapping, offer, product in CatalogInternalCodeService(self.db).matches(user_id=user_id, source_id=source.id, codes=[code]):
-                    variant = self.db.scalar(select(CatalogVariant).where(CatalogVariant.id == mapping.variant_id, CatalogVariant.product_id == offer.product_id, CatalogVariant.user_id == user_id, CatalogVariant.is_archived.is_(False))) if mapping.variant_id else None
-                    if not mapping.variant_id or variant is not None:
-                        pairs.append((variant, offer, 'internal'))
-            if kind in ('retailer', 'unknown') and source and not internal:
-                rows = self.db.execute(select(CatalogOfferIdentity, OperationItemTemplate).join(OperationItemTemplate, CatalogOfferIdentity.template_id == OperationItemTemplate.id).where(
-                    CatalogOfferIdentity.user_id == user_id, OperationItemTemplate.user_id == user_id,
-                    OperationItemTemplate.source_id == source.id, OperationItemTemplate.is_archived.is_(False),
-                    CatalogOfferIdentity.retailer_code == code)).all()
-                for mapping, offer in rows:
-                    variant = self.db.scalar(select(CatalogVariant).where(CatalogVariant.id == mapping.variant_id, CatalogVariant.product_id == offer.product_id, CatalogVariant.user_id == user_id, CatalogVariant.is_archived.is_(False))) if mapping.variant_id else None
-                    if mapping.variant_id and variant is None:
-                        continue
-                    pairs.append((variant, offer, 'retailer'))
+                methods.append('barcode')
+            if source and (internal or (kind == 'unknown' and code.isascii() and code.isdigit() and len(code) <= 32)):
+                methods.append('internal')
+            if source and kind in ('retailer', 'unknown') and not internal:
+                methods.append('retailer')
             elif kind == 'retailer' and not source:
                 warnings.append('Для поиска артикула выберите магазин из каталога')
-            for variant, offer, method in pairs:
-                product_id = variant.product_id if variant else offer.product_id
-                product = self.db.scalar(select(CatalogProduct).where(CatalogProduct.id == product_id, CatalogProduct.user_id == user_id, CatalogProduct.is_archived.is_(False)))
-                if product is None:
-                    continue
+            pairs = []
+            for method in methods:
+                for variant, offer, product in self._claims(user_id, code, method, source.id if source else None, canonical):
+                    if self._archived(variant, offer, product):
+                        archived.append(dict(kind=method, code=code, product_id=product.id, product_name=product.name,
+                                             variant_id=variant.id if variant else None,
+                                             variant_name=variant.name if variant else None, archived=True))
+                        reserved.add(index)
+                        continue
+                    if method == 'barcode' and source:
+                        offers = self.db.scalars(select(OperationItemTemplate).outerjoin(
+                            CatalogOfferIdentity, CatalogOfferIdentity.template_id == OperationItemTemplate.id).where(
+                            OperationItemTemplate.user_id == user_id, OperationItemTemplate.product_id == product.id,
+                            OperationItemTemplate.source_id == source.id, OperationItemTemplate.is_archived.is_(False),
+                            or_(CatalogOfferIdentity.variant_id.is_(None), CatalogOfferIdentity.variant_id == variant.id))).all()
+                        pairs.extend((variant, match, product, method) for match in (offers or [None]))
+                    else:
+                        pairs.append((variant, offer, product, method))
+            for variant, offer, product, method in pairs:
                 key = (product.id, variant.id if variant else None, offer.id if offer else None)
                 if key not in results:
                     variant_codes = list(self.db.scalars(select(CatalogVariantCode.code).where(CatalogVariantCode.user_id == user_id, CatalogVariantCode.variant_id == variant.id))) if variant else []
@@ -117,8 +146,9 @@ class ReceiptCodeService:
         for item in items:
             item['catalog_price'] = prices.get(item['template_id'])
         # Two codes resolving to different variants/offers must not silently select one.
-        return dict(items=items[:20], auto_match=len(items) == 1 and len(matched) == len(codes),
-                    warnings=list(dict.fromkeys(warnings)), unmatched=[c['code'] for i,c in enumerate(codes) if i not in matched])
+        return dict(items=items[:20], auto_match=len(items) == 1 and len(matched) == len(codes) and not reserved,
+                    archived_owners=archived,
+                    warnings=list(dict.fromkeys(warnings)), unmatched=[c['code'] for i,c in enumerate(codes) if i not in matched and i not in reserved])
 
     def attach(self, *, user_id, product, template, item, item_index=None):
         try:
@@ -149,6 +179,22 @@ class ReceiptCodeService:
         if not entries: return
         # Serialize competing attachments to this product; GTIN also has a global per-owner unique constraint.
         self.db.scalar(select(CatalogProduct).where(CatalogProduct.id == product.id, CatalogProduct.user_id == user_id).with_for_update())
+        # A receipt records what was printed even when an archived card still owns that code.
+        # Never move the registration or rewrite the original codes used by signed site links.
+        printed = {(e['kind'], e['code'].strip()) for e in item.get('receipt_codes') or []}
+        registrations = []
+        for entry in entries:
+            code, kind = entry['code'].strip(), entry['kind']
+            if (kind, code) in printed and kind in ('barcode', 'internal', 'retailer'):
+                method = 'internal' if variable_code(code) else kind
+                canonical = next(iter(normalize_codes([code]))) if method == 'barcode' else None
+                claims = self._claims(user_id, code, method, template.source_id, canonical)
+                if claims and all(self._archived(*claim) for claim in claims):
+                    continue
+            registrations.append(entry)
+        entries = registrations
+        if not entries:
+            return
         internal_values = normalize_internal_codes([e['code'] for e in entries if e['kind'] == 'internal' or variable_code(e['code'].strip())])
         barcode_values = [e['code'] for e in entries if e['kind'] == 'barcode' and not variable_code(e['code'].strip())]
         codes = {gtin: code for gtin, code in normalize_codes(barcode_values).items() if not variable_code(code)}

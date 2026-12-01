@@ -25,6 +25,7 @@ def test_new_form_resets_and_closed_review_resumes(static_server_url, page_with_
     expect(page.locator('#opNote')).to_have_value('')
     expect(page.locator('#opDate')).to_have_value(page.evaluate('window.App.core.getTodayIso()'))
     assert page.locator('#openReceiptScan').bounding_box()['width'] < 300
+    expect(page.locator('#openReceiptScan')).to_have_text('Продолжить проверку чека')
     page.screenshot(path='/tmp/fa-compact-scan.png')
     page.click('#openReceiptScan')
     expect(page.locator('#scanRows [data-scan-field=name]').first).to_have_value('Исправленное молоко')

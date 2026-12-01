@@ -282,3 +282,88 @@ def test_late_save_conflict_does_not_highlight_corrected_code(static_server_url,
     expect(field).to_have_value('4811040140757')
     expect(field).to_have_attribute('aria-invalid','false')
     expect(row.locator('.receipt-code-error')).to_be_hidden()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize('width', [390, 1440])
+def test_archive_match_and_conflict_recovery_preserve_the_review(static_server_url,page_with_receipt_api_mock,width):
+    from tests.e2e.test_receipt_picker_store_scope_e2e import _login, _ensure_categories_loaded
+    from tests.e2e.test_receipt_scan_e2e import TEXT as two_lines
+    p=page_with_receipt_api_mock
+    p.set_viewport_size({'width':width,'height':840})
+    p.goto(static_server_url+'/static/index.html')
+    _login(p)
+    _ensure_categories_loaded(p)
+    p.click('#scanReceiptCta')
+    archive={'kind':'barcode','code':CODE,'product_id':742,'product_name':'Архивный сырок','archived':True}
+    calls=[]
+    def identify(route):
+        codes=route.request.post_data_json['codes']
+        owners=[archive] if not calls and any(e['code']==CODE for e in codes) else []
+        route.fulfill(json={'items':[], 'auto_match':False,'unmatched':[], 'archived_owners':owners})
+    p.route('**/catalog-products/lookup-codes',identify)
+    def save(route):
+        if route.request.method!='POST':
+            return route.fallback()
+        body=route.request.post_data_json
+        calls.append(body)
+        if len(calls)>1:
+            return route.fulfill(status=201,json={'id':81})
+        # A concurrent registration after review still identifies the row and offers a way forward.
+        route.fulfill(status=400,json={'detail':{'type':'receipt_code_conflict','message':'Код уже занят',
+            'item_index':0,'item_name':body['receipt_items'][0]['name'],'codes':[{'kind':'barcode','code':CODE}],
+            'owners':[{**archive,'archived':False,'product_name':'Другая карточка'}]}})
+    p.route('**/api/v1/operations',save)
+    stub(p,two_lines)
+    upload(p)
+    p.click('#scanRun')
+    row=open_scan_row(p.locator('.scan-row').first)
+    expect(row.locator('.receipt-codes')).to_contain_text('Архивный сырок')
+    expect(row.locator('.receipt-codes')).to_contain_text('Сохранится только в чеке')
+    row.locator('[data-scan-field=name]').fill('Сырок, название исправлено')
+    row.locator('summary').click()
+    p.locator('#scanConfirmed').check()
+    p.click('#scanTransfer')
+    expect(row.get_by_role('button',name='Оставить код только в чеке')).to_be_visible()
+    expect(row.locator('input[aria-label="Код товара"]')).to_have_attribute('aria-invalid','true')
+    expect(p.locator('#scanTransfer')).to_be_disabled()
+    row.get_by_role('button',name='Оставить код только в чеке').click()
+    p.locator('#scanConfirmed').check()
+    p.click('#scanTransfer')
+    expect(p.locator('#receiptScanDialog')).to_be_hidden()
+    assert len(calls)==2
+    first, second = (body['receipt_items'] for body in calls)
+    assert second[0]['receipt_codes']==first[0]['receipt_codes']==[{'kind':'barcode','code':CODE}]
+    assert first[0]['catalog_codes'] and not second[0]['catalog_codes']
+    assert second[0]['name']=='Сырок, название исправлено'
+    assert [{k:v for k,v in row.items() if k!='catalog_codes'} for row in first]==[
+        {k:v for k,v in row.items() if k!='catalog_codes'} for row in second]
+
+
+@pytest.mark.e2e
+def test_entered_code_on_selected_store_product_offers_the_exact_owner_before_submit(static_server_url,page_with_receipt_api_mock):
+    from tests.e2e.test_receipt_scan_catalog_e2e import seed_catalog, PIZZA
+    p=page_with_receipt_api_mock
+    start(p,static_server_url,390)
+    seed_catalog(p)
+    elsewhere={**FOUND,'product_id':999,'template_id':None}
+    respond(p,[elsewhere])
+    stub(p,PIZZA)
+    upload(p)
+    p.click('#scanRun')
+    row=open_scan_row(p.locator('.scan-row').first)
+    row.locator('[data-scan-field=name]').focus()
+    row.locator('.receipt-template-suggestion').first.click()
+    row.get_by_role('button',name='Добавить код',exact=True).click()
+    row.get_by_role('textbox',name='Код товара',exact=True).fill(CODE)
+    expect(row.locator('.receipt-code-result')).to_contain_text(FOUND['product_name'])
+    expect(row.locator('.receipt-code-result')).to_contain_text('Предложение для магазина «Соседи» добавится')
+    expect(row.get_by_role('button',name='Оставить код только в чеке')).to_be_visible()
+    p.locator('#scanConfirmed').check()
+    expect(p.locator('#scanTransfer')).to_be_disabled()
+    row.locator('.receipt-code-result').click()
+    p.locator('#scanConfirmed').check()
+    p.click('#scanTransfer')
+    item=p.evaluate("window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()[0]")
+    assert item['product_id']==999 and item['variant_id']==41 and not item.get('template_id')
+    assert item['shop_name']=='Соседи' and item['unit_price']=='4.99' and item['quantity']=='1'

@@ -73,20 +73,20 @@ def matching_store_offers(user_id, q, *, original_only=False):
     return select(identity.template_id).where(identity.user_id == user_id, condition)
 
 
-def barcode_variants(user_id, q):
+def barcode_variants(user_id, q, *, include_archived=False):
     conditions = [CatalogVariantCode.code.contains(q, autoescape=True)]
     if _gtin_query(q):
         conditions.append(CatalogVariantCode.gtin14 == q.zfill(14))
-    return (
+    query = (
         select(CatalogVariant)
         .join(CatalogVariantCode, CatalogVariantCode.variant_id == CatalogVariant.id)
         .where(
             CatalogVariant.user_id == user_id,
-            CatalogVariant.is_archived.is_(False),
             CatalogVariantCode.user_id == user_id,
             or_(*conditions),
         )
     )
+    return query if include_archived else query.where(CatalogVariant.is_archived.is_(False))
 
 
 def _barcode_offers(user_id, q):

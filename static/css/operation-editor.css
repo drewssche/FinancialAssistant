@@ -423,10 +423,16 @@ button[data-purchase-tag] { max-width: 100%; white-space: normal; overflow-wrap:
 :is(#createModal, #editModal).is-simple-operation .basic-amount .money-input-wrap { min-width: 0; }
 :is(#createModal, #editModal).is-simple-operation .basic-amount .inline-currency-select { width: 68px; min-width: 64px; padding-inline: 6px; }
 :is(#createModal, #editModal).is-simple-operation #convertAmountToDiscountReceiptBtn { flex: none; width: 40px; justify-content: center; }
-.operation-item-actions { flex-wrap: wrap; }
-:is(#createModal, #editModal).is-simple-operation :is(#createOperationModeSwitch, #editOperationModeSwitch) { width: auto; }
-.is-simple-operation :is([data-operation-mode=common], [data-entry-mode=operation]) { display: none; }
-.is-simple-operation .operation-item-actions .receipt-scan-entry { margin: 0; }
+.operation-item-actions { flex-wrap: wrap; gap: 8px; }
+:is(#createModal, #editModal).has-entry-format .operation-item-actions > :is(#createOperationModeSwitch, #editOperationModeSwitch) {
+  grid-column: auto; width: max-content; max-width: 100%;
+}
+.has-entry-format .operation-item-actions .segmented-btn { min-height: 44px; padding-inline: 12px; }
+.has-entry-format [data-entry-mode=operation] { display: none; }
+@media (min-width: 900px) {
+  :is(#createModal, #editModal).has-entry-format.is-receipt-editor :is(#opDateField, #editDateField) { grid-column: span 6; }
+  :is(#createModal, #editModal).has-entry-format.is-receipt-editor :is(#createKindSwitch, #editKindSwitch) { grid-column: span 6; }
+}
 .operation-note-details { border-block-start: 1px solid var(--border); }
 .operation-note-details summary { padding: 12px 0; cursor: pointer; color: var(--text); }
 .operation-note-details input { width: 100%; }
@@ -437,7 +443,6 @@ button[data-purchase-tag] { max-width: 100%; white-space: normal; overflow-wrap:
   .operation-basic-fields .basic-kind { justify-self: start; }
   .basic-date-controls .btn-icon { min-width: 44px; min-height: 44px; }
 }
-:is(#createModal, #editModal).is-simple-operation .operation-item-actions :is(#createOperationModeSwitch, #editOperationModeSwitch),
-#createModal.is-simple-operation #createEntryModeSwitch { display: inline-flex; width: auto; padding: 0; border: 0; gap: 6px; background: none; }
-:is(#createModal, #editModal).is-simple-operation :is(.operation-item-actions, .operation-entry) .segmented-btn { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--surface); }
-#createModal.is-simple-operation .operation-item-actions #openReceiptScan { margin: 0; height: 44px; }
+#createModal.has-entry-format #createEntryModeSwitch { display: inline-flex; width: auto; padding: 0; border: 0; gap: 6px; background: none; }
+#createModal.has-entry-format .operation-entry .segmented-btn { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--surface); }
+:is(#createModal, #editModal).has-entry-format .operation-item-actions .receipt-scan-entry { margin: 0; height: 44px; }

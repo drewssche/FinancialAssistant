@@ -29,21 +29,30 @@
     details.innerHTML = '<summary>Комментарий и теги</summary>';
     form.append(actions, details);
     const kind = byId(mode + 'KindSwitch'), date = byId(prefix + 'DateField'), format = byId(mode + 'OperationModeSwitch');
-    const slots = [kind, date, format].map(control => {
+    const formatAnchor = document.createComment(format.id);
+    format.before(formatAnchor);
+    const slots = [kind, date].map(control => {
       const anchor = document.createComment(control.id);
       control.before(anchor);
       return {control, anchor};
     });
-    const addItem = format.querySelector('[data-operation-mode="receipt"]');
     const exchange = form.querySelector('[data-entry-mode="currency"]');
-    return (simple, view, reset) => {
-      fields.hidden = actions.hidden = details.hidden = !simple;
-      const scan = mode === 'create' && byId('openReceiptScan');
-      addItem.textContent = simple ? 'Добавить товар' : 'Чек с товарами';
-      if (exchange) exchange.textContent = simple ? 'Обмен валюты' : 'Валюта';
+    return (simple, regular, view, reset) => {
+      fields.hidden = details.hidden = !simple;
+      actions.hidden = !regular;
+      const scan = byId(mode === 'create' ? 'openReceiptScan' : 'openSavedReceiptScan');
+      if (regular) {
+        if (form.firstElementChild !== actions) form.prepend(actions);
+        if (format.parentElement !== actions) actions.prepend(format);
+        if (scan && scan.parentElement !== actions) actions.append(scan);
+        if (view.entry) view.extra.after(view.entry);
+      } else {
+        formatAnchor.after(format);
+        if (scan && actions.contains(scan)) form.before(scan);
+      }
+      if (exchange) exchange.textContent = regular ? 'Обмен валюты' : 'Валюта';
       if (!simple) {
         for (const {control, anchor} of slots) anchor.after(control);
-        if (scan && actions.contains(scan)) form.before(scan);
         return;
       }
       fields.querySelector('.basic-amount').append(view.amount);
@@ -51,13 +60,10 @@
       fields.querySelector('.basic-category').append(view.category);
       fields.querySelector('.basic-date-controls').prepend(date);
       for (const option of view.currency.options) option.label = option.value;
-      actions.append(format);
-      if (scan) actions.append(scan);
-      view.extra.before(actions, details);
+      view.extra.before(details);
       view.noteLabel.append(byId(prefix + 'Note'));
       details.append(view.noteLabel, byId(prefix + 'TagsField'));
       if (reset) details.open = Boolean(byId(prefix + 'Note').value.trim() || byId(prefix + 'Tags').value.trim());
-      if (view.entry) view.extra.after(view.entry);
       view.sidebar.remove();
     };
   }
@@ -181,6 +187,7 @@
     if (reset) { view.previewDetails.hidden = true; view.syncPreview(); }
     const plan = mode === 'create' && window.App.state.createFlowMode === 'plan';
     const simple = operation && !receipt && !plan && !modal.classList.contains('editing-debt-movement');
+    const regular = simple || (receipt && !plan);
     modal.classList.toggle('is-simple-operation', simple);
     if (mode === 'create' && byId('openReceiptScan')) byId('openReceiptScan').hidden = !operation || plan;
     const tagsField = byId(`${prefix}TagsField`);
@@ -195,7 +202,7 @@
     }
     // The same fields stay in the form across viewport changes; no draft is copied.
     if (desktop.matches) {
-      if (entry) view.form.prepend(entry);
+      if (entry && !regular) view.form.prepend(entry);
       view.form.insertBefore(view.sidebar, extra);
       view.noteLabel.append(note);
       view.sidebar.append(view.noteLabel, tagsField);
@@ -207,12 +214,13 @@
       }
       extra.querySelector('.operation-panel-label').textContent = 'Дополнительные параметры';
     } else {
-      if (entry) view.form.prepend(entry);
+      if (entry && !regular) view.form.prepend(entry);
       view.receipt.append(view.receiptSummary, check);
       view.sidebar.remove();
       if (plan) extra.before(note, tagsField); else extra.prepend(note, tagsField);
     }
-    view.simpleForm(simple, view, reset);
+    modal.classList.toggle('has-entry-format', regular);
+    view.simpleForm(simple, regular, view, reset);
   }
   desktop.addEventListener('change', () => {
     for (const mode of layouts.keys()) {

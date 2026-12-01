@@ -372,10 +372,10 @@
     function bindFormatSwitch(control, setMode, list) {
       control?.addEventListener("click", event => {
         const button = event.target.closest("button[data-operation-mode]");
-        if (!button || !setMode) return;
+        if (!button || !setMode || button.classList.contains("active")) return;
         const addItem = button.dataset.operationMode === "receipt" && Boolean(button.closest(".is-simple-operation"));
         setMode(button.dataset.operationMode, addItem);
-        if (addItem) list?.querySelector('.receipt-item-row:last-child [data-receipt-field="name"]')?.focus();
+        if (addItem) list?.querySelector('.receipt-item-row:last-child [data-receipt-field="name"]')?.focus({preventScroll: true});
       });
     }
     bindFormatSwitch(el.createOperationModeSwitch, actions.setCreateOperationMode, el.receiptItemsList);

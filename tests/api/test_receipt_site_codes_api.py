@@ -136,3 +136,18 @@ def test_korona_catalogue_link_does_not_claim_automatic_lookup(client):
     source = next(s for s in client.get('/api/v1/operations/item-sources').json()['items'] if s['id'] == source_id)
     assert source['website_url'] == 'https://korona.by/our-production'
     assert lookup(client, source_id=source_id).json()['state'] == 'missing_name'
+
+
+def test_signed_green_link_survives_receipt_only_archived_barcode(client,monkeypatch):
+    old = receipt(client,CODES[:1],name='Старая карточка',shop_name='Соседи').json()['receipt_items'][0]
+    assert client.delete(f"/api/v1/operations/catalog-products/{old['product_id']}").status_code == 204
+    url = 'https://green-dostavka.by/product/pelmeni-2186323/'
+    monkeypatch.setattr(site.preview,'search_products',lambda key,query,kind:[{'url':url}])
+    token = lookup(client,shop_name='Green').json()['items'][0]['site_selection']
+    saved = receipt(client,CODES,shop_name='Green',receipt_codes=CODES,site_selection=token,quantity='4',unit_price='0.95')
+    assert saved.status_code == 201, saved.text
+    row = saved.json()['receipt_items'][0]
+    assert row['line_total']=='3.80' and row['receipt_codes']==CODES
+    identity = client.get(f"/api/v1/operations/catalog-products/{row['product_id']}/identity").json()
+    assert not identity['variants']
+    assert identity['offers'][0]['retailer_code']=='2186323' and identity['offers'][0]['product_url']==url

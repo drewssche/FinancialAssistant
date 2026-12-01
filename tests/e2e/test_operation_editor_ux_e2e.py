@@ -469,7 +469,13 @@ def test_quick_entry_preserves_currency_date_and_populated_edit_details(static_s
     expect(page.locator('#opDate')).to_have_value(page.evaluate("window.App.core.getPeriodBounds('day').dateFrom"))
     page.locator('#opCurrency').select_option('USD')
     page.locator('#opAmount').fill('23')
-    page.get_by_role('button', name='Добавить товар', exact=True).click()
+    format_bar = page.locator('#createModal .operation-item-actions')
+    common = format_bar.get_by_role('button', name='Одной суммой')
+    itemized = format_bar.get_by_role('button', name='Чек по позициям')
+    expect(common).to_have_attribute('aria-pressed', 'true')
+    expect(format_bar.locator('#openReceiptScan')).to_be_visible()
+    itemized.click()
+    expect(itemized).to_have_attribute('aria-pressed', 'true')
     row = page.locator('#receiptItemsList .receipt-item-row').first
     row.locator('[data-receipt-field=name]').fill('Подписка')
     page.locator('#createTitle').click()
@@ -477,6 +483,14 @@ def test_quick_entry_preserves_currency_date_and_populated_edit_details(static_s
     expect(row.locator('#opCurrency')).to_have_value('USD')
     assert float(page.locator('#opAmount').input_value()) == 23
     expect(page.locator('#createModal .operation-note-details')).to_be_hidden()
+    common.click()
+    expect(page.locator('#opAmount')).to_have_value('23')
+    expect(page.locator('#opCurrency')).to_have_value('USD')
+    itemized.click()
+    expect(row.locator('[data-receipt-field=name]')).to_have_value('Подписка')
+    expect(format_bar.locator('#openReceiptScan')).to_be_visible()
+    assert format_bar.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+
     page.click('#closeCreateModalBtn')
 
     page.evaluate("""() => window.App.getRuntimeModule('operation-modal').openEditModal({

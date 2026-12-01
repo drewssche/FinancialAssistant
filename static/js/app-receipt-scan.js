@@ -646,7 +646,9 @@
             if(found.use_name){row.name=found.name.slice(0,160);row.name_touched=true;if(row.catalog)row.catalog_name_touched=true;name.value=row.name;refreshCategory();el.refreshCatalog();}
           },
           onChange:()=>{node('scanConfirmed').checked=false;validate();},
-          onSelect:found=>{
+          onCodeStatus:()=>validate(),
+          onSelect:(found,automatic)=>{
+            if(!automatic&&found.variant_id)row.measurement_user_edited=false;
             const manualSize=row.measurement_user_edited?window.App.measurements.snapshot(row):null;
             row.catalog_new=false;window.App.receiptCodes.apply(row,found);row.catalog={...found};name.value=row.name;
             row.catalog_name_touched=false;row.catalog_measurement_touched=false;row.catalog_edit_variant_id=null;
@@ -706,7 +708,7 @@
     if(invalid) errors.push('Проверьте введённую сумму скидки');
     const discountMismatch=issues.some(issue=>issue.field==='printed_discount');
     showDiscountTotals(totals, currency, discountMismatch, invalid);
-    const codeErrors=draft.rows.map(row=>window.App.receiptCodes.validationError(window.App.receiptCodes.payload(row),draft.shop));
+    const codeErrors=draft.rows.map(row=>window.App.receiptCodes.validationError(window.App.receiptCodes.payload(row),draft.shop)||row.code_errors?.[0]?.message);
     const rowIssues = new Map(issues.filter(issue => issue.rowIndex !== null).map(issue => [issue.rowIndex, issue]));
     codeErrors.forEach((reason,index)=>{if(reason)errors.push(`Позиция ${index+1}: ${reason}`);});
     node('scanRows').querySelectorAll('.scan-row').forEach((el,index)=>{
@@ -875,6 +877,15 @@
         await restore({...scan, currency: payload.currency});
       }
       node('scanConfirmed').checked = false;
+      const detail=error.detail, row=draft?.rows[detail?.item_index];
+      if(detail?.type==='receipt_code_conflict'&&row&&window.App.receiptCodes.markRejected(row,detail)){
+        const el=node('scanRows').children[detail.item_index], host=el?.querySelector('.scan-codes-host');
+        if(el){
+          el.open=true;host?.refreshCodeState?.();
+          const input=host?.querySelector('input[aria-invalid=true]');
+          input?.focus({preventScroll:true});input?.scrollIntoView({block:'center'});host?.lookupCodes?.();
+        }
+      }
       validate();
     }
     const detail = error.detail;
@@ -1000,7 +1011,14 @@
     },
     reset(){openGeneration++;attempt=null;saving=false;hideSubmission();if(dialog.open)dialog.close();cleanup();createRecovery=null;pending.create=pending.edit=null;context='create';},
   });
-  function refreshEntry(){button.querySelector('span').textContent=pending.create?'Проверить чек':((context==='create'&&(draft||source))||createRecovery)?'Продолжить чек':'Сканировать чек';}
+  function refreshEntry(){
+    const review=context==='create'?draft:createRecovery?.draft;
+    const photo=context==='create'?source:createRecovery?.source;
+    const label=button.querySelector('span');
+    if(pending.create)label.textContent='Проверить скан чека';
+    else if(review)label.textContent='Продолжить проверку чека';
+    else label.textContent=photo?'Продолжить сканирование':'Сканировать чек';
+  }
   const sync=()=>{button.hidden=node('opEntryMode').value!=='operation'||state.createFlowMode==='plan';if(!standalone&&node(context==='create'?'createModal':'editModal').classList.contains('hidden')&&dialog.open)dialog.close();};
   new MutationObserver(sync).observe(node('createModal'),{attributes:true,attributeFilter:['class']});
   new MutationObserver(sync).observe(node('editModal'),{attributes:true,attributeFilter:['class']});

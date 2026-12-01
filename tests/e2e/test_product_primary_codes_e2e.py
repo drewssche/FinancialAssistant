@@ -199,3 +199,33 @@ def test_internal_codes_are_editable_per_source_without_replacing_sku(static_ser
     p.locator('#submitCatalogProductBtn').click();expect(p.locator('#catalogProductModal')).to_be_hidden()
     assert writes[-1]['codes']['internals']==[{'template_id':501,'codes':['22373102227750','0012345']}]
     assert writes[-1]['codes']['retailers']==[]
+
+
+@pytest.mark.e2e
+def test_search_active_identifiers_and_check_archive_from_empty_catalog(static_server_url,page_with_receipt_api_mock):
+    from urllib.parse import parse_qs
+    page=page_with_receipt_api_mock
+    queries=[]
+    def search(route):
+        params=parse_qs(urlparse(route.request.url).query)
+        code=params.get('q',[''])[0]
+        queries.append(params)
+        active=code in ('4810729017151','1402511') and params.get('include_identifiers')==['true']
+        archived=code=='4810223024396' and params.get('include_archived')==['true']
+        rows=[{'id':42,'name':'Действующий товар' if active else 'Сырок в архиве','is_archived':archived,'offers':[]}] if active or archived else []
+        route.fulfill(json={'items':rows,'total':len(rows),'page':1,'page_size':100})
+    page.route('**/api/v1/operations/catalog-products?*',search)
+    page.goto(static_server_url+'/static/index.html')
+    _login(page)
+    page.locator('button[data-section=item_catalog]').evaluate('b=>b.click()')
+    page.locator('[data-item-catalog-view=products]').click()
+    field=page.locator('#catalogProductsSearchQ')
+    table=page.locator('#catalogProductsBody')
+    for query in ('4810729017151','1402511'):
+        with page.expect_response(lambda response: ('/catalog-products?' in response.url and 'q='+query in response.url)):
+            field.fill(query)
+        expect(table).to_contain_text('Действующий товар')
+    field.fill('4810223024396')
+    table.get_by_role('button',name='Проверить архив').click()
+    expect(table).to_contain_text('Сырок в архиве · Карточка в архиве')
+    assert queries[-1]['q']==['4810223024396']
