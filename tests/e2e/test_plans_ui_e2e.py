@@ -444,6 +444,8 @@ def page_with_plans_api_mock(page):
             plan = next((item for item in mock_state["plans"] if int(item["id"]) == plan_id), None)
             if plan is None:
                 return _json_response(route, {"detail": "Plan not found"}, status=404)
+            if method == "GET":
+                return _json_response(route, _make_plan_item(plan))
             if method == "PATCH":
                 payload = json.loads(request.post_data or "{}")
                 mock_state["last_update_payload"] = payload
@@ -993,6 +995,79 @@ def test_plans_history_event_type_filters(static_server_url: str, page_with_plan
     page.wait_for_function(
         "() => { const text = document.querySelector('#plansList')?.textContent || ''; return text.includes('Напомнить про кофе') && !text.includes('Подтвержденный кофе') && !text.includes('Пропущенный платеж'); }"
     )
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("width", [390, 1440])
+def test_plans_horizon_filters_cards_counts_and_recurring_payments(static_server_url, page_with_plans_api_mock, width):
+    page, state = page_with_plans_api_mock
+    page.clock.set_fixed_time("2026-12-28T21:30:00Z")  # 29 December in Minsk.
+    state["preferences"]["data"]["ui"]["timezone"] = "Europe/Minsk"
+    today = date(2026, 12, 29)
+    for plan_id, offset, recurring, status in [
+        (1, -10, False, "overdue"), (2, 0, False, "due"),
+        (3, 6, True, "upcoming"), (4, 7, True, "upcoming"),
+        (5, 29, False, "upcoming"), (6, 30, False, "upcoming"),
+        (7, 1, False, "confirmed"),
+    ]:
+        state["plans"].append({
+            "id": plan_id, "kind": "expense", "amount": "10", "note": f"План {plan_id}",
+            "status": status, "scheduled_date": (today + timedelta(days=offset)).isoformat(),
+            "recurrence_enabled": recurring, "recurrence_frequency": "monthly" if recurring else None,
+            "recurrence_end_date": "2027-12-31" if recurring else None,
+        })
+    state["history"].append({
+        "id": 1, "plan_id": 7, "event_type": "confirmed", "kind": "expense",
+        "amount": "10", "effective_date": "2026-10-01", "note": "Старый платёж",
+    })
+
+    def forecast(route):
+        days = int(parse_qs(urlparse(route.request.url).query)["days"][0])
+        payments = {7: 2, 30: 4}[days]
+        return _json_response(route, {
+            "date_from": today.isoformat(), "date_to": (today + timedelta(days=days - 1)).isoformat(),
+            "income_total": "0", "expense_total": str(payments * 10),
+            "occurrences_count": payments, "overdue_count": 1,
+        })
+
+    page.route("**/api/v1/plans/forecast?*", forecast)
+    _login_and_open_plans(page, static_server_url)
+    page.set_viewport_size({"width": width, "height": 900})
+    cards = page.locator("#plansList .plan-card-heading")
+    week = page.get_by_role("button", name="7 дней", exact=True)
+    month = page.get_by_role("button", name="30 дней", exact=True)
+    all_plans = page.get_by_role("button", name="Все планы", exact=True)
+    week.click()
+    sync_api.expect(cards).to_have_text(["План 1", "План 2", "План 3"])
+    sync_api.expect(page.locator("#plansForecast")).to_contain_text("29.12.2026 — 04.01.2027")
+    expense = page.locator("#plansForecast .analytics-kpi-expense strong")
+    sync_api.expect(expense).to_contain_text("20,00")
+    sync_api.expect(page.locator('[data-plan-card-edit-id="3"]')).to_contain_text("Осталось 6 дн.")
+    sync_api.expect(week).to_have_attribute("aria-pressed", "true")
+    sync_api.expect(page.locator('[data-plan-status="all"]')).to_have_text("Все сроки · 3")
+    sync_api.expect(page.locator('[data-plan-status="upcoming"]')).to_have_text("Впереди · 1")
+
+    page.click('[data-plan-tab="recurring"]')
+    sync_api.expect(cards).to_have_text(["План 3"])
+    month.click()
+    sync_api.expect(cards).to_have_text(["План 3", "План 4"])
+    sync_api.expect(expense).to_contain_text("40,00")
+    page.click('[data-plan-tab="due"]')
+    sync_api.expect(cards).to_have_text([f"План {i}" for i in range(1, 6)])
+    all_plans.click()
+    sync_api.expect(cards).to_have_text([f"План {i}" for i in range(1, 7)])
+    sync_api.expect(page.locator("#plansForecast")).to_be_hidden()
+    week.click()
+    page.click('[data-plan-status="overdue"]')
+    sync_api.expect(cards).to_have_text(["План 1"])
+    page.click('[data-plan-tab="history"]')
+    sync_api.expect(page.locator("#plansList")).to_contain_text("Старый платёж")
+    sync_api.expect(week).to_be_hidden()
+    page.evaluate("window.App.getRuntimeModule('plans').openPlanEdit(6)")
+    page.click("#planShowInList")
+    sync_api.expect(all_plans).to_have_attribute("aria-pressed", "true")
+    sync_api.expect(cards).to_contain_text(["План 6"])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
 @pytest.mark.e2e

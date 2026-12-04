@@ -185,9 +185,10 @@
               </div>
             </div>
             <div id="plansKpiGrid" class="plans-kpi-shell">
-              <div class="segmented" aria-label="Горизонт планов">
-                <button type="button" class="segmented-btn" data-plans-horizon="7">7 дней</button>
-                <button type="button" class="segmented-btn active" data-plans-horizon="30">30 дней</button>
+              <div id="plansHorizonTabs" class="segmented" role="group" aria-label="Период планов">
+                <button type="button" class="segmented-btn" data-plans-horizon="7" aria-pressed="false">7 дней</button>
+                <button type="button" class="segmented-btn active" data-plans-horizon="30" aria-pressed="true">30 дней</button>
+                <button type="button" class="segmented-btn" data-plans-horizon="all" aria-pressed="false">Все планы</button>
               </div>
               <div id="plansForecast" class="plan-forecast"></div>
             </div>

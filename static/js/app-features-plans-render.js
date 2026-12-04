@@ -83,13 +83,13 @@
       return { label: `Срок: ${core.formatDateRu(dueDate)}`, tone: "upcoming", percent };
     }
 
-    function planDueDaysBadge(item) {
+    function planDueDaysBadge(item, today) {
       const dueDate = String(item?.due_date || "").trim();
       if (!dueDate) {
         return "";
       }
-      const dueAt = new Date(`${dueDate}T23:59:59`);
-      if (Number.isNaN(dueAt.getTime())) {
+      const dueDay = Date.parse(dueDate);
+      if (!Number.isFinite(dueDay)) {
         return "";
       }
       if (item.status === "confirmed") {
@@ -98,10 +98,8 @@
       if (item.status === "skipped") {
         return "Пропущен";
       }
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const dueDay = new Date(`${dueDate}T00:00:00`);
-      const diffDays = Math.round((dueDay.getTime() - today.getTime()) / 86400000);
+      const todayDay = Date.parse(today || core.getPeriodBounds("day").dateFrom);
+      const diffDays = (dueDay - todayDay) / 86400000;
       if (diffDays < 0) {
         const overdueDays = Math.abs(diffDays);
         return overdueDays === 1 ? "Просрочен на 1 день" : `Просрочен на ${overdueDays} дн.`;
@@ -243,7 +241,7 @@
       const dueDate = item.due_date || item.scheduled_date;
       const dateLabel = dueDate ? core.formatDateRu(dueDate) : "Без срока";
       const progress = dueProgressMeta(item);
-      const dueDays = planDueDaysBadge(item);
+      const dueDays = planDueDaysBadge(item, options.today);
       const dueDaysTone = planDueDaysBadgeTone(progress.tone);
       const kindLabel = item.kind === "income" ? "Доход" : "Расход";
       const hasReceiptItems = item.receipt_items?.length > 0;

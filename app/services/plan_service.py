@@ -1,5 +1,5 @@
 import calendar
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, tzinfo
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -86,10 +86,18 @@ class PlanService:
         self.reminder_service = PlanReminderService(db)
         self.activity = ActivityService(db)
 
+    def _user_timezone(self, user_id: int) -> tzinfo:
+        preference = self.repo.get_user_preferences(user_id=user_id)
+        return timezone_from_preferences(preference.data if preference else None)
+
+    def _user_today(self, user_id: int) -> date:
+        return local_date(datetime.now(timezone.utc), self._user_timezone(user_id))
+
     def list_plans(self, *, user_id: int, q: str | None = None, kind: str | None = None) -> tuple[list[dict], int]:
+        today = self._user_today(user_id)
         cache_key = build_plans_cache_key(user_id=user_id, view="list", q=q, kind=kind)
         cached = get_json(cache_key)
-        if cached:
+        if cached and cached.get("as_of") == today.isoformat():
             items = cached.get("items")
             total = cached.get("total")
             if isinstance(items, list) and isinstance(total, int):
@@ -109,18 +117,22 @@ class PlanService:
         items = [
             self._serialize_plan_row(
                 row=row,
+                today=today,
                 receipt_items=receipt_by_plan.get(int(row.PlanOperation.id), []),
                 reminder_job=reminder_jobs.get(int(row.PlanOperation.id)),
                 brand_meta_map=brand_meta_map,
             )
             for row in rows
         ]
-        set_json(cache_key, {"items": items, "total": len(items)}, ttl_seconds=get_namespace_ttl_seconds("plans"))
+        set_json(
+            cache_key, {"items": items, "total": len(items), "as_of": today.isoformat()},
+            ttl_seconds=get_namespace_ttl_seconds("plans"),
+        )
         return items, len(items)
 
     def forecast(self, *, user_id: int, days: int = 30, today: date | None = None, include_details: bool = False) -> dict:
         """Project occurrences without advancing plans or creating operations."""
-        start = today or date.today()
+        start = today or self._user_today(user_id)
         end = date.fromordinal(start.toordinal() + days - 1)
         incoming, outgoing = Decimal("0"), Decimal("0")
         count = overdue = unpriced = 0
@@ -135,7 +147,7 @@ class PlanService:
             item = row.PlanOperation
             if item.status != "active":
                 continue
-            payload = self._serialize_plan_row(row=row, receipt_items=receipts.get(int(item.id), []))
+            payload = self._serialize_plan_row(row=row, today=start, receipt_items=receipts.get(int(item.id), []))
             amount = Decimal(str(payload["current_base_amount"]))
             missing_rate = payload["current_rate"] is None
             overdue += int(item.scheduled_date < start)
@@ -181,7 +193,9 @@ class PlanService:
             raise LookupError("Plan not found")
         receipt_by_plan = self.repo.list_receipt_items_for_plans(user_id=user_id, plan_ids=[plan_id])
         reminder_job = self.repo.list_next_pending_jobs_for_plans(user_id=user_id, plan_ids=[plan_id]).get(plan_id)
-        return self._serialize_plan_row(row=row, receipt_items=receipt_by_plan.get(plan_id, []), reminder_job=reminder_job)
+        return self._serialize_plan_row(
+            row=row, today=self._user_today(user_id), receipt_items=receipt_by_plan.get(plan_id, []), reminder_job=reminder_job,
+        )
 
     def list_history(self, *, user_id: int, q: str | None = None, kind: str | None = None) -> tuple[list[dict], int]:
         cache_key = build_plans_cache_key(user_id=user_id, view="history", q=q, kind=kind)
@@ -570,8 +584,7 @@ class PlanService:
         category_name = row.Category.name if row.Category else self.repo.get_category_name(category_id=item.category_id)
         if item.status in {"confirmed", "skipped"}:
             raise ValueError("Plan is already completed")
-        preference = self.repo.get_user_preferences(user_id=user_id)
-        user_timezone = timezone_from_preferences(preference.data if preference else None)
+        user_timezone = self._user_timezone(user_id)
         effective_date = local_date(confirmed_at, user_timezone)
         if (
             item.recurrence_enabled
@@ -826,6 +839,7 @@ class PlanService:
         self,
         *,
         row,
+        today: date,
         receipt_items: list,
         reminder_job=None,
         brand_meta_map: dict[int, dict] | None = None,
@@ -956,7 +970,7 @@ class PlanService:
                 workdays_only=bool(item.recurrence_workdays_only),
                 month_end=bool(item.recurrence_month_end),
             ),
-            "status": self._display_status(item),
+            "status": self._display_status(item, today),
             "progress_anchor_at": self._progress_anchor_at(item),
             "next_reminder_at": reminder_job.scheduled_for if reminder_job else None,
             "confirmed_operation_id": item.confirmed_operation_id,
@@ -1081,10 +1095,9 @@ class PlanService:
         resolution = self._resolve_plan_current_resolution(item=item, strict=True)
         return resolution.rate if resolution else None
 
-    def _display_status(self, item) -> str:
+    def _display_status(self, item, today: date) -> str:
         if item.status in {"confirmed", "skipped"}:
             return item.status
-        today = date.today()
         if item.scheduled_date < today:
             return "overdue"
         if item.scheduled_date == today:

@@ -72,6 +72,7 @@
   }
 
   window.App.registerRuntimeModule?.("period-control-utils", {
+    addDaysIso,
     shiftPeriodBounds,
   });
 })();

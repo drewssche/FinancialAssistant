@@ -56,6 +56,29 @@ def test_web_confirmation_uses_account_day(client, set_clock, ui, instant, expec
     assert client.get("/api/v1/plans/history").json()["items"][0]["effective_date"] == expected
 
 
+def test_plans_forecast_and_cached_status_roll_over_at_local_midnight(client, set_clock):
+    set_clock("2026-12-28T20:59:59Z")
+    ui = {"timezone": "Europe/Minsk"}
+    first = create_plan(client, ui, scheduled_date="2026-12-28")
+    last = create_plan(client, ui, scheduled_date="2027-01-04", amount="23.00")
+
+    def statuses():
+        return {row["id"]: row["status"] for row in client.get("/api/v1/plans").json()["items"]}
+
+    forecast_url = "/api/v1/plans/forecast?days=7"
+    assert statuses() == {first: "due", last: "upcoming"}
+    before = client.get(forecast_url).json()
+    assert before["date_to"] == "2027-01-03"
+    assert float(before["expense_total"]) == 10
+    set_clock("2026-12-28T21:00:01Z")
+    assert statuses() == {first: "overdue", last: "upcoming"}
+    assert client.get(f"/api/v1/plans/{first}").json()["status"] == "overdue"
+    forecast = client.get(forecast_url).json()
+    assert (forecast["date_from"], forecast["date_to"]) == ("2026-12-29", "2027-01-04")
+    assert (forecast["overdue_count"], forecast["occurrences_count"]) == (1, 1)
+    assert float(forecast["expense_total"]) == 23
+
+
 def test_telegram_confirms_new_local_day_and_web_rejects_repeat(client, set_clock, monkeypatch):
     plan_id = create_plan(
         client, {"timezone": "Europe/Minsk"}, recurrence_enabled=True, recurrence_frequency="daily",

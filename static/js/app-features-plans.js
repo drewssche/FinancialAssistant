@@ -2,6 +2,7 @@
   const { state, el, core } = window.App;
   const dashboardData = window.App.getRuntimeModule?.("dashboard-data") || {};
   const operationModal = window.App.getRuntimeModule?.("operation-modal") || {};
+  const { addDaysIso } = window.App.getRuntimeModule("period-control-utils");
 
   function getSessionFeature() {
     return window.App.getRuntimeModule?.("session") || {};
@@ -40,7 +41,7 @@
   let plansDashboard = {};
 
   function getPlansCacheKey() {
-    return "plans:list";
+    return `plans:list:${core.getPeriodBounds("day").dateFrom}`;
   }
 
   function getPlanItems() {
@@ -49,6 +50,22 @@
 
   function getPlanHistoryItems() {
     return Array.isArray(state.plansHistoryItems) ? state.plansHistoryItems : [];
+  }
+
+  function getPlanPeriodBounds(days) {
+    const { dateFrom } = core.getPeriodBounds("day");
+    return { dateFrom, dateTo: days === null ? null : addDaysIso(dateFrom, days - 1) };
+  }
+
+  function isPlanInPeriod(item, { dateTo }) {
+    const dueDate = item.scheduled_date || item.due_date || item.operation_date;
+    // Outstanding payments from before today remain actionable in either period.
+    return !dateTo || Boolean(dueDate && dueDate <= dateTo);
+  }
+
+  function getActivePlansForPeriod(bounds) {
+    return getPlanItems().filter(item =>
+      ["overdue", "due", "upcoming"].includes(item.status) && isPlanInPeriod(item, bounds));
   }
 
   function getCategoryMetaById(categoryId) {
@@ -98,6 +115,8 @@
       core,
       getPickerUtils,
       getPlanItems,
+      getPlanPeriodBounds,
+      getActivePlansForPeriod,
       getSessionFeature,
       summarizePlans,
       renderPlanCard,
@@ -108,22 +127,14 @@
   const setDashboardPlansPeriod = plansDashboard.setDashboardPlansPeriod || (async () => {});
   const openDashboardPlansPeriodPopover = plansDashboard.openDashboardPlansPeriodPopover || (() => {});
 
-  function getFilteredPlans() {
+  function getFilteredPlans(periodItems) {
     const query = String(el.plansSearchQ?.value || "").trim().toLowerCase();
     const activeTab = state.plansTab || "due";
     const activeKind = state.plansKindFilter || "all";
-    const activeStatus = state.plansStatusFilter || "all";
-    return getPlanItems().filter((item) => {
+    return periodItems.filter((item) => {
       const kindOk = activeKind === "all" || item.kind === activeKind;
-      const statusOk = activeStatus === "all" || item.status === activeStatus;
-      const tabOk = activeTab === "history"
-        ? item.status === "confirmed" || item.status === "skipped"
-        : activeTab === "oneoff"
-          ? item.recurrence_enabled !== true && item.status !== "confirmed" && item.status !== "skipped"
-          : activeTab === "recurring"
-            ? item.recurrence_enabled === true && item.status !== "confirmed" && item.status !== "skipped"
-            : item.status === "due" || item.status === "overdue" || item.status === "upcoming";
-      if (!kindOk || !tabOk || !statusOk) {
+      if (!kindOk || (activeTab === "oneoff" && item.recurrence_enabled) ||
+          (activeTab === "recurring" && !item.recurrence_enabled)) {
         return false;
       }
       if (!query) {
@@ -208,6 +219,11 @@
     const host = document.getElementById("plansForecast");
     if (!host) return;
     const token = ++forecastGeneration, owner = state.token;
+    host.classList.toggle("hidden", forecastDays === null);
+    if (forecastDays === null) {
+      host.replaceChildren();
+      return;
+    }
     host.textContent = "Загружаю планы…";
     try {
       const data = await core.requestJson(`/api/v1/plans/forecast?days=${forecastDays}`, { headers: core.authHeaders() });
@@ -221,27 +237,35 @@
   document.addEventListener("click", event => {
     const button = event.target.closest("[data-plans-horizon]");
     if (!button) return;
-    forecastDays = Number(button.dataset.plansHorizon);
-    for (const node of document.querySelectorAll("[data-plans-horizon]")) node.classList.toggle("active", node === button);
-    void renderForecast();
+    const days = button.dataset.plansHorizon === "all" ? null : Number(button.dataset.plansHorizon);
+    if (days === forecastDays) return;
+    forecastDays = days;
+    void renderPlansSection();
   });
 
   async function renderPlansSection() {
     const isHistoryTab = (state.plansTab || "due") === "history";
-    const items = isHistoryTab ? getFilteredHistoryItems() : getFilteredPlans();
-    const summary = summarizePlans(getPlanItems().filter(item => !["confirmed", "skipped"].includes(item.status)));
-    const labels = { all: `Все сроки · ${summary.activeCount}`, overdue: `Просрочено${summary.overdueCount ? ` · ${summary.overdueCount}` : ""}`, due: `Сегодня${summary.todayCount ? ` · ${summary.todayCount}` : ""}`, upcoming: `Впереди · ${summary.upcomingCount}` };
-    el.plansStatusTabs?.querySelectorAll("[data-plan-status]").forEach(button => { button.textContent = labels[button.dataset.planStatus]; });
     document.getElementById("plansKpiGrid")?.classList.toggle("hidden", isHistoryTab);
-    if (!isHistoryTab) void renderForecast();
-    if (!el.plansList) {
-      return;
-    }
     el.plansStatusTabs?.classList.toggle("hidden", isHistoryTab);
     el.plansHistoryEventTabs?.classList.toggle("hidden", !isHistoryTab);
-    el.plansList.innerHTML = items.length
-      ? items.map(isHistoryTab ? renderHistoryCard : renderPlanCard).join("")
-      : `<div class='panel muted-small'>${isHistoryTab ? "История по выбранному фильтру пока пуста" : "Планов для выбранного фильтра пока нет"}</div>`;
+    if (!el.plansList) return;
+    if (isHistoryTab) {
+      const history = getFilteredHistoryItems();
+      el.plansList.innerHTML = history.length ? history.map(renderHistoryCard).join("")
+        : "<div class='panel muted-small'>История по выбранному фильтру пока пуста</div>";
+      return;
+    }
+    core.syncSegmentedActive(document.getElementById("plansHorizonTabs"), "plans-horizon", String(forecastDays ?? "all"));
+    const period = getPlanPeriodBounds(forecastDays);
+    const matching = getFilteredPlans(getActivePlansForPeriod(period));
+    const summary = summarizePlans(matching);
+    const labels = { all: `Все сроки · ${summary.activeCount}`, overdue: `Просрочено${summary.overdueCount ? ` · ${summary.overdueCount}` : ""}`, due: `Сегодня${summary.todayCount ? ` · ${summary.todayCount}` : ""}`, upcoming: `Впереди · ${summary.upcomingCount}` };
+    el.plansStatusTabs?.querySelectorAll("[data-plan-status]").forEach(button => { button.textContent = labels[button.dataset.planStatus]; });
+    const status = state.plansStatusFilter || "all";
+    const items = status === "all" ? matching : matching.filter(item => item.status === status);
+    el.plansList.innerHTML = items.length ? items.map(item => renderPlanCard(item, { today: period.dateFrom })).join("")
+      : "<div class='panel muted-small'>Планов для выбранного фильтра пока нет</div>";
+    void renderForecast();
   }
 
   const editor = window.App.getRuntimeModule("plans-editor")({ state, el, core, operationModal, plansRecurrence });
@@ -305,8 +329,9 @@
   async function loadPlans(options = {}) {
     const { force = false } = options;
     const { signal = null } = options;
+    const cacheKey = getPlansCacheKey();
     if (!force) {
-      const cached = core.getUiRequestCache?.(getPlansCacheKey(), 30_000);
+      const cached = core.getUiRequestCache?.(cacheKey, 30_000);
       if (cached?.plans?.items) {
         state.plansItems = Array.isArray(cached.plans.items) ? cached.plans.items : [];
         state.plansHistoryItems = Array.isArray(cached.history?.items) ? cached.history.items : [];
@@ -351,15 +376,18 @@
     }
     state.plansItems = Array.isArray(plansData.items) ? plansData.items : [];
     state.plansHistoryItems = Array.isArray(historyData.items) ? historyData.items : [];
-    core.setUiRequestCache?.(getPlansCacheKey(), { plans: plansData, history: historyData });
+    core.setUiRequestCache?.(cacheKey, { plans: plansData, history: historyData });
     await renderPlansSection();
     renderDashboardPlans();
     state.dashboardPlansHydrated = true;
     state.plansSectionHydrated = true;
   }
 
-  async function setPlansTab(value) {
+  async function setPlansTab(value, { revealPlan } = {}) {
     state.plansTab = value || "due";
+    if (revealPlan && value !== "history" && !isPlanInPeriod(revealPlan, getPlanPeriodBounds(forecastDays))) {
+      forecastDays = null;
+    }
     core.syncSegmentedActive(el.plansTabTabs, "plan-tab", state.plansTab);
     await renderPlansSection();
   }

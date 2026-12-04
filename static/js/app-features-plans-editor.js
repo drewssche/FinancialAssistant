@@ -298,7 +298,7 @@
         await plans.setPlansKindFilter("all");
         await plans.setPlansStatusFilter("all");
         await plans.setPlansHistoryEventFilter("all");
-        await plans.setPlansTab(tab);
+        await plans.setPlansTab(tab, { revealPlan: plan });
         await navigation.switchSection("plans");
       } });
     });
