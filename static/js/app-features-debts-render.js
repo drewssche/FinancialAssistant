@@ -220,7 +220,7 @@
       <button class="btn btn-secondary btn-icon" type="button" data-add-debt-issuance-id="${debt.id}" aria-label="Добавить сумму" title="Добавить сумму">${window.App.icons.svg("plus")}</button>
       <button class="btn btn-secondary btn-icon" type="button" data-history-debt-id="${debt.id}" aria-label="Движения" title="Движения">${window.App.icons.svg("receipt")}</button>
       <button class="btn btn-secondary btn-icon" type="button" data-edit-debt-id="${debt.id}" aria-label="Редактировать" title="Редактировать">${window.App.icons.svg("edit")}</button>
-      <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="debt" data-activity-entity-id="${debt.id}" aria-label="Журнал" title="Журнал">${window.App.icons.svg("history")}</button>
+      <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="debt" data-activity-entity-id="${debt.id}" aria-label="Заметки и изменения" title="Заметки и изменения">${window.App.icons.svg("history")}</button>
       <button class="btn btn-secondary btn-icon" type="button" data-forgive-debt-id="${debt.id}" ${disabled} aria-label="Простить" title="Простить">${window.App.icons.svg("forgive")}</button>
       <button class="btn btn-danger btn-icon" type="button" data-delete-debt-id="${debt.id}" aria-label="Удалить" title="Удалить">${window.App.icons.svg("trash")}</button>
     </div>`;
@@ -355,6 +355,7 @@
         </div>
         ${debtClosureMeta(debt)}
         ${noteText ? `<div class="muted-small">${noteText}</div>` : ""}
+        ${window.App.cardTimeline.countButton("debt", debt.id, debt.timeline_note_count, Boolean(noteText))}
       </td>
       <td>
         ${renderDebtActions(debt, {dashboard})}
@@ -413,6 +414,7 @@
                 </div>
                 ${renderDebtActions(debt, {dashboard})}
                 ${noteText ? `<div class="muted-small debt-mobile-entry-note">${noteText}</div>` : ""}
+                ${window.App.cardTimeline.countButton("debt", debt.id, debt.timeline_note_count, Boolean(noteText))}
               </article>
             `;
   }

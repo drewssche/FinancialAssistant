@@ -20,6 +20,7 @@ from app.schemas.debt import (
     DebtRepaymentOut,
     DebtUpdate,
 )
+from app.services.card_timeline import CardTimeline
 from app.services.debt_service import DebtService
 
 router = APIRouter(prefix="/debts", tags=["debts"])
@@ -63,7 +64,9 @@ def list_debt_cards(
 ):
     service = DebtService(db)
     try:
-        return service.list_cards(user_id=user_id, include_closed=include_closed, q=q)
+        cards = service.list_cards(user_id=user_id, include_closed=include_closed, q=q)
+        CardTimeline(db, user_id).add_counts("debt", [debt for card in cards for debt in card["debts"]])
+        return cards
     except ProgrammingError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

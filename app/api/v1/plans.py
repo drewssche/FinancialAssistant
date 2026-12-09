@@ -7,6 +7,7 @@ from app.schemas.plan import (
     PlanConfirmOut, PlanCreate, PlanEventListOut, PlanListOut, PlanOut,
     PlanResumePreview, PlanResumePreviewOut, PlanUpdate,
 )
+from app.services.card_timeline import CardTimeline
 from app.services.receipt_code_service import ReceiptCodeConflict
 from app.services.plan_service import PlanService
 
@@ -34,6 +35,7 @@ def list_plans(
         items, total = service.list_plans(user_id=user_id, q=q, kind=kind)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    CardTimeline(db, user_id).add_counts("plan", items)
     return PlanListOut(items=items, total=total)
 
 

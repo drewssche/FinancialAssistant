@@ -182,6 +182,7 @@ class OperationUpdate(BaseModel):
 
 
 class OperationOut(BaseModel):
+    timeline_note_count: int = 0
     tags: TagNames = Field(default_factory=list)
     has_receipt_scan: bool = False
     id: int
@@ -233,6 +234,7 @@ class OperationSummaryOut(BaseModel):
 
 
 class MoneyFlowItemOut(BaseModel):
+    timeline_note_count: int = 0
     tags: TagNames = Field(default_factory=list)
     id: str
     source_kind: str

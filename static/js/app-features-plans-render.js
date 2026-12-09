@@ -276,6 +276,7 @@
                     ${positionsMeta}
                     ${window.App.purchaseTags.chips(window.App.purchaseTags.all(item))}
                     ${noteMeta ? `<span class="plan-card-note">${noteMeta}</span>` : ""}
+                    ${window.App.cardTimeline.countButton("plan", item.id, item.timeline_note_count, Boolean(note))}
                   </div>
                 </div>
               </div>
@@ -295,7 +296,7 @@
                 ${showConfirm ? `<button class="btn btn-primary plan-confirm-button" type="button" data-plan-action="confirm" data-plan-id="${item.id}">${window.App.icons.svg("save")} Записать ${kindLabel.toLowerCase()}</button>` : ""}
                 ${canEdit ? `<button class="btn btn-secondary btn-icon" type="button" data-plan-action="edit" data-plan-id="${item.id}" aria-label="Редактировать" title="Редактировать">${window.App.icons.svg("edit")}</button>` : ""}
                 ${canSkip ? `<button class="btn btn-secondary btn-icon" type="button" data-plan-action="skip" data-plan-id="${item.id}" aria-label="Пропустить" title="Пропустить">${window.App.icons.svg("skip")}</button>` : ""}
-                ${showMenu ? `<button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="plan" data-activity-entity-id="${item.id}" aria-label="Журнал" title="Журнал">${window.App.icons.svg("history")}</button>` : ""}
+                ${showMenu ? `<button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="plan" data-activity-entity-id="${item.id}" aria-label="Заметки и изменения" title="Заметки и изменения">${window.App.icons.svg("history")}</button>` : ""}
                 ${canDelete ? `<button class="btn btn-danger btn-icon" type="button" data-plan-action="delete" data-plan-id="${item.id}" aria-label="Удалить" title="Удалить">${window.App.icons.svg("trash")}</button>` : ""}
               </div>`}
             </div>
@@ -334,7 +335,7 @@
             </div>
             <div class="actions row-actions plan-card-actions">
               <button class="btn btn-secondary btn-icon" type="button" data-open-plan-id="${Number(item.plan_id)}" aria-label="Открыть план" title="Открыть план">${window.App.icons.svg("edit")}</button>
-              <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="plan" data-activity-entity-id="${Number(item.plan_id)}" aria-label="Журнал плана" title="Журнал плана">${window.App.icons.svg("history")}</button>
+              <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="plan" data-activity-entity-id="${Number(item.plan_id)}" aria-label="Заметки и изменения плана" title="Заметки и изменения плана">${window.App.icons.svg("history")}</button>
             </div>
           </div>
         </article>

@@ -396,7 +396,9 @@
   function renderOperationComment(item, query, receiptPreview = renderReceiptSearchMatches(item, query)) {
     const note = renderOperationNote(item.note, query);
     const tags = window.App.purchaseTags.chips(window.App.purchaseTags.all(item));
-    return `<div class="operation-comment">${[note, tags, receiptPreview].filter(Boolean).join(" ")}</div>`;
+    const thread = window.App.cardTimeline.countButton(item.source_kind || "operation",
+      item.source_kind ? item.source_id : item.id, item.timeline_note_count, Boolean(item.note));
+    return `<div class="operation-comment">${[note, thread, tags, receiptPreview].filter(Boolean).join(" ")}</div>`;
   }
 
   function createOperationRow(item, options = {}) {
@@ -466,7 +468,7 @@
       ? `<button class="btn btn-secondary btn-icon" type="button" data-receipt-view-id="${item.id}" aria-label="Чек" title="Чек">${window.App.icons.svg("receipt")}</button>`
       : "<span class='muted-small'>—</span>";
     const menuItems = `
-      <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="operation" data-activity-entity-id="${item.id}" aria-label="Журнал" title="Журнал">${window.App.icons.svg("history")}</button>
+      <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="operation" data-activity-entity-id="${item.id}" aria-label="Заметки и изменения" title="Заметки и изменения">${window.App.icons.svg("history")}</button>
       <button class="btn btn-secondary btn-icon" type="button" data-edit-id="${item.id}" aria-label="Редактировать" title="Редактировать">${window.App.icons.svg("edit")}</button>
       <button class="btn btn-danger btn-icon" type="button" data-delete-id="${item.id}" aria-label="Удалить" title="Удалить">${window.App.icons.svg("trash")}</button>
     `;
@@ -575,13 +577,13 @@
     if (sourceKind === "operation" && item?.source_id) {
       menuItems = [
 
-        `<button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="operation" data-activity-entity-id="${item.source_id || ""}" aria-label="Журнал" title="Журнал">${window.App.icons.svg("history")}</button>`,
+        `<button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="operation" data-activity-entity-id="${item.source_id || ""}" aria-label="Заметки и изменения" title="Заметки и изменения">${window.App.icons.svg("history")}</button>`,
         `<button class="btn btn-secondary btn-icon" type="button" data-open-source-kind="operation" data-open-source-id="${item.source_id || ""}" aria-label="Редактировать" title="Редактировать">${window.App.icons.svg("edit")}</button>`,
         `<button class="btn btn-danger btn-icon" type="button" data-delete-operation-source-id="${item.source_id || ""}" aria-label="Удалить" title="Удалить">${window.App.icons.svg("trash")}</button>`,
       ].join("");
     } else if (sourceKind === "debt" && item?.source_id) {
       menuItems = [
-        `<button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="debt" data-activity-entity-id="${item.source_id || ""}" aria-label="Журнал" title="Журнал">${window.App.icons.svg("history")}</button>`,
+        `<button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="debt" data-activity-entity-id="${item.source_id || ""}" aria-label="Заметки и изменения" title="Заметки и изменения">${window.App.icons.svg("history")}</button>`,
         `<button class="btn btn-secondary btn-icon" type="button" data-open-source-kind="debt" data-open-source-id="${item.source_id || ""}" data-money-flow-id="${escapeHtml(item.id)}" data-open-source-mode="edit" aria-label="Редактировать" title="Редактировать">${window.App.icons.svg("edit")}</button>`,
         `<button class="btn btn-secondary btn-icon" type="button" data-open-source-kind="debt" data-open-source-id="${item.source_id || ""}" data-open-source-mode="history" aria-label="Движения" title="Движения">${window.App.icons.svg("receipt")}</button>`,
         `<button class="btn btn-danger btn-icon" type="button" data-delete-debt-source-id="${item.source_id || ""}" aria-label="Удалить" title="Удалить">${window.App.icons.svg("trash")}</button>`,

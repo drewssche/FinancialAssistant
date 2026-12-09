@@ -1,7 +1,7 @@
 (() => {
   const bundle = document.currentScript?.dataset.bundle;
   const manifest = Array.isArray(window.__APP_SCRIPT_MANIFEST__) ? window.__APP_SCRIPT_MANIFEST__ : [];
-  const assetVersion = "20261204-plans-horizon";
+  const assetVersion = "20261209-card-timeline";
 
   function showBootstrapError(message) {
     const text = String(message || "Не удалось загрузить приложение.");

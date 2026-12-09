@@ -78,6 +78,7 @@ class PlanResumePreviewOut(BaseModel):
 
 
 class PlanOut(BaseModel):
+    timeline_note_count: int = 0
     tags: TagNames = Field(default_factory=list)
     id: int
     kind: str

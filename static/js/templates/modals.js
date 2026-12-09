@@ -664,6 +664,22 @@
           </div>
           <button id="closeActivityModalBtn" class="btn btn-secondary modal-close-btn btn-icon" type="button" title="Закрыть" aria-label="Закрыть">${window.App.icons.svg("close")}</button>
         </div>
+        <section id="cardTimeline" class="card-timeline" hidden>
+          <div id="timelineScroll" class="timeline-scroll">
+            <button id="timelineEarlier" type="button" class="btn btn-secondary timeline-earlier" hidden>Показать раньше</button>
+            <ol id="timelineEntries" class="timeline-entries" aria-label="Заметки и изменения"></ol>
+            <p id="timelineEmpty" class="muted-small" hidden>Здесь пока нет записей.</p>
+          </div>
+          <div class="timeline-feedback"><span id="timelineError" role="status"></span>
+            <button id="timelineRetry" type="button" class="btn btn-secondary" hidden>Обновить ленту</button></div>
+          <form id="timelineForm" class="timeline-form" hidden>
+            <textarea id="timelineInput" rows="2" maxlength="4000" aria-label="Добавить заметку" placeholder="Добавить заметку"></textarea>
+            <div class="timeline-form-actions">
+              <button id="timelineCancel" class="btn btn-secondary" type="button" hidden>Отмена</button>
+              <button id="timelineSubmit" class="btn btn-primary" type="submit" disabled>Добавить</button>
+            </div>
+          </form>
+        </section>
         <div id="activityList" class="activity-list">
           <div class="muted-small">Журнал пока пуст</div>
         </div>

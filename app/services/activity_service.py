@@ -27,6 +27,7 @@ from app.repositories.activity_repo import ActivityRepository
 
 
 class ActivityService:
+    WEEKDAY_LABELS = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
     ENTITY_LABELS = {
         "operation": "Операция",
         "debt": "Долг",
@@ -113,6 +114,11 @@ class ActivityService:
             return "Не задано"
         if field == "tags" and isinstance(value, list):
             return ", ".join(value) or "Без тегов"
+        if field == "recurrence_weekdays":
+            return ", ".join(
+                cls.WEEKDAY_LABELS[int(day)] if day in "0123456" and len(day) == 1 else day
+                for day in str(value).split(",") if day
+            ) or "Не задано"
         if field in cls.ENUM_LABELS:
             normalized = str(value)
             return cls.ENUM_LABELS[field].get(normalized, normalized)
@@ -373,6 +379,16 @@ class ActivityService:
             contexts[key] = self._entity_context(row=row, entity=entity)
         return contexts
 
+    @classmethod
+    def card_summary(cls, card: Operation | Debt | PlanOperation) -> str:
+        if isinstance(card, Debt):
+            direction = "Мне должны" if card.direction == "lend" else "Я должен"
+            return f"{direction} · {cls._money_label(card.principal, card.currency)}"
+        kind = "Доход" if card.kind == "income" else "Расход"
+        day = card.operation_date if isinstance(card, Operation) else card.scheduled_date
+        amount = cls._money_label(card.original_amount or card.amount, card.currency)
+        return " · ".join(filter(None, (kind, amount, cls._date_label(day))))
+
     def _entity_context(self, *, row: ActivityEvent, entity: Any | None) -> dict:
         entity_type = str(row.entity_type)
         entity_id = int(row.entity_id)
@@ -389,15 +405,8 @@ class ActivityService:
             return self._fallback_entity_context(row)
 
         summary = ""
-        if isinstance(entity, Operation):
-            kind = "Доход" if entity.kind == "income" else "Расход"
-            summary = " · ".join(filter(None, [kind, self._money_label(entity.original_amount or entity.amount, entity.currency), self._date_label(entity.operation_date)]))
-        elif isinstance(entity, Debt):
-            direction = "Мне должны" if entity.direction == "lend" else "Я должен"
-            summary = f"{direction} · {self._money_label(entity.principal, entity.currency)}"
-        elif isinstance(entity, PlanOperation):
-            kind = "Доход" if entity.kind == "income" else "Расход"
-            summary = " · ".join(filter(None, [kind, self._money_label(entity.original_amount or entity.amount, entity.currency), self._date_label(entity.scheduled_date)]))
+        if isinstance(entity, (Operation, Debt, PlanOperation)):
+            summary = self.card_summary(entity)
         elif isinstance(entity, Category):
             summary = entity.name
         elif isinstance(entity, CategoryGroup):

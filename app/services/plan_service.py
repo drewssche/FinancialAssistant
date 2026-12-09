@@ -22,6 +22,7 @@ from app.core.user_timezone import local_date, timezone_from_preferences
 from app.db.models import WorkDayOverride, WorkProfile
 from app.repositories.currency_repo import CurrencyRepository
 from app.repositories.plan_repo import PlanRepository
+from app.services.card_timeline import CardTimeline
 from app.services.activity_service import ActivityService
 from app.services.bank_currency_rate_registry import BANK_RATE_PROVIDERS, display_scale
 from app.services.fx_rate_policy_service import FxRatePolicyService, FxRateResolution
@@ -51,6 +52,7 @@ class PlanService:
         "recurrence_enabled",
         "recurrence_frequency",
         "recurrence_interval",
+        "recurrence_weekdays",
         "recurrence_workdays_only",
         "recurrence_month_end",
         "recurrence_end_date",
@@ -73,6 +75,7 @@ class PlanService:
         "recurrence_enabled": "Повторение",
         "recurrence_frequency": "Частота",
         "recurrence_interval": "Интервал",
+        "recurrence_weekdays": "Дни недели",
         "recurrence_workdays_only": "Только будни",
         "recurrence_month_end": "Последний день месяца",
         "recurrence_end_date": "Дата окончания",
@@ -338,6 +341,8 @@ class PlanService:
         if not row:
             raise LookupError("Plan not found")
         item = row.PlanOperation
+        if resume or "recurrence_enabled" in updates:
+            CardTimeline(self.db, user_id).keep_one_off_origin(item)
         before_activity = ActivityService.snapshot(item, self.ACTIVITY_FIELDS)
         if "kind" in updates and updates["kind"] is not None:
             self.operation_service._validate_kind(updates["kind"])
@@ -541,9 +546,10 @@ class PlanService:
             updates["status"] = "active"
 
     def delete_plan(self, *, user_id: int, plan_id: int) -> None:
-        row = self.repo.get_by_id(user_id=user_id, plan_id=plan_id)
+        row = self.repo.get_by_id_for_update(user_id=user_id, plan_id=plan_id)
         if not row:
             raise LookupError("Plan not found")
+        CardTimeline(self.db, user_id).keep_one_off_origin(row.PlanOperation)
         self.activity.record(
             user_id=user_id,
             actor_user_id=user_id,
@@ -675,6 +681,7 @@ class PlanService:
             plan=item,
             operation_id=int(operation["id"]),
         )
+        changes = self._finish_occurrence(item, "confirmed")
         self.activity.record(
             user_id=user_id,
             actor_user_id=user_id,
@@ -682,29 +689,16 @@ class PlanService:
             entity_id=int(item.id),
             event_type="confirmed",
             title="План подтвержден",
+            changes=changes,
             metadata={
                 "operation_id": int(operation["id"]),
-                "amount": str(item.amount),
+                "_one_off": not item.recurrence_enabled,
+                "currency": operation["currency"],
+                "amount": str(operation["original_amount"]),
                 "effective_date": effective_date.isoformat(),
                 "category_name": category_name,
             },
         )
-        if item.recurrence_enabled:
-            next_date = self._advance_linked_payroll_date(item) or self._advance_recurrence(
-                scheduled_date=item.scheduled_date,
-                frequency=item.recurrence_frequency,
-                interval=item.recurrence_interval,
-                weekdays=self._parse_weekdays(item.recurrence_weekdays),
-                workdays_only=bool(item.recurrence_workdays_only),
-                month_end=bool(item.recurrence_month_end),
-            )
-            if item.recurrence_end_date and next_date > item.recurrence_end_date:
-                item.status = "confirmed"
-            else:
-                item.scheduled_date = next_date
-                item.status = "active"
-        else:
-            item.status = "confirmed"
         self.reminder_service.sync_plan_job(item)
         log_background_job_event(
             "plan_service",
@@ -730,6 +724,27 @@ class PlanService:
             "plan": self.get_plan(user_id=user_id, plan_id=plan_id),
             "operation": operation,
         }
+
+    def _finish_occurrence(self, item, outcome):
+        fields = ["scheduled_date", "status"]
+        before = ActivityService.snapshot(item, fields)
+        if item.recurrence_enabled:
+            next_date = self._advance_linked_payroll_date(item) or self._advance_recurrence(
+                scheduled_date=item.scheduled_date,
+                frequency=item.recurrence_frequency,
+                interval=item.recurrence_interval,
+                weekdays=self._parse_weekdays(item.recurrence_weekdays),
+                workdays_only=bool(item.recurrence_workdays_only),
+                month_end=bool(item.recurrence_month_end),
+            )
+            if item.recurrence_end_date and next_date > item.recurrence_end_date:
+                item.status = outcome
+            else:
+                item.scheduled_date = next_date
+                item.status = "active"
+        else:
+            item.status = outcome
+        return ActivityService.build_changes(before, ActivityService.snapshot(item, fields), self.ACTIVITY_LABELS)
 
     def skip_plan(self, *, user_id: int, plan_id: int) -> dict:
         row = self.repo.get_by_id_for_update(user_id=user_id, plan_id=plan_id)
@@ -784,6 +799,7 @@ class PlanService:
             tags=item.tags,
             category_name=category_name,
         )
+        changes = self._finish_occurrence(item, "skipped")
         self.activity.record(
             user_id=user_id,
             actor_user_id=user_id,
@@ -791,28 +807,14 @@ class PlanService:
             entity_id=int(item.id),
             event_type="skipped",
             title="План пропущен",
+            changes=changes,
             metadata={
-                "amount": str(item.amount),
+                "amount": str(skipped_original_amount),
+                "currency": item.currency,
                 "effective_date": effective_date.isoformat(),
                 "category_name": category_name,
             },
         )
-        if item.recurrence_enabled:
-            next_date = self._advance_linked_payroll_date(item) or self._advance_recurrence(
-                scheduled_date=item.scheduled_date,
-                frequency=item.recurrence_frequency,
-                interval=item.recurrence_interval,
-                weekdays=self._parse_weekdays(item.recurrence_weekdays),
-                workdays_only=bool(item.recurrence_workdays_only),
-                month_end=bool(item.recurrence_month_end),
-            )
-            if item.recurrence_end_date and next_date > item.recurrence_end_date:
-                item.status = "skipped"
-            else:
-                item.scheduled_date = next_date
-                item.status = "active"
-        else:
-            item.status = "skipped"
         self.reminder_service.sync_plan_job(item)
         log_background_job_event(
             "plan_service",
@@ -1205,8 +1207,7 @@ class PlanService:
         if frequency == "daily" and workdays_only:
             base = "По будням"
         if frequency == "weekly" and weekdays:
-            weekday_labels = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-            base = f"{base}: {', '.join(weekday_labels[idx] for idx in weekdays if 0 <= idx <= 6)}"
+            base = f"{base}: {', '.join(ActivityService.WEEKDAY_LABELS[idx] for idx in weekdays if 0 <= idx <= 6)}"
         if frequency == "monthly" and month_end:
             base = f"{base}: в последний день месяца"
         if interval <= 1:

@@ -6,6 +6,7 @@
   let recentRefreshTimer = null;
   let activityModalEntityType = "";
   let activityModalEntityId = 0;
+  let modalRequest = 0;
   const entityLabels = {
     operation: "операции",
     debt: "долга",
@@ -181,7 +182,7 @@
 
   async function openActivityEntity(item) {
     if (!item) return;
-    if (!item.entity_exists) {
+    if (item.event_type === "note_added" || !item.entity_exists) {
       await openActivityModal(item.entity_type, item.entity_id);
       return;
     }
@@ -350,6 +351,8 @@
     if (!el.activityModal || !el.activityList) {
       return;
     }
+    const request = ++modalRequest;
+    window.App.cardTimeline.close();
     const normalizedId = Number(entityId || 0);
     const isEntityHistory = Boolean(entityType && normalizedId);
     activityModalEntityType = isEntityHistory ? entityType : "";
@@ -365,6 +368,16 @@
     el.activityModal.classList.remove("hidden");
     core.bringModalToFront?.(el.activityModal);
     try {
+      if (isEntityHistory && window.App.cardTimeline.supports(entityType)) {
+        el.activityModalTitle.textContent = `Лента ${label}`;
+        el.activityModalSubtitle.textContent = `${{operation:"Операция", debt:"Долг", plan:"План"}[entityType]} №${normalizedId}`;
+        const shown = await window.App.cardTimeline.open(entityType, normalizedId);
+        if (shown || request !== modalRequest) return;
+        // A deleted card keeps its read-only audit history and restore action.
+        window.App.cardTimeline.close();
+        el.activityModalTitle.textContent = "Журнал действий";
+        el.activityModalSubtitle.textContent = `История ${label}`;
+      }
       const params = new URLSearchParams({ page_size: "100" });
       if (isEntityHistory) {
         params.set("entity_type", entityType);
@@ -373,18 +386,22 @@
       const payload = await core.requestJson(`/api/v1/activity?${params.toString()}`, {
         headers: core.authHeaders(),
       });
-      renderEvents(payload.items || []);
+      if (request === modalRequest) renderEvents(payload.items || []);
     } catch (err) {
+      if (request !== modalRequest) return;
       el.activityList.innerHTML = `<div class="form-error">Не удалось загрузить журнал: ${core.escapeHtml(String(err?.message || err))}</div>`;
     }
   }
 
   function closeActivityModal() {
+    ++modalRequest;
+    window.App.cardTimeline.close();
     el.activityModal?.classList.add("hidden");
     core.markModalClosed?.(el.activityModal);
   }
 
   function bindActivityUi() {
+    window.App.cardTimeline.bind();
     document.addEventListener("click", (event) => {
       const btn = event.target.closest("button[data-activity-entity-type][data-activity-entity-id]");
       if (!btn) {

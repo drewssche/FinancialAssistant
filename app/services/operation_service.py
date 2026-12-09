@@ -273,6 +273,7 @@ class OperationService:
                 "amount": str(item.original_amount),
                 "currency": item.currency,
                 "has_receipt": bool(normalized_items),
+                "note": item.note,
             },
         )
         attach_scan(item, prepared_scan)

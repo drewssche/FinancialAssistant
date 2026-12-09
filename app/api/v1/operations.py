@@ -1,4 +1,5 @@
 from app.schemas.receipt_price_hint import ReceiptPriceHintInput, ReceiptPriceHintOut
+from app.services.card_timeline import CardTimeline
 from app.services.receipt_code_service import ReceiptCodeConflict
 from app.services.receipt_price_hint_service import ReceiptPriceHintService
 from datetime import date
@@ -158,6 +159,7 @@ def list_operations(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    CardTimeline(db, user_id).add_counts("operation", items)
     return OperationListOut(items=items, total=total, page=page, page_size=page_size)
 
 
@@ -202,6 +204,9 @@ def list_money_flow(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    timelines = CardTimeline(db, user_id)
+    for kind in ("operation", "debt"):
+        timelines.add_counts(kind, [item for item in items if item["source_kind"] == kind], key="source_id")
     return MoneyFlowListOut(items=items, total=total, page=page, page_size=page_size)
 
 

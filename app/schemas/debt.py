@@ -102,6 +102,7 @@ class DebtIssuanceOut(BaseModel):
 
 
 class DebtOut(BaseModel):
+    timeline_note_count: int = 0
     id: int
     counterparty_id: int
     direction: str

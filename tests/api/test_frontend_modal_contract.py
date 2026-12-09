@@ -74,7 +74,7 @@ def test_activity_journal_modal_is_available_in_frontend_templates():
     assert ".activity-center-drawer" in activity_center_css
     assert "@media (max-width: 900px)" in activity_center_css
     assert "@media (hover: none), (pointer: coarse)" in activity_center_css
-    assert '@import url("/static/css/components-activity-center.css?v=20261118-purchase-entry");' in styles
+    assert '@import url("/static/css/components-activity-center.css?v=' in styles
     assert "function configureUsageButton" in usage
     assert "/api/v1/operations/money-flow?" in usage
     assert "item_template_id" in usage
@@ -267,7 +267,7 @@ def test_plan_and_operation_history_are_linked_without_duplicate_money_flow_rows
     assert "Из плана #${Number(item.source_plan_id)}" in renderers
     assert 'getRuntimeModule("plans").openPlanEdit(resolvedId)' in operations
     assert "data-plan-history-operation-id" in plans_render
-    assert "Журнал плана" in plans_render
+    assert 'aria-label="Заметки и изменения плана"' in plans_render
     assert 'sourceKind: "operation"' in plans
 
 

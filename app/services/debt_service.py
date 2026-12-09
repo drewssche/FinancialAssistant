@@ -205,7 +205,7 @@ class DebtService:
             entity_id=int(debt.id),
             event_type="issued",
             title="Сумма долга выдана",
-            metadata={"amount": str(principal), "date": start_date.isoformat(), "note": note},
+            metadata={"amount": str(principal), "currency": debt.currency, "date": start_date.isoformat(), "note": note},
         )
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
@@ -352,7 +352,7 @@ class DebtService:
             entity_id=int(debt.id),
             event_type="issued",
             title="Сумма долга добавлена",
-            metadata={"amount": str(amount), "date": issuance_date.isoformat(), "note": note},
+            metadata={"amount": str(amount), "currency": debt.currency, "date": issuance_date.isoformat(), "note": note},
         )
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
@@ -394,7 +394,7 @@ class DebtService:
             entity_id=int(debt.id),
             event_type="repaid",
             title="Погашение долга",
-            metadata={"amount": str(applied_amount), "date": repayment_date.isoformat(), "note": note},
+            metadata={"amount": str(applied_amount), "currency": debt.currency, "date": repayment_date.isoformat(), "note": note},
         )
 
         overpay = amount - applied_amount
@@ -452,7 +452,7 @@ class DebtService:
                 entity_id=int(counter_debt.id),
                 event_type="issued",
                 title="Сумма долга выдана",
-                metadata={"amount": str(overpay), "date": repayment_date.isoformat(), "note": carry_note},
+                metadata={"amount": str(overpay), "currency": debt.currency, "date": repayment_date.isoformat(), "note": carry_note},
             )
 
         self.db.commit()
@@ -499,7 +499,7 @@ class DebtService:
             entity_id=int(debt.id),
             event_type="forgiven",
             title="Долг прощен",
-            metadata={"amount": str(applied_amount), "date": forgiven_date.isoformat(), "note": note},
+            metadata={"amount": str(applied_amount), "currency": debt.currency, "date": forgiven_date.isoformat(), "note": note},
         )
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
