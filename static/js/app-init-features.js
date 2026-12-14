@@ -157,14 +157,26 @@
     });
 
     el.editForm.addEventListener("submit", (event) => {
+      event.preventDefault();
       const operationsFeature = getOperationsFeature();
-      core.runAction({
+      const save = () => core.runAction({
         button: event.submitter || document.getElementById("submitEditOperationBtn"),
         pendingText: "Сохранение...",
         successMessage: "Операция обновлена",
         errorPrefix: "Ошибка сохранения операции",
         action: () => operationsFeature.updateOperation?.(event),
       });
+      if (!state.editDebtMovement && state.editSplitVersion && el.editOperationMode.value === 'receipt') {
+        const kept = new Set(state.editReceiptItems.flatMap(item =>
+          (item.debt_shares || []).map(p => p.counterparty.trim().replace(/\s+/g, ' ').toLowerCase())));
+        const removed = state.editSplitNames.filter(name => !kept.has(name.toLowerCase()));
+        if (removed.length) {
+          core.showConfirm('При сохранении удалятся долги по этому чеку для ' + removed.join(', ') + '.', save,
+            {title:'Убрать доли из чека?', confirmLabel:'Убрать и сохранить'});
+          return;
+        }
+      }
+      save();
     });
 
     el.categoryModalForm.addEventListener("submit", (event) => {

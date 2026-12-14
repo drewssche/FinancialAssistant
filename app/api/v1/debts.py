@@ -22,6 +22,7 @@ from app.schemas.debt import (
 )
 from app.services.card_timeline import CardTimeline
 from app.services.debt_service import DebtService
+from app.services.receipt_split import ReceiptSplitService
 
 router = APIRouter(prefix="/debts", tags=["debts"])
 
@@ -53,6 +54,11 @@ def update_debt_movement(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/contacts", response_model=list[str])
+def receipt_contacts(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    return ReceiptSplitService(db, user_id).contacts()
 
 
 @router.get("/cards", response_model=list[DebtCardOut])

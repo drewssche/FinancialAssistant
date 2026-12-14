@@ -288,8 +288,9 @@ def create_operation(
     service = OperationService(db)
     submission = None
     if idempotency_key is not None:
-        if payload.kind != "expense" or payload.receipt_scan is None or not payload.receipt_items:
-            raise HTTPException(status_code=400, detail="Ключ подтверждения применяется к расходу со сканом чека.")
+        has_shares = any(item.debt_shares for item in payload.receipt_items)
+        if payload.kind != "expense" or not payload.receipt_items or (payload.receipt_scan is None and not has_shares):
+            raise HTTPException(status_code=400, detail="Ключ подтверждения применяется к расходу со сканом или долями чека.")
         body = json.dumps(payload.model_dump(mode="json", exclude_unset=True), sort_keys=True, separators=(",", ":"))
         submission = (str(idempotency_key), hashlib.sha256(body.encode()).hexdigest())
     try:
@@ -314,7 +315,7 @@ def create_operation(
             receipt_items=[_dump_receipt_item(item) for item in payload.receipt_items],
             fx_settlement=payload.fx_settlement.model_dump() if payload.fx_settlement else None,
         )
-    except ReceiptSubmissionConflict as exc:
+    except (ReceiptSubmissionConflict, SplitConflict) as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ReceiptCodeConflict as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.detail) from exc
@@ -1206,6 +1207,8 @@ def update_operation(
     service = OperationService(db)
     try:
         return service.update_operation(user_id=user_id, operation_id=operation_id, updates=updates)
+    except SplitConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ReceiptCodeConflict as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.detail) from exc
     except ValueError as exc:

@@ -1130,7 +1130,8 @@ def test_journal_long_comments_keep_columns_and_links(static_server_url, page_wi
     page.locator("button[data-section='operations']").click()
     row = page.locator("#operationsBody [data-operation-row-id='1']")
     other_note = page.locator("#operationsBody [data-operation-row-id='2'] .mobile-note-cell")
-    expect(other_note).to_have_text("Заказ")
+    # The cell also holds the hidden activity counter until the first note.
+    expect(other_note).to_have_text("Заказ", use_inner_text=True)
     page.evaluate("document.fonts.ready")
     widths = "tr => Array.from(tr.cells, cell => cell.getBoundingClientRect().width)"
     before = row.evaluate(widths)
@@ -1235,7 +1236,7 @@ def test_find_old_receipt_and_open_matching_line(static_server_url, page_with_mo
     if phone:
         page.locator("#mobileNavToggleBtn").tap()
     page.locator("button[data-section='operations']").click()
-    search = page.get_by_role("textbox", name="Поиск по магазину, товару или комментарию")
+    search = page.get_by_role("textbox", name="Поиск по магазину, товару, комментарию, штрихкоду или артикулу")
     search.fill("Бородинская")
     page.get_by_role("button", name="Искать за всё время").click()
     row = page.locator(f"#operationsBody tr[data-operation-row-id='{operation_id}']")
@@ -1310,7 +1311,7 @@ def test_tag_balance_from_journal(static_server_url, page_with_money_flow_api_mo
     if phone:
         page.locator("#mobileNavToggleBtn").tap()
     page.locator("button[data-section='operations']").click()
-    page.get_by_role("textbox", name="Поиск по магазину, товару или комментарию").fill("#" + tag)
+    page.get_by_role("textbox", name="Поиск по магазину, товару, комментарию, штрихкоду или артикулу").fill("#" + tag)
     chip = page.locator(f"#operationsBody tr[data-operation-row-id='{gift_id}'] button[data-purchase-tag]").first
     search_all = page.get_by_role("button", name="Искать за всё время")
     chip.or_(search_all).first.wait_for()

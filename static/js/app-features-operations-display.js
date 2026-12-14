@@ -105,7 +105,7 @@
         }) || "";
         const matchedName = window.App.search.matchingReceiptProduct(row, query);
         const displayName = matchedName || row.product_name || row.name || "Без названия";
-        const titleHtml = `${itemThumb}<strong>${core.highlightText(displayName, query)}</strong>`;
+        const titleHtml = `${itemThumb}<strong title="${esc(displayName)}">${core.highlightText(displayName, query)}</strong>`;
         const itemName = row.product_id
           ? `<button class="operation-receipt-item-open" type="button" data-open-receipt-product-card="${Number(row.product_id)}" title="Открыть карточку ${esc(displayName)}">${titleHtml}</button>`
           : row.template_id

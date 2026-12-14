@@ -193,6 +193,10 @@
         fxRateInputId: "editFxRate",
       });
       Object.assign(payload, getOperationFxPolicyPayload?.("edit", { isPlan: false }) || {});
+      if (state.editSplitVersion && payload.receipt_items.length) {
+        payload.receipt_split_version = state.editSplitVersion;
+        for (const row of payload.receipt_items) row.debt_shares ??= [];
+      }
       if (payload.fx_rate_source) {
         delete payload.fx_rate;
       }
@@ -320,11 +324,21 @@
       const payload = getValidatedCreateOperationPayload();
       const scan = window.App.getRuntimeModule("receipt-scan").payload("create");
       if (scan) payload.receipt_scan = scan;
-      await window.App.receiptCodes.saveRequest("/api/v1/operations", {
-        method: "POST",
-        headers: core.authHeaders(),
-        body: JSON.stringify(payload),
-      }, "create", payload.receipt_items);
+      const shared = window.App.receiptLineDebts.active(payload.receipt_items);
+      const headers = {...core.authHeaders()};
+      if (shared) {
+        state.createDebtRequestKey ??= crypto.randomUUID();
+        headers["Idempotency-Key"] = state.createDebtRequestKey;
+      }
+      try {
+        await window.App.receiptCodes.saveRequest("/api/v1/operations", {
+          method: "POST", headers, body: JSON.stringify(payload),
+        }, "create", payload.receipt_items);
+      } catch (error) {
+        if ([400, 413, 415, 422].includes(error.status)) state.createDebtRequestKey = null;
+        throw error;
+      }
+      if (shared) window.App.receiptLineDebts.invalidate();
       window.App.getRuntimeModule("receipt-scan").saved("create");
       document.getElementById("opAmount").value = "";
       document.getElementById("opTags").value = "";
@@ -349,11 +363,18 @@
       const payload = getValidatedUpdateOperationPayload();
       const scan = window.App.getRuntimeModule("receipt-scan").payload("edit");
       if (scan) payload.receipt_scan = scan;
-      await window.App.receiptCodes.saveRequest(`/api/v1/operations/${state.editOperationId}`, {
+      const editedRows = state.editReceiptItems;
+      const result = await window.App.receiptCodes.saveRequest(`/api/v1/operations/${state.editOperationId}`, {
         method: "PATCH",
         headers: core.authHeaders(),
         body: JSON.stringify(payload),
       }, "edit", payload.receipt_items);
+      if (payload.receipt_split_version || window.App.receiptLineDebts.active(payload.receipt_items)) {
+        window.App.receiptLineDebts.invalidate();
+        if (result?.id === state.editOperationId && editedRows === state.editReceiptItems) {
+          window.App.receiptLineDebts.rememberSplit(result);
+        }
+      }
       window.App.getRuntimeModule("receipt-scan").saved("edit");
       const dashboardData = getDashboardData();
       core.invalidateUiRequestCache("operations");

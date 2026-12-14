@@ -2235,5 +2235,5 @@ def test_catalog_measurements_save_optional_defaults(static_server_url, page_wit
     page.locator('.catalog-product-measurements [data-unit="l"]').click()
     page.locator('#submitCatalogProductBtn').click()
     page.wait_for_function("document.getElementById('catalogProductModal').classList.contains('hidden')")
-    assert saved == [{'name': 'Молоко', 'brand_id': None, 'category_id': None,
+    assert saved == [{'name': 'Молоко', 'tags': [], 'brand_id': None, 'category_id': None,
                       'sale_unit': 'piece', 'package_quantity': '0.9', 'package_unit': 'l'}]

@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from playwright.sync_api import expect
 from tests.e2e.test_receipt_picker_store_scope_e2e import static_server_url, page_with_receipt_api_mock
-from tests.e2e.test_receipt_scan_e2e import open_scan_row, start, stub, upload, image
+from tests.e2e.test_receipt_scan_e2e import is_receipt_lookup, open_scan_row, start, stub, upload, image
 
 PIZZA='''ООО Соседи
 № ДОК 1
@@ -311,7 +311,7 @@ def test_scan_category_search_manual_priority_and_transfer(static_server_url,pag
 def test_explicit_new_scan_product_preserves_fields_and_can_resume_search(static_server_url,page_with_receipt_api_mock,width):
     p=page_with_receipt_api_mock;start(p,static_server_url,width);seed_catalog(p)
     writes=[]
-    p.on('request',lambda r:writes.append(r.url) if r.method in ('PUT','PATCH','DELETE') or (r.method=='POST' and not r.url.endswith('/lookup-codes')) else None)
+    p.on('request',lambda r:writes.append(r.url) if r.method in ('PUT','PATCH','DELETE','POST') and not is_receipt_lookup(r) else None)
     p.route('**/lookup-codes',lambda r:r.fulfill(json={'items':[],'auto_match':False,'warnings':[],'unmatched':[]}))
     stub(p,PIZZA.replace('4.99 x1.000','4816058610995 4.99 x1.000'));upload(p);p.click('#scanRun')
     open_scan_row(p.locator('.scan-row').first)

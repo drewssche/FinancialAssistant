@@ -521,7 +521,7 @@
       return limit > 0 ? matches.slice(0, limit) : matches;
     }
 
-    function upsertLocalReceiptTemplate(name, latestUnitPrice = 0, shopName = "", brand = {}, currency = null) {
+    function upsertLocalReceiptTemplate(name, latestUnitPrice = 0, shopName = "", brand = {}, currency = null, sourceId = null) {
       const normalizedName = normalizeReceiptName(name);
       if (!normalizedName) {
         return null;
@@ -533,6 +533,7 @@
         item.name_ci === nameCi && (item.shop_name_ci || "") === shopNameCi
       ));
       if (existing) {
+        if (existing.id < 0 && sourceId) existing.source_id = sourceId;
         if (existing.id < 0 && Number(latestUnitPrice || 0) > 0) {
           existing.catalog_price = {amount: latestUnitPrice, currency};
           existing.latest_unit_price = Number(latestUnitPrice || 0);
@@ -559,7 +560,7 @@
         brand_image_id: brand.brand_image_id || null,
         brand_is_archived: Boolean(brand.brand_is_archived),
         image_id: null,
-        source_id: null,
+        source_id: sourceId || null,
         source_image_id: null,
         last_category_id: null,
         latest_unit_price: Number(latestUnitPrice || 0) || 0,

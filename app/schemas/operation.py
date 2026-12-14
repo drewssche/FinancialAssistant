@@ -48,7 +48,18 @@ class ReceiptCodeTransferIn(ReceiptCodeIn):
     from_archived: bool
 
 
+class ReceiptDebtPart(BaseModel):
+    counterparty: str = Field(min_length=1, max_length=120)
+    quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+
+
+class SavedReceiptDebtPart(ReceiptDebtPart):
+    locked: bool
+
+
 class OperationReceiptItemIn(MeasurementFields):
+    debt_shares: list[ReceiptDebtPart] | None = Field(default=None, max_length=30)
     tags: TagNames = Field(default_factory=list)
     receipt_codes: list[ReceiptCodeIn] = Field(default_factory=list, max_length=10)
     catalog_name_touched: bool = False
@@ -78,6 +89,7 @@ class OperationReceiptItemIn(MeasurementFields):
 
 
 class OperationReceiptItemOut(MeasurementFields):
+    debt_shares: list[SavedReceiptDebtPart] | None = None
     matched_code_query: str | None = None
     tags: TagNames = Field(default_factory=list)
     receipt_codes: list[ReceiptCodeIn] = Field(default_factory=list, max_length=10)
@@ -178,6 +190,7 @@ class OperationCreate(BaseModel):
 
 
 class OperationUpdate(BaseModel):
+    receipt_split_version: str | None = Field(default=None, max_length=64)
     tags: TagNames = Field(default_factory=list)
     kind: str | None = None
     amount: Decimal | None = None
@@ -199,6 +212,8 @@ class OperationUpdate(BaseModel):
 
 
 class OperationOut(BaseModel):
+    receipt_split_version: str | None = None
+    receipt_split_readonly: bool = False
     timeline_note_count: int = 0
     tags: TagNames = Field(default_factory=list)
     has_receipt_scan: bool = False

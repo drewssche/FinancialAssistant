@@ -1,6 +1,6 @@
 from app.services.receipt_scan_storage import prepare_scan, attach_scan
 from app.services.receipt_scan_submission import ReceiptSubmissionConflict, reserve_submission
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 import re
 
@@ -18,6 +18,7 @@ from app.core.cache import (
     get_namespace_ttl_seconds,
     invalidate_dashboard_analytics_cache,
     invalidate_dashboard_summary_cache,
+    invalidate_debts_cache,
     invalidate_item_templates_cache,
     invalidate_operations_cache,
     invalidate_plans_cache,
@@ -32,6 +33,7 @@ from app.services.bank_currency_rate_registry import display_scale
 from app.services.fx_rate_policy_service import FxRatePolicyService
 from app.services.operation_item_template_service import OperationItemTemplateService
 from app.services.operation_money_flow_service import OperationMoneyFlowService
+from app.services.receipt_split import ReceiptSplitService
 
 
 MONEY_Q = Decimal("0.01")
@@ -277,11 +279,16 @@ class OperationService:
             },
         )
         attach_scan(item, prepared_scan)
+        shared = any(row.get("debt_shares") for row in receipt_items or [])
+        if shared:
+            ReceiptSplitService(self.db, user_id).save_inline(item.id, receipt_items)
         if submission is not None:
             submission.operation_id = item.id
         if commit:
             self.db.commit()
             self._invalidate_caches(user_id)
+            if shared:
+                invalidate_debts_cache(user_id)
             self.db.refresh(item)
         else:
             self.db.flush()
@@ -592,6 +599,10 @@ class OperationService:
         scan_input = updates.pop("receipt_scan", None)
         prepared_scan = prepare_scan(scan_input, item.receipt_scan_image if scan_input else None)
         receipt_items_input = updates.pop("receipt_items", None) if "receipt_items" in updates else None
+        split_version = updates.pop("receipt_split_version", None)
+        inline = any(row.get("debt_shares") is not None for row in receipt_items_input or [])
+        if split_version and not inline:
+            raise ValueError("Для изменения долей нужны позиции чека")
         if updates.pop("fx_settlement", None):
             raise ValueError("Выберите валюту оплаты и курс в обновлённой форме расхода.")
         fx_manual_rate_present = "fx_manual_rate" in updates
@@ -769,7 +780,7 @@ class OperationService:
         if self._has_receipt_shares(operation_id):
             changed = any(key in updates and updates[key] != getattr(item, key)
                           for key in ("kind", "operation_date", "currency", "original_amount", "receipt_currency"))
-            if normalized_items is not None:
+            if normalized_items is not None and not inline:
                 old = [(row.name, row.quantity, row.line_total) for row in before_receipt_items]
                 new = [(row["name"], row["quantity"], row["line_total"]) for row in normalized_items]
                 changed = changed or old != new
@@ -788,6 +799,10 @@ class OperationService:
                     normalized_items=normalized_items,
                 )
             self.repo.replace_receipt_items(user_id=user_id, operation_id=item.id, items=storage_items)
+            if inline:
+                ReceiptSplitService(self.db, user_id).save_inline(
+                    item.id, receipt_items_input, version=split_version, old_rows=before_receipt_items,
+                )
             receipt_changes = ActivityService.summarize_receipt_changes(before_receipt_items, storage_items)
             if receipt_total is not None and "amount" not in updates:
                 # Keep operation amount as source of truth; discrepancy is reported in output.
@@ -828,6 +843,8 @@ class OperationService:
         attach_scan(item, prepared_scan)
         self.db.commit()
         self._invalidate_caches(user_id)
+        if inline:
+            invalidate_debts_cache(user_id)
         self.db.refresh(item)
         log_background_job_event(
             "operation_service",
@@ -1232,7 +1249,11 @@ class OperationService:
             receipt_items=receipt_payload,
         )
         operation_category_meta = category_meta_map.get(int(effective_operation_category_id or 0), {})
+        split = {}
+        if receipt_items is None and loaded_items and operation.kind == "expense":
+            split = ReceiptSplitService(self.db, user_id).editor(operation.id, loaded_items, receipt_payload)
         return {
+            **split,
             "id": int(operation.id),
             "kind": operation.kind,
             "amount": amount,

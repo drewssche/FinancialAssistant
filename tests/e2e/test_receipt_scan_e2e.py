@@ -36,6 +36,13 @@ def open_scan_row(row):
     return row
 
 
+def is_receipt_lookup(request):
+    # These POST endpoints retrieve product previews without saving the receipt.
+    return request.method == "POST" and request.url.endswith((
+        "/catalog-products/lookup-codes", "/catalog-products/lookup-site-codes", "/catalog-products/receipt-thumbnail",
+    ))
+
+
 def image(page, height=1600):
     value=page.evaluate('''height => {const c=document.createElement('canvas');c.width=1200;c.height=height;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,1200,height);x.fillStyle='black';x.font='36px Arial';const lines=['ООО ТЕСТОВЫЙ МАГАЗИН','№ ДОК 123','МОЛОКО','3.00 x2.000 6.00','ХЛЕБ','2.00 x1.000 2.00','ИТОГО К ОПЛАТЕ 8.00','12.10.2026 18:24:04'];lines.forEach((s,i)=>x.fillText(s,80,120+i*90));return c.toDataURL('image/png').split(',')[1];}''',height)
     return {'name':'receipt.png','mimeType':'image/png','buffer':base64.b64decode(value)}
@@ -214,7 +221,8 @@ def test_missing_scan_date_shortcuts(static_server_url, page_with_receipt_api_mo
 def test_scan_review_to_unsaved_operation(static_server_url,page_with_receipt_api_mock,width):
     page=page_with_receipt_api_mock;errors=[];writes=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.on('request',lambda r:writes.append(r.url) if r.method in ['POST','PUT','PATCH','DELETE'] and '/api/v1/operations' in r.url and not r.url.endswith('/lookup-codes') else None)
+    page.on('request', lambda r: writes.append(r.url) if r.method in ['POST','PUT','PATCH','DELETE']
+            and '/api/v1/operations' in r.url and not is_receipt_lookup(r) else None)
     start(page,static_server_url,width);stub(page);upload(page)
     page.screenshot(path=f'/tmp/fa-ocr-crop-{width}.png')
     page.click('#scanRun');expect(page.locator('#scanReview')).to_be_visible()

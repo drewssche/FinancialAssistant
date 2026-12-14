@@ -1,0 +1,75 @@
+/* A line can be assigned without expanding the catalog fields. */
+#operationReceiptModal #showReceiptShares { margin: 14px 0 4px; align-self: flex-start; }
+#scanReview .scan-confirm { margin: 0; gap: 12px; line-height: 1.4; }
+#scanReview .scan-confirm:has(#scanConfirmed) { margin-top: 12px; }
+#scanReview #scanSplitField { margin-top: 4px; }
+#scanReview footer { margin-top: 14px; }
+#scanReview .line-debt-summary { margin-top: 8px; }
+.line-debt-summary { color: #a4ccff; font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere; }
+.line-debt-summary[hidden], .btn.line-debt-btn[hidden], #receiptLineDebts [hidden] { display: none !important; }
+:is(#createModal, #editModal, #receiptScanDialog) .btn.line-debt-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: fit-content; max-width: 100%; min-width: 0; min-height: 32px; height: auto;
+  padding: 6px 10px; border: 1px solid #3a5374; border-radius: var(--radius-sm);
+  color: #b9d5fa; background: #16253b; white-space: normal; text-align: left;
+  font-size: .8125rem; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere;
+}
+.line-debt-btn .action-icon { width: 16px; height: 16px; flex: none; }
+:is(#createModal, #editModal, #receiptScanDialog) .btn.line-debt-btn:is(.has-debt, :hover) {
+  background: #21395b; color: #e1edff; border-color: #5e92d2;
+}
+:is(#createModal, #editModal, #receiptScanDialog) .btn.line-debt-btn.has-error {
+  color: #ffb1b1; background: #46242f; border-color: #934855;
+}
+:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money > .line-debt-btn {
+  grid-column: 1 / -1; justify-self: end;
+}
+#scanRows .scan-row-summary { row-gap: 6px; }
+#scanRows .scan-row-summary .scan-row-quantity { grid-column: 1; align-self: center; }
+#scanRows .line-debt-btn { grid-column: 2 / -1; justify-self: end; align-self: center; }
+#scanRows .line-debt-btn.has-debt, #scanRows .line-debt-btn.has-error { grid-column: 1 / -1; justify-self: start; margin-top: 2px; }
+#scanRows .scan-row-summary:has(.line-debt-btn:is(.has-debt, .has-error, [hidden])) .scan-row-quantity { grid-column: 1 / -1; }
+@media (pointer: coarse), (max-width: 640px) {
+  :is(#createModal, #editModal, #receiptScanDialog) .btn.line-debt-btn { min-height: 44px; padding-inline: 12px; }
+}
+
+#receiptLineDebts {
+  --ld-pad: 20px;
+  width: min(488px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 32px);
+  box-sizing: border-box; padding: 0; border: 1px solid var(--border); border-radius: 18px;
+  color: var(--text); background: var(--surface); box-shadow: var(--shadow); overflow: hidden;
+}
+#receiptLineDebts::backdrop { background: #050a14b8; }
+#receiptLineDebts[open], #receiptLineDebts form { display: flex; flex-direction: column; min-height: 0; margin: 0 auto; }
+#receiptLineDebts[open] { margin: auto; }
+#receiptLineDebts form { width: 100%; gap: 0; }
+#receiptLineDebts :is(header, footer) {
+  padding: 16px var(--ld-pad); display: flex; justify-content: space-between; gap: 12px;
+  align-items: center; flex: none; background: var(--surface);
+}
+#receiptLineDebts header { align-items: flex-start; border-bottom: 1px solid var(--border); }
+#receiptLineDebts h3 { margin: 0 0 10px; font-size: 1.125rem; }
+#receiptLineDebts [data-product] { font-weight: 600; overflow-wrap: anywhere; line-height: 1.4; max-height: 4.2em; overflow: auto; }
+#receiptLineDebts [data-line-info] { margin-top: 4px; }
+#receiptLineDebts section { overflow: auto; overscroll-behavior: contain; padding: var(--ld-pad); }
+#receiptLineDebts [data-people] { display: grid; gap: 16px; }
+#receiptLineDebts .ld-person { display: grid; grid-template-columns: minmax(0,1fr) 100px 44px; align-items: end; gap: 8px 10px; }
+#receiptLineDebts .ld-person + .ld-person { border-top: 1px solid var(--border); padding-top: 16px; }
+#receiptLineDebts .ld-person small { grid-column: 1 / -1; line-height: 1.4; color: var(--muted); }
+#receiptLineDebts label { min-width: 0; display: grid; gap: 8px; color: var(--muted); font-size: .8125rem; }
+#receiptLineDebts input { height: 44px; min-width: 0; width: 100%; margin: 0; font-size: 1rem; }
+#receiptLineDebts .btn-icon { width: 44px; height: 44px; padding: 0; flex: none; }
+#receiptLineDebts output { color: #adcefb; grid-column: 1 / -1; font-size: .875rem; line-height: 1.5; }
+#receiptLineDebts output:empty, #receiptLineDebts [role=alert]:empty { display: none; }
+#receiptLineDebts [role=alert] { margin-top: 12px; color: #ffafaf; font-size: .875rem; }
+#receiptLineDebts [data-more] { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; min-height: 44px; }
+#receiptLineDebts footer { border-top: 1px solid var(--border); flex-wrap: wrap; }
+#receiptLineDebts footer strong { display: block; margin-top: 4px; font-size: .9375rem; }
+#receiptLineDebts footer button { min-height: 44px; min-width: 100px; margin-left: auto; }
+@media (max-width: 460px) {
+  #receiptLineDebts { --ld-pad: 16px; }
+  #receiptLineDebts .ld-person { grid-template-columns: minmax(0, 1fr) 44px; gap: 12px; }
+  #receiptLineDebts .ld-person label:nth-child(2) { grid-row: 2; grid-column: 1; display: flex; align-items: center; }
+  #receiptLineDebts .ld-person label:nth-child(2) input { width: 88px; }
+  #receiptLineDebts .ld-person output { grid-row: 2; grid-column: 1/-1; justify-self: end; align-self: center; max-width: calc(100% - 160px); text-align: end; overflow-wrap: anywhere; }
+}

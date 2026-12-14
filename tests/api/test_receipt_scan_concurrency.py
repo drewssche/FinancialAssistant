@@ -12,14 +12,15 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.api.deps import get_current_user_id
 from app.db.base import Base
-from app.db.models import ActivityEvent, Operation, OperationItemPrice, OperationReceiptItem, ReceiptScanSubmission, User
+from app.db.models import ActivityEvent, Debt, DebtIssuance, Operation, OperationItemPrice, OperationReceiptItem, ReceiptScanSubmission, User
 from app.db.session import get_db
 from app.main import app
 from tests.api.test_receipt_scan_storage_api import reviewed_expense
 
 
 @pytest.mark.parametrize('database', ['sqlite', 'postgresql'])
-def test_two_requests_create_one_expense_and_one_set_of_side_effects(database, tmp_path):
+@pytest.mark.parametrize('shared', [False, True])
+def test_two_requests_create_one_expense_and_one_set_of_side_effects(database, shared, tmp_path):
     schema_engine = None
     if database == 'postgresql':
         url = os.getenv('MIGRATION_TEST_DATABASE_URL')
@@ -53,6 +54,8 @@ def test_two_requests_create_one_expense_and_one_set_of_side_effects(database, t
         app.dependency_overrides[get_current_user_id] = lambda: 1
         headers = {'Idempotency-Key': str(uuid4())}
         payload = reviewed_expense()
+        if shared:
+            payload['receipt_items'][0]['debt_shares'] = [{'counterparty': 'Ира', 'quantity': '1', 'amount': '4.25'}]
         with TestClient(app) as client, ThreadPoolExecutor(2) as workers:
             requests = [workers.submit(client.post, '/api/v1/operations', json=payload, headers=headers) for _ in range(2)]
             responses = [req.result(timeout=25) for req in requests]
@@ -61,7 +64,9 @@ def test_two_requests_create_one_expense_and_one_set_of_side_effects(database, t
         with sessions() as session:
             for model in (Operation, OperationReceiptItem, OperationItemPrice, ReceiptScanSubmission):
                 assert session.scalar(select(func.count()).select_from(model)) == 1
-            assert session.scalar(select(func.count()).select_from(ActivityEvent).where(ActivityEvent.entity_type == 'operation')) == 1
+            for model in (Debt, DebtIssuance):
+                assert session.scalar(select(func.count()).select_from(model)) == int(shared)
+            assert session.scalar(select(func.count()).select_from(ActivityEvent).where(ActivityEvent.entity_type == 'operation')) == 1 + int(shared)
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user_id, None)

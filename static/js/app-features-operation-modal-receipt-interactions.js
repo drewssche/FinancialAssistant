@@ -215,7 +215,8 @@
             event.target.value = updated.item.name;
             event.target.title = updated.item.name || "Позиция";
           }
-          upsertLocalReceiptTemplate(updated.item.name, updated.item.unit_price, updated.item.shop_name || "", getDraftBrandPayload(updated.item), getReceiptCurrency(mode));
+          upsertLocalReceiptTemplate(updated.item.name, updated.item.unit_price, updated.item.shop_name || "",
+            getDraftBrandPayload(updated.item), getReceiptCurrency(mode), updated.item.source_id);
         } else {
           updated.item.template_id = null;
           updated.item.product_id = null;
@@ -627,7 +628,8 @@
             rowItem.quantity = 1;
           }
           inheritReceiptShopFromFirstRow(draftId, mode);
-          upsertLocalReceiptTemplate(rowItem.name, rowItem.unit_price, rowItem.shop_name || "", getDraftBrandPayload(rowItem), getReceiptCurrency(mode));
+          upsertLocalReceiptTemplate(rowItem.name, rowItem.unit_price, rowItem.shop_name || "",
+            getDraftBrandPayload(rowItem), getReceiptCurrency(mode), rowItem.source_id);
           receiptUiState.activePicker = null;
           commitReceiptRowMutation(mode);
         }
@@ -663,7 +665,8 @@
         const rowItem = getReceiptItemByDraftId(draftId, mode);
         if (rowItem) {
           rowItem.name = normalizeReceiptName(createBtn.dataset.receiptCreateName || "");
-          const createdTemplate = upsertLocalReceiptTemplate(rowItem.name, rowItem.unit_price, rowItem.shop_name || "", getDraftBrandPayload(rowItem), getReceiptCurrency(mode));
+          const createdTemplate = upsertLocalReceiptTemplate(rowItem.name, rowItem.unit_price, rowItem.shop_name || "",
+            getDraftBrandPayload(rowItem), getReceiptCurrency(mode), rowItem.source_id);
           rowItem.template_id = createdTemplate?.id || null;
           rowItem.product_id = null;
           if (!rowItem.quantity || Number(rowItem.quantity) <= 0) {

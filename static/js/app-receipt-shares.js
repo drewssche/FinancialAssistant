@@ -195,5 +195,5 @@
     try { await load(); }
     catch(error) { if (alive()) body.textContent = error.message || 'Не удалось открыть чек'; }
   }
-  window.App.receiptShares = {open};
+  window.App.receiptShares = {open, cents, milli, prorate};
 })();

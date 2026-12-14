@@ -17,7 +17,7 @@
 @import url("/static/css/components-item-brands.css?v=20260904b");
 @import url("/static/css/components-catalog-products.css?v=20261017-scan-shared-controls");
 @import url("/static/css/components-catalog-media.css?v=20261027-merge-measurements");
-@import url("/static/css/components-overlays.css?v=20261214-shared-receipts");
+@import url("/static/css/components-overlays.css?v=20261214-line-debts");
 @import url("/static/css/components-activity-center.css?v=20261209-card-timeline");
 @import url("/static/css/overlays.css?v=20261118-scan-plans");
 @import url("/static/css/responsive-lg.css?v=20261016-no-structure-chart");
@@ -25,7 +25,7 @@
 @import url("/static/css/responsive-sm-tables.css?v=20260716j");
 @import url("/static/css/responsive-sm-core.css?v=20261016-no-structure-chart");
 @import url("/static/css/responsive-sm-modals.css?v=20261118-payment-value");
-@import url("/static/css/operation-editor.css?v=20261214-catalog-photo");
+@import url("/static/css/operation-editor.css?v=20261214-line-debts");
 @import url("/static/css/catalog-compact.css?v=20261026-catalog-debt-alignment");
 @import url("/static/css/daily-lists.css?v=20261123-journal-notes");
 @import url("/static/css/work-compact.css?v=20261016-scan-work-banks");
@@ -37,6 +37,7 @@
 @import url("./css/ui-simplification.css?v=20261118-payment-value");
 @import url("/static/css/receipt-scan.css?v=20261202-code-matches");
 @import url("/static/css/ui-consistency.css?v=20261103-picker-layout-audit");
+@import url("/static/css/receipt-debts.css?v=20261214-line-debts");
 /* Work timesheet */
 .work-section-head { gap: 16px; align-items: flex-start; }
 .work-month-control { display: flex; align-items: center; gap: 10px; }

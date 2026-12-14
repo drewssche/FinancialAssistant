@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user_id
 from app.core.cache import reset_cache_for_tests
 from app.db.base import Base
-from app.db.models import User
+from app.db.models import DebtIssuance, User
 from app.db.session import get_db
 from app.main import app
 
@@ -629,3 +629,142 @@ def test_shared_discount_rounds_after_quantity_and_preserves_real_loans(client):
                                              "direction": "lend", "start_date": "2026-12-14"})
     assert loan.json()["id"] != created.json()["shares"][0]["debt_id"]
     assert client.get("/api/v1/operations/money-flow/summary").json()["expense_total"] == "20.00"
+
+
+def _owed(name, qty, amount):
+    return {"counterparty": name, "quantity": qty, "amount": amount}
+
+
+def _shared_receipt():
+    return {
+        "kind": "expense", "operation_date": "2026-12-14",
+        "receipt_items": [
+            {"name": "Кола", "shop_name": "Маркет", "quantity": 2, "unit_price": "2.35",
+             "debt_shares": [_owed("Ира", 1, "2.35"), _owed("Саша", 1, "2.35")]},
+            {"name": "Колбаски", "shop_name": "Маркет", "quantity": 2, "unit_price": "6.46",
+             "debt_shares": [_owed(" ира ", 1, "6.46")]},
+            {"name": "Хлеб", "shop_name": "Маркет", "quantity": 1, "unit_price": "3.98",
+             "debt_shares": [_owed("Ира", 1, "3.98")]},
+        ],
+    }
+
+
+@pytest.mark.parametrize("scan", [True, False])
+def test_inline_shares_atomic_and_retryable(client, scan):
+    payload = _shared_receipt()
+    if scan:
+        payload["receipt_scan"] = {"review": {"rows": []}}
+    headers = {"Idempotency-Key": "4be0fbff-73c0-4497-a9d7-40ee1107d3ff"}
+    res = client.post("/api/v1/operations", json=payload, headers=headers)
+    assert res.status_code == 201, res.text
+    saved = res.json()
+    again = client.post("/api/v1/operations", json=payload, headers=headers)
+    assert again.status_code == 201 and again.json()["id"] == saved["id"]
+    op = f"/api/v1/operations/{saved['id']}"
+    assert [p["counterparty"] for p in saved["receipt_items"][0]["debt_shares"]] == ["Ира", "Саша"]
+    assert saved["receipt_split_version"] == client.get(op).json()["receipt_split_version"]
+    assert client.get("/api/v1/debts/contacts").json() == ["Ира", "Саша"]
+    data = client.get(op + "/shares").json()
+    assert [s["amount"] for s in data["shares"]] == [12.79, 2.35]
+    assert data["personal"] == 6.46
+    assert client.get("/api/v1/operations/money-flow/summary").json()["expense_total"] == "21.60"
+    assert client.get("/api/v1/operations/money-flow").json()["total"] == 1
+    app.dependency_overrides[get_current_user_id] = lambda: 2
+    try:
+        assert client.get("/api/v1/debts/contacts").json() == []
+        assert client.get(op).status_code == 404
+    finally:
+        app.dependency_overrides[get_current_user_id] = _override_current_user_id
+
+
+def test_invalid_inline_shares_roll_back_whole_receipt(client):
+    payload = _shared_receipt()
+    for wrong in [[_owed("Ира", 3, "7.05")], [_owed("Саша", 1, 10)],
+                  [_owed("Ира", 1, "2.35"), _owed(" ира", 1, "2.35")]]:
+        payload["receipt_items"][0]["debt_shares"] = wrong
+        assert client.post("/api/v1/operations", json=payload).status_code == 400
+    for fields in [{"kind": "income"}, {"amount": "22.00"}]:
+        assert client.post("/api/v1/operations", json={**_shared_receipt(), **fields}).status_code == 400
+    assert client.get("/api/v1/debts/cards").json() == []
+    assert client.get("/api/v1/operations/money-flow").json()["total"] == 0
+
+
+def test_edit_shares_and_protect_closed_amounts(client):
+    rows = _shared_receipt()["receipt_items"]
+    original = [{k: v for k, v in item.items() if k != "debt_shares"} for item in rows]
+    receipt = client.post("/api/v1/operations", json={**_shared_receipt(), "receipt_items": original}).json()
+    op = f"/api/v1/operations/{receipt['id']}"
+    edited = client.patch(op, json={"receipt_items": rows})
+    assert edited.status_code == 200, edited.text
+    version = edited.json()["receipt_split_version"]
+    shares = client.get(op + "/shares").json()["shares"]
+    assert client.patch(op, json={"receipt_items": rows}).status_code == 409
+    paid = f"/api/v1/debts/{shares[0]['debt_id']}"
+    assert client.post(paid + "/repayments", json={"amount": "13", "repayment_date": "2026-12-15"}).status_code == 201
+    assert client.get(op).json()["receipt_items"][0]["debt_shares"][0]["locked"]
+    rows[0]["debt_shares"].pop()
+    changed = client.patch(op, json={"receipt_items": rows, "receipt_split_version": version})
+    assert changed.status_code == 200, changed.text
+    assert client.patch(op, json={"receipt_items": rows, "receipt_split_version": version}).status_code == 409
+    assert len(client.get(op + "/shares").json()["shares"]) == 1
+    current = changed.json()["receipt_split_version"]
+    rows[1]["debt_shares"] = []
+    rejected = client.patch(op, json={"note": "Не сохранять", "receipt_items": rows, "receipt_split_version": current})
+    assert rejected.status_code == 400
+    assert client.get(op).json()["note"] != "Не сохранять"
+    assert client.get(op + "/shares").json()["shares"][0]["debt_id"] == shares[0]["debt_id"]
+    assert client.get("/api/v1/operations/money-flow/summary").json()["balance"] == "-8.60"
+
+
+def test_same_named_lines_discount_rounding_weight_and_reassignment(client):
+    row = {"name": "Сыр", "shop_name": "Магазин", "quantity": "0.300", "unit_price": "33.33",
+           "sale_unit": "kg", "package_unit": None, "package_quantity": None,
+           "is_discounted": True, "discount_type": "promo", "regular_unit_price": "40",
+           "discount_mode": "amount", "discount_value": "2.00"}
+    rows = [row, {**row, "debt_shares": [_owed("Маша", "0.1", "3.33"), _owed("Саша", "0.1", "3.34")]}]
+    saved = client.post("/api/v1/operations", json={**_shared_receipt(), "receipt_items": rows})
+    assert saved.status_code == 201, saved.text
+    receipt = saved.json()
+    op = f"/api/v1/operations/{receipt['id']}"
+    first = client.get(op + "/shares").json()["shares"][0]["debt_id"]
+    rows[1]["debt_shares"] = [_owed("Маша", "0.200", "6.67")]
+    updated = client.patch(op, json={"receipt_split_version": receipt["receipt_split_version"], "receipt_items": rows})
+    assert updated.status_code == 200, updated.text
+    data = client.get(op).json()
+    assert not data["receipt_items"][0]["debt_shares"]
+    assert data["receipt_items"][1]["debt_shares"][0]["amount"] == "6.67"
+    share, = client.get(op + "/shares").json()["shares"]
+    assert share["debt_id"] == first
+    assert share["amount"] == 6.67
+    assert client.get("/api/v1/debts/cards").json()[0]["debts"][0]["principal"] == "6.67"
+    rows[1]["debt_shares"] = []
+    assert client.patch(op, json={"receipt_split_version": data["receipt_split_version"], "receipt_items": rows}).status_code == 200
+    assert client.get("/api/v1/debts/cards").json() == []
+    assert client.get(op + "/shares").json()["personal"] == 20
+
+
+def test_reassign_legacy_shares_and_keep_one_debt_per_person(client):
+    payload = _shared_receipt()
+    saved = client.post("/api/v1/operations", json=payload).json()
+    op = f"/api/v1/operations/{saved['id']}"
+    # Previous versions of the split dialog only stored the line name, quantity, unit and total.
+    sessions = app.dependency_overrides[get_db]()
+    try:
+        db = next(sessions)
+        for issuance in db.query(DebtIssuance).all():
+            issuance.receipt_parts = [{key: part[key] for key in ("name", "quantity", "unit", "amount")}
+                                      for part in issuance.receipt_parts]
+        db.commit()
+    finally:
+        sessions.close()
+    item = client.get(op).json()
+    assert len(item["receipt_items"][0]["debt_shares"]) == 2
+    rows = payload["receipt_items"]
+    rows[0]["debt_shares"][1]["counterparty"] = "Маша"
+    updated = client.patch(op, json={"receipt_items": rows, "receipt_split_version": item["receipt_split_version"]})
+    assert updated.status_code == 200, updated.text
+    result = client.get(op + "/shares").json()
+    assert [(s["counterparty"], s["amount"]) for s in result["shares"]] == [("Ира", 12.79), ("Маша", 2.35)]
+    assert result["personal"] == 6.46
+    assert len(client.get("/api/v1/debts/cards").json()) == 2
+    assert client.get("/api/v1/operations/money-flow").json()["total"] == 1

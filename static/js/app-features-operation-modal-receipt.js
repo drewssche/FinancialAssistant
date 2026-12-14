@@ -195,6 +195,7 @@
       state[ctx.seqKey] = Number(state[ctx.seqKey] || 0) + 1;
       return {
         draft_id: state[ctx.seqKey],
+        debt_shares: structuredClone(seed.debt_shares || []),
         code_entries: structuredClone(seed.code_entries || seed.catalog_codes || window.App.receiptCodes.savedEntries(seed)),
         code_match_label: seed.code_match_label || "",
         site_selection: seed.site_selection || null,
@@ -511,7 +512,7 @@
       const name = normalizeReceiptName(item?.name || "");
       const qty = asQty(item?.quantity || 0);
       const price = asMoney(item?.unit_price || 0);
-      return !shopName && !brandId && !brandName && !name && qty <= 0 && price <= 0 && !item.code_entries?.some(e=>e.code.trim());
+      return !item.debt_shares?.length && !shopName && !brandId && !brandName && !name && qty <= 0 && price <= 0 && !item.code_entries?.some(e=>e.code.trim());
     }
 
     function hasReceiptRowName(item) {
@@ -780,6 +781,7 @@
               </div>
               <div class="receipt-line-total"><span>Итого</span><strong>${formatReceiptMoney(total, mode)}</strong></div>
               <button class="btn btn-danger receipt-remove-btn ${removeHidden ? "hidden" : ""}" type="button" data-receipt-remove-id="${item.draft_id}" title="Удалить позицию" aria-label="Удалить позицию">×</button>
+              <button class="btn line-debt-btn" type="button" hidden></button>
             </div>
           </div>
         `;
@@ -814,6 +816,7 @@
       });
       const store = ctx.fieldsNode?.querySelector('[data-receipt-store]');
       if (store && document.activeElement !== store) store.value = rows[0]?.shop_name || '';
+      refreshDebtButtons(mode, ctx, getReceiptCurrency(mode), getReceiptTotal(mode));
       priceHints?.refresh(mode);
     }
 
@@ -868,6 +871,34 @@
       });
     }
 
+    function refreshDebtButtons(mode, ctx, currency, total) {
+      const debts = window.App.receiptLineDebts;
+      const rows = getReceiptItems(mode);
+      const available = getReceiptOperationKind(mode) === 'expense' &&
+        (mode === 'edit' ? !state.editSplitReadonly : state.createFlowMode !== 'plan');
+      let assigned = 0;
+      ctx.listNode?.querySelectorAll('.line-debt-btn').forEach((button, i) => {
+        const row = rows[i];
+        if (!row) return;
+        const result = debts.render(button, row, {
+          rows, currency, available, total:Math.round(receiptLineTotal(row) * 100),
+          changed:() => renderReceiptSummary(mode),
+        });
+        assigned += result?.assigned || 0;
+      });
+      let summary = ctx.totalNode.closest('.receipt-summary')?.querySelector('.line-debt-summary');
+      if (!summary) {
+        summary = document.createElement('div');
+        summary.className = 'line-debt-summary';
+        ctx.totalNode.parentNode.after(summary);
+      }
+      debts.summary(summary, assigned, Math.round(total * 100), currency);
+      if (mode === 'edit' && state.editSplitReadonly) {
+        summary.hidden = false;
+        summary.textContent = 'Не удалось сопоставить старые доли с позициями. Доли доступны в просмотре чека.';
+      }
+    }
+
     function renderReceiptSummary(mode = "create", options = {}) {
       priceHints?.refresh(mode);
       const resolvedMode = mode === "edit" ? "edit" : "create";
@@ -877,6 +908,7 @@
       }
       const total = getReceiptTotal(resolvedMode);
       const receiptCurrency = getReceiptCurrency(resolvedMode);
+      refreshDebtButtons(resolvedMode, ctx, receiptCurrency, total);
       const baseCurrency = getReceiptBaseCurrency(resolvedMode);
       const fxRate = getReceiptFxRate(resolvedMode);
       const totalHtml = receiptCurrency === baseCurrency
@@ -1088,6 +1120,7 @@
     function serializeReceiptItems(items, categoryFor = item => item.category_id || null) {
       return items
         .map((item) => ({
+          ...window.App.receiptLineDebts.fields(item),
           ...(Number(item.template_id) > 0 ? { template_id: Number(item.template_id) } : {}),
           ...(Number(item.product_id) > 0 ? { product_id: Number(item.product_id) } : {}),
           ...(Number(item.source_id) > 0 ? { source_id: Number(item.source_id) } : {}),
@@ -1122,6 +1155,10 @@
 
     function getReceiptPayload(mode, validate) {
       if (!isReceiptModeEnabled(mode)) return [];
+      if (window.App.receiptLineDebts.active(getReceiptItems(mode)) &&
+          (getReceiptOperationKind(mode) !== 'expense' || (mode === 'create' && state.createFlowMode === 'plan'))) {
+        throw new Error('Позиции в долг можно записать только в расходе');
+      }
       if (validate) {
         validateForeignPrices(mode);
         const conflict = getReceiptItems(mode).find(item => item.name && item.code_errors?.length);

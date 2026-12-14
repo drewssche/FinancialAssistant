@@ -7,6 +7,7 @@
 .operation-panel > .operation-panel-label { padding: 10px 0; color: var(--muted); font-size: .85rem; }
 .operation-panel > :not(.operation-panel-label) { margin-top: 8px; }
 .operation-extra > input, .operation-extra > .create-category-field { width: 100%; }
+.operation-extra > .create-category-field > input { width: 100%; min-width: 0; }
 .operation-extra > .create-category-field { margin-bottom: 8px; }
 .operation-entry, .operation-preview { border-top: 1px solid var(--border); }
 .operation-receipt-check .amount-currency-combo { display: block; }
@@ -46,7 +47,7 @@
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .is-compact :is(.receipt-shop-cell, .receipt-brand-cell, .receipt-measurements, .receipt-price-hint) { display: none; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-name-input { width: 100%; max-width: none; min-height: 42px; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money {
-  grid-area: money; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(60px, .8fr) 36px; gap: 8px; align-items: start;
+  grid-area: money; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(60px, .8fr) 36px; gap: 8px; align-items: start;
 }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money > * { grid-area: auto; width: auto; min-width: 0; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money .receipt-price-cell { display: flex; flex-direction: column; gap: 4px; grid-column: auto; }
@@ -337,15 +338,19 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
   width:65px;min-width:0;max-width:100%;height:26px;min-height:26px;
   padding:2px 3px;font-size:.78rem;line-height:1.15;
 }
-:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-price-caption {
-  display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;min-width:0;
+:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-known-price-label.receipt-price-caption {
+  display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;min-width:0;
 }
 /* Keep quantity and total aligned with the first price selector. */
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money:has([data-receipt-currency-slot] select) {
   --price-caption-height:26px;
 }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money :is(.receipt-quantity-cell, .receipt-line-total) > span {
-  min-height:var(--price-caption-height,16px);
+  min-height:var(--price-caption-height,16px); display:flex; align-items:center;
+}
+@media(min-width:641px) {
+  :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-line-total > span {justify-content:flex-end;}
+  :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money > .receipt-remove-btn {margin-top:calc(var(--price-caption-height,16px) + 4px);}
 }
 .receipt-foreign-price {grid-column:1/-1;overflow-wrap:anywhere;font-size:.75rem;color:var(--muted);}
 @media(pointer:coarse) {

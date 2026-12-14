@@ -47,6 +47,23 @@
   function bindOperationsFeatureHandlers(getOperationsObserver, setOperationsObserver) {
     let filterDebounceId = null;
 
+    function editOperation(operationId, item) {
+      // List rows omit debt shares. Fetch the receipt with its current edit version.
+      if (item?.id && !item.receipt_items?.length) {
+        actions.openEditModal(item);
+        return;
+      }
+      core.runAction({
+        errorPrefix: "Ошибка открытия операции",
+        action: async () => {
+          const fullItem = await core.requestJson(`/api/v1/operations/${operationId}`, {
+            headers: core.authHeaders(),
+          });
+          await actions.openEditModal(fullItem);
+        },
+      });
+    }
+
     function closeTableMenuForAction(target) {
       const menu = target?.closest?.(".table-kebab-popover[data-table-menu]");
       if (!menu || !pickerUtils?.setPopoverOpen) {
@@ -157,33 +174,9 @@
         closeTableMenuForAction(event.target);
         const row = event.target.closest("tr");
         const operationId = Number(editBtn.dataset.editId || row?.dataset.operationRowId || 0);
-        if (operationId > 0 && row?.dataset.moneyFlowRowId) {
-          core.runAction({
-            errorPrefix: "Ошибка открытия операции",
-            action: async () => {
-              const item = await core.requestJson(`/api/v1/operations/${operationId}`, {
-                headers: core.authHeaders(),
-              });
-              await actions.openEditModal(item);
-            },
-          });
-          return true;
-        }
         if (operationId > 0 && actions.openEditModal) {
-          const item = row ? JSON.parse(row.dataset.item || "{}") : null;
-          if (item?.id) {
-            actions.openEditModal(item);
-            return true;
-          }
-          core.runAction({
-            errorPrefix: "Ошибка открытия операции",
-            action: async () => {
-              const fullItem = await core.requestJson(`/api/v1/operations/${operationId}`, {
-                headers: core.authHeaders(),
-              });
-              await actions.openEditModal(fullItem);
-            },
-          });
+          const item = row && !row.dataset.moneyFlowRowId ? JSON.parse(row.dataset.item || "{}") : null;
+          editOperation(operationId, item);
           return true;
         }
       }
@@ -453,7 +446,7 @@
         return;
       }
       if (item?.id) {
-        actions.openEditModal(item);
+        editOperation(operationId, item);
       }
     });
 

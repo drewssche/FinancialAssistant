@@ -394,6 +394,7 @@
   }
 
   async function openCreateModal(options = {}) {
+    state.createDebtRequestKey = null;
     const initialEntryMode = options?.entryMode === "debt"
       ? "debt"
       : options?.entryMode === "currency"
@@ -627,6 +628,7 @@
     await ensureCategoryCatalogReady("edit");
     state.editOperationId = item.id;
     state.editReceiptCurrency = item.receipt_currency || "";
+    window.App.receiptLineDebts.rememberSplit(item);
     window.App.getRuntimeModule?.("receipt-scan")?.editOperation?.(item);
     setEditModalActivity("operation", item.id);
     document.getElementById("editAmount").value = item.original_amount || item.amount;
@@ -640,6 +642,8 @@
     clearReceiptItems("edit");
     if (typeof createReceiptDraft === "function") {
       state.editReceiptItems = (Array.isArray(item.receipt_items) ? item.receipt_items : []).map((row) => createReceiptDraft({
+        debt_shares: row.debt_shares,
+        receipt_codes: row.receipt_codes,
         template_id: row.template_id || null,
         product_id: row.product_id || null,
         product_name: row.product_name || "",

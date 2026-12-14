@@ -347,7 +347,7 @@ class DebtService:
         note: str | None = None,
     ):
         self._validate_positive_amount(amount, "amount")
-        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id)
+        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id, lock=True)
         if not debt:
             raise LookupError("Debt not found")
         before_activity = ActivityService.snapshot(debt, self.ACTIVITY_FIELDS)
@@ -459,7 +459,7 @@ class DebtService:
         note: str | None = None,
     ):
         self._validate_positive_amount(amount, "amount")
-        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id)
+        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id, lock=True)
         if not debt:
             raise LookupError("Debt not found")
         repaid, forgiven, settled_total = self._current_totals(debt_id=debt_id)
@@ -510,7 +510,7 @@ class DebtService:
         )
 
     def update_debt(self, user_id: int, debt_id: int, updates: dict):
-        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id)
+        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id, lock=True)
         if not debt:
             raise LookupError("Debt not found")
         before_activity = ActivityService.snapshot(debt, self.ACTIVITY_FIELDS)
@@ -577,8 +577,8 @@ class DebtService:
             self.debt_reminder_service.sync_debt_job(user_id=user_id, debt_id=int(debt.id))
         return debt
 
-    def delete_debt(self, user_id: int, debt_id: int) -> None:
-        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id)
+    def delete_debt(self, user_id: int, debt_id: int, *, commit: bool = True) -> None:
+        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id, lock=True)
         if not debt:
             raise LookupError("Debt not found")
         self.activity.record(
@@ -591,6 +591,8 @@ class DebtService:
             metadata=ActivityService.snapshot(debt, self.ACTIVITY_FIELDS),
         )
         self.repo.delete_debt(debt)
+        if not commit:
+            return
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
         invalidate_dashboard_analytics_cache(user_id)

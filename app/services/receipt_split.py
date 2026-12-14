@@ -1,17 +1,22 @@
 """A receipt pays the shop once. Its shares create claims, not new cash transfers."""
 
+import json
 from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
+from hashlib import sha256
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.cache import invalidate_dashboard_analytics_cache, invalidate_dashboard_summary_cache, invalidate_debts_cache
+from app.core.cache import (
+    invalidate_dashboard_analytics_cache,
+    invalidate_dashboard_summary_cache,
+    invalidate_debts_cache,
+)
 from app.db.models import Debt, DebtCounterparty, DebtIssuance
 from app.repositories.operation_repo import OperationRepository
 from app.schemas.operation import ReceiptSplit
 from app.services.activity_service import ActivityService
-from app.services.debt_service import DebtService
 
 
 class SplitConflict(ValueError):
@@ -23,6 +28,8 @@ class ReceiptSplitService:
         self.db = db
         self.user_id = user_id
         self.operations = OperationRepository(db)
+        from app.services.debt_service import DebtService
+
         self.debts = DebtService(db)
 
     def _load(self, operation_id, *, lock=False):
@@ -30,7 +37,8 @@ class ReceiptSplitService:
         if not receipt:
             raise LookupError("Чек не найден")
         rows = self.operations.list_receipt_items_for_operations(
-            user_id=self.user_id, operation_ids=[operation_id],
+            user_id=self.user_id,
+            operation_ids=[operation_id],
         )[operation_id]
         if not rows or receipt.kind != "expense":
             raise ValueError("Разделить можно расход с позициями")
@@ -40,69 +48,240 @@ class ReceiptSplitService:
             raise ValueError("Сначала сверьте оплату с суммой позиций чека")
         return receipt, rows
 
-    def _links(self, operation_id):
-        return self.db.execute(
-            select(DebtIssuance, DebtCounterparty.name)
+    def _links(self, operation_id, *, lock=False):
+        stmt = (
+            select(DebtIssuance, DebtCounterparty.name, Debt)
             .join(Debt, Debt.id == DebtIssuance.debt_id)
             .join(DebtCounterparty, DebtCounterparty.id == Debt.counterparty_id)
-            .where(DebtIssuance.receipt_operation_id == operation_id, Debt.user_id == self.user_id,
-                   DebtCounterparty.user_id == self.user_id)
+            .where(
+                DebtIssuance.receipt_operation_id == operation_id,
+                Debt.user_id == self.user_id,
+                DebtCounterparty.user_id == self.user_id,
+            )
             .order_by(DebtIssuance.id)
-        ).all()
+        )
+        return self.db.execute(stmt.with_for_update(of=Debt) if lock else stmt).all()
+
+    def contacts(self):
+        return list(
+            self.db.scalars(
+                select(DebtCounterparty.name)
+                .where(DebtCounterparty.user_id == self.user_id)
+                .order_by(DebtCounterparty.name_ci)
+            )
+        )
 
     def describe(self, operation_id):
         receipt, rows = self._load(operation_id)
         links = self._links(operation_id)
-        contacts = [] if links else list(self.db.scalars(
-            select(DebtCounterparty.name).where(DebtCounterparty.user_id == self.user_id)
-            .order_by(DebtCounterparty.name_ci)
-        ))
+        contacts = [] if links else self.contacts()
         return {
-            "operation_id": receipt.id, "operation_date": receipt.operation_date,
-            "shop": rows[0].shop_name, "currency": receipt.currency, "total": receipt.original_amount,
-            "personal": receipt.original_amount - sum(link.amount for link, _ in links),
+            "operation_id": receipt.id,
+            "operation_date": receipt.operation_date,
+            "shop": rows[0].shop_name,
+            "currency": receipt.currency,
+            "total": receipt.original_amount,
+            "personal": receipt.original_amount - sum(link.amount for link, _, _ in links),
             "contacts": contacts,
-            "items": [{"id": row.id, "name": row.name, "quantity": row.quantity, "unit": row.sale_unit,
-                       "total": row.line_total} for row in rows],
-            "shares": [{"counterparty": name, "amount": link.amount, "debt_id": link.debt_id,
-                        "parts": link.receipt_parts} for link, name in links],
+            "items": [
+                {
+                    "id": row.id,
+                    "name": row.name,
+                    "quantity": row.quantity,
+                    "unit": row.sale_unit,
+                    "total": row.line_total,
+                }
+                for row in rows
+            ],
+            "shares": [
+                {"counterparty": name, "amount": link.amount, "debt_id": link.debt_id, "parts": link.receipt_parts}
+                for link, name, _ in links
+            ],
         }
 
     @staticmethod
-    def _allocate(rows, shares):
-        # Round cumulative allocations instead of rounding each unit price.
-        # The final owner of a discounted line gets exactly the remaining cents.
-        by_id = {row.id: row for row in rows}
-        used = defaultdict(Decimal)
-        names = set()
-        allocations = []
-        for share in shares:
-            name, key = DebtService._normalize_counterparty_name(share.counterparty)
-            if key in names or len(key) > 120:
-                raise ValueError("Укажите каждого участника один раз")
-            names.add(key)
+    def _version(links):
+        if not links:
+            return None
+        snapshot = [(link.id, name, link.receipt_parts) for link, name, _ in links]
+        return sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+
+    def _protected(self, links):
+        # A receipt share must never erase a payment, a write-off or another issuance.
+        ids = [debt.id for _, _, debt in links]
+        protected = {debt.id for link, _, debt in links if debt.closure_reason or debt.principal != link.amount}
+        for fetch in (self.debts.repo.list_repayments_for_debts, self.debts.repo.list_forgivenesses_for_debts):
+            protected.update(row.debt_id for row in fetch(ids))
+        return protected
+
+    @staticmethod
+    def _line_index(part, rows):
+        # Item ids change when a receipt is saved. Old snapshots only had the label.
+        if "line" in part:
+            index = part["line"]
+            if 0 <= index < len(rows) and rows[index].name == part["name"]:
+                return index
+        else:
+            candidates = [i for i, row in enumerate(rows) if row.name == part["name"]]
+            if len(candidates) == 1:
+                return candidates[0]
+        raise SplitConflict("Нельзя однозначно сопоставить старые доли с позициями чека")
+
+    def editor(self, operation_id, rows, output):
+        links = self._links(operation_id)
+        if not links:
+            return {}
+        if len({name.casefold() for _, name, _ in links}) != len(links):
+            # Independently renamed debts must not be merged or deleted by a receipt edit.
+            return {"receipt_split_readonly": True}
+        locked = self._protected(links)
+        lines = defaultdict(list)
+        try:
+            for link, name, debt in links:
+                if not link.receipt_parts:
+                    return {"receipt_split_readonly": True}
+                for part in link.receipt_parts:
+                    if Decimal(part["amount"]) <= 0:
+                        return {"receipt_split_readonly": True}
+                    index = self._line_index(part, rows)
+                    lines[index].append(
+                        (
+                            part.get("order", 0),
+                            {
+                                "counterparty": name,
+                                "quantity": part["quantity"],
+                                "amount": part["amount"],
+                                "locked": debt.id in locked,
+                            },
+                        )
+                    )
+        except SplitConflict:
+            return {"receipt_split_readonly": True}
+        for index, parts in lines.items():
+            output[index]["debt_shares"] = [p for _, p in sorted(parts, key=lambda x: x[0])]
+        return {"receipt_split_version": self._version(links)}
+
+    def _allocate(self, rows, assignments):
+        # Calculate in receipt order, with independent rounding order on each line.
+        # The final owner gets the remainder of the discounted line to the cent.
+        allocated = {}
+        for index, (row, entries) in enumerate(zip(rows, assignments, strict=True)):
+            used = previous = Decimal("0")
             seen = set()
-            total = Decimal("0")
-            parts = []
-            for part in share.parts:
-                row = by_id.get(part.item_id)
-                if not row:
-                    raise SplitConflict("Позиции чека изменились. Откройте чек заново")
-                if row.id in seen or used[row.id] + part.quantity > row.quantity:
+            for order, entry in enumerate(entries):
+                name, key = self.debts._normalize_counterparty_name(entry["counterparty"])
+                if key in seen or len(key) > 120:
+                    raise ValueError(f"Укажите каждого участника один раз для «{row.name}»")
+                seen.add(key)
+                quantity = Decimal(entry["quantity"])
+                used += quantity
+                if quantity <= 0 or used > row.quantity:
                     raise ValueError(f"Проверьте количество товара «{row.name}»")
-                seen.add(row.id)
-                before = used[row.id]
-                used[row.id] += part.quantity
-                end = (row.line_total * used[row.id] / row.quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
-                start = (row.line_total * before / row.quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
-                total += end - start
-                # Receipt row ids are replaced on edits. Keep the agreed purchase as a snapshot.
-                parts.append({"name": row.name, "quantity": str(part.quantity),
-                              "unit": row.sale_unit, "amount": str(end - start)})
-            if share.amount != total:
-                raise ValueError(f"Сумма доли не совпала с чеком. Проверьте позиции для {name}")
-            allocations.append((name, total, parts))
-        return allocations
+                cumulative = (row.line_total * used / row.quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                amount = cumulative - previous
+                previous = cumulative
+                if amount <= 0 or (entry.get("amount") is not None and amount != Decimal(entry["amount"])):
+                    raise ValueError(f"Проверьте сумму в долг для «{row.name}» · {name}")
+                person = allocated.setdefault(key, {"name": name, "amount": Decimal(0), "parts": []})
+                person["amount"] += amount
+                person["parts"].append(
+                    {
+                        "line": index,
+                        "order": order,
+                        "name": row.name,
+                        "quantity": format(quantity, ".3f"),
+                        "unit": row.sale_unit,
+                        "amount": str(amount),
+                    }
+                )
+        if len(allocated) > 30:
+            raise ValueError("До 30 участников на чек")
+        return allocated
+
+    def _write(self, receipt, rows, allocated, links, old_rows):
+        if len({name.casefold() for _, name, _ in links}) != len(links):
+            raise SplitConflict("У нескольких долгов по чеку одно имя. Проверьте карточки долгов")
+        protected = self._protected(links) if links else set()
+        changed = False
+        names = []
+        for link, name, debt in links:
+            person = allocated.pop(name.casefold(), None)
+            if person:
+                names.append((name, person["amount"]))
+                old = {
+                    self._line_index(p, old_rows): (
+                        p["name"],
+                        p.get("unit"),
+                        Decimal(p["quantity"]),
+                        Decimal(p["amount"]),
+                    )
+                    for p in link.receipt_parts
+                }
+                new = {
+                    p["line"]: (p["name"], p["unit"], Decimal(p["quantity"]), Decimal(p["amount"]))
+                    for p in person["parts"]
+                }
+                if old == new and link.amount == person["amount"]:
+                    # Persist the line index on legacy shares, and keep rounding order on reopen.
+                    link.receipt_parts = person["parts"]
+                    continue
+            if debt.id in protected:
+                raise ValueError(f"{name} · доля уже имеет другие движения. Изменить её нельзя")
+            changed = True
+            if not person:
+                self.db.delete(link)
+                self.debts.delete_debt(self.user_id, debt.id, commit=False)
+                continue
+            before = link.amount
+            debt.original_principal = debt.principal = link.amount = person["amount"]
+            link.receipt_parts = person["parts"]
+            self.debts.activity.record(
+                user_id=self.user_id,
+                actor_user_id=self.user_id,
+                entity_type="debt",
+                entity_id=debt.id,
+                event_type="updated",
+                title=f"Изменена доля чека №{receipt.id}",
+                metadata={"note": f"{before:.2f} → {link.amount:.2f} {debt.currency}"},
+            )
+        for person in allocated.values():
+            changed = True
+            names.append((person["name"], person["amount"]))
+            self.debts.create_debt(
+                user_id=self.user_id,
+                counterparty=person["name"],
+                direction="lend",
+                principal=person["amount"],
+                currency=receipt.currency,
+                start_date=receipt.operation_date,
+                note=f"{rows[0].shop_name or 'Покупка'} · чек №{receipt.id}",
+                receipt_operation_id=receipt.id,
+                receipt_parts=person["parts"],
+                commit=False,
+            )
+        if changed:
+            ActivityService(self.db).record(
+                user_id=self.user_id,
+                actor_user_id=self.user_id,
+                entity_type="operation",
+                entity_id=receipt.id,
+                event_type="updated",
+                title="Доли чека изменены" if links else "Чек разделён",
+                metadata={
+                    "note": " · ".join(f"{name} — {amount:.2f} {receipt.currency}" for name, amount in names)
+                    or "Все позиции оставлены себе"
+                },
+            )
+        self.db.flush()
+
+    def save_inline(self, operation_id, items, *, version=None, old_rows=None):
+        # Called inside the same transaction as create/update, with the parent row already locked.
+        receipt, rows = self._load(operation_id)
+        links = self._links(operation_id, lock=True)
+        if self._version(links) != version:
+            raise SplitConflict("Доли чека уже изменились. Откройте операцию заново")
+        allocations = self._allocate(rows, [item.get("debt_shares") or [] for item in items])
+        self._write(receipt, rows, allocations, links, old_rows)
 
     def create(self, operation_id: int, payload: ReceiptSplit, *, commit=True):
         receipt, rows = self._load(operation_id, lock=True)
@@ -110,20 +289,21 @@ class ReceiptSplitService:
             raise SplitConflict("Чек уже разделён. Откройте его заново, чтобы увидеть доли")
         if receipt.currency != payload.currency or receipt.operation_date != payload.operation_date:
             raise SplitConflict("Дата или валюта чека изменилась. Откройте чек заново")
-        shares = self._allocate(rows, payload.shares)
-        for name, amount, parts in shares:
-            self.debts.create_debt(
-                user_id=self.user_id, counterparty=name, direction="lend", principal=amount,
-                currency=receipt.currency, start_date=receipt.operation_date,
-                note=f"{rows[0].shop_name or 'Покупка'} · чек №{receipt.id}",
-                receipt_operation_id=receipt.id, receipt_parts=parts, commit=False,
-            )
-        ActivityService(self.db).record(
-            user_id=self.user_id, actor_user_id=self.user_id, entity_type="operation",
-            entity_id=receipt.id, event_type="updated", title="Чек разделён",
-            metadata={"note": " · ".join(f"{name} — {amount:.2f} {receipt.currency}" for name, amount, _ in shares)},
-        )
-        self.db.flush()
+        lines = {row.id: [] for row in rows}
+        expected = {}
+        for share in payload.shares:
+            name, key = self.debts._normalize_counterparty_name(share.counterparty)
+            if key in expected:
+                raise ValueError("Укажите каждого участника один раз")
+            expected[key] = share.amount
+            for part in share.parts:
+                if part.item_id not in lines:
+                    raise SplitConflict("Позиции чека изменились. Откройте чек заново")
+                lines[part.item_id].append({"counterparty": name, "quantity": part.quantity})
+        allocated = self._allocate(rows, lines.values())
+        if any(person["amount"] != expected[key] for key, person in allocated.items()):
+            raise ValueError("Сумма доли не совпала с чеком. Проверьте позиции")
+        self._write(receipt, rows, {k: allocated[k] for k in expected}, [], rows)
         result = self.describe(operation_id)
         if commit:
             self.db.commit()

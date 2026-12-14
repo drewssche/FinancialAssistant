@@ -54,6 +54,7 @@
     <div id="scanEmptyRows" hidden><p>Позиции не найдены. Их можно добавить вручную кнопкой «+».</p><button type="button" id="scanRetry" class="btn btn-secondary">${icons.svg('refresh')}Распознать ещё раз</button><button type="button" id="scanRetryCancel" class="btn btn-secondary" hidden>Отменить распознавание</button><p id="scanRetryStatus" class="muted-small" role="status"></p></div>
     <p class="sr-only" id="scanMathHint">Можно вводить вычисления: 7,11 − 0,71 · Enter — получить результат.</p><div id="scanRows"></div>
     <p id="scanArithmetic" role="status"></p><div id="scanReplaceOperation" class="scan-toolbar" hidden><span>Заменить заполненные поля операции данными этого чека?</span>${iconButton('scanReplaceYes','save','Заменить данные операции')}${iconButton('scanReplaceNo','close','Оставить операцию')}</div><label class="scan-confirm"><input id="scanConfirmed" type="checkbox">Проверил дату, магазин, валюту и позиции</label>
+    <div class="line-debt-summary" id="scanDebtTotal" hidden></div>
     <label id="scanSplitField" class="scan-confirm" hidden><input id="scanSplit" type="checkbox">Разделить чек после записи</label>
     <footer><div id="scanScrollNav" role="group" aria-label="Прокрутка чека" hidden>
       ${iconButton('scanScrollTop','up','К началу чека')}${iconButton('scanScrollBottom','down','К концу чека')}
@@ -163,6 +164,9 @@
   function savedReview(value){
     const review=structuredClone(value);
     for(const row of review?.rows||[]){
+      // Debtors belong to this operation, never to the OCR attachment or catalog.
+      delete row.debt_shares;
+      if(row.catalog)delete row.catalog.debt_shares;
       delete row.merged_rows;delete row.source;delete row.code_match_result;delete row.site_selection;delete row.site_preview;
       if(row.catalog){delete row.catalog.site_selection;delete row.catalog.site_preview;}
       for(const entry of [...(row.code_entries||[]),...(row.catalog?.code_entries||[])]){
@@ -444,7 +448,7 @@
       fields.append(...el.children);
       const heading = document.createElement('summary');
       heading.className = 'scan-row-summary';
-      heading.innerHTML = '<strong></strong><b></b><span class="scan-row-quantity"></span><span class="scan-row-warning"></span>';
+      heading.innerHTML = '<strong></strong><b></b><span class="scan-row-quantity"></span><button type="button" class="btn line-debt-btn" hidden></button><span class="scan-row-warning"></span>';
       el.append(heading, fields);
       fields.querySelector('.scan-row-actions').after(fields.querySelector('.scan-row-numbers'),
         fields.querySelector('.scan-row-calculation'), fields.querySelector('.scan-row-error'));
@@ -466,6 +470,7 @@
         const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-secondary btn-xs';window.App.icons.apply(cancel,'close','Отмена');
         const restore=()=>{
           const current=draft.rows.indexOf(row);if(current<0)return;
+          if(row.debt_shares?.length){status('Сначала снимите отметки «В долг» с объединённой позиции.');return;}
           const originals=parser.splitMergedRow(row);
           if(draft.rows.length-1+originals.length>150){status('Для разделения удалите лишние позиции: в чеке может быть до 150 строк.');return;}
           originals.forEach(restored=>restored.code_auto_attempted=codeLookupKey(restored));
@@ -723,9 +728,17 @@
     const codeErrors=draft.rows.map(row=>window.App.receiptCodes.validationError(window.App.receiptCodes.payload(row),draft.shop)||row.code_errors?.[0]?.message);
     const rowIssues = new Map(issues.filter(issue => issue.rowIndex !== null).map(issue => [issue.rowIndex, issue]));
     codeErrors.forEach((reason,index)=>{if(reason)errors.push(`Позиция ${index+1}: ${reason}`);});
+    let debtTotal = 0;
+    const debts = window.App.receiptLineDebts;
     node('scanRows').querySelectorAll('.scan-row').forEach((el,index)=>{
       const issue = rowIssues.get(index);
       const messages = [issue?.message, codeErrors[index]].filter(Boolean), hint=el.querySelector('.scan-row-error');
+      const allocation = debts.render(el.querySelector('.line-debt-btn'), draft.rows[index], {
+        total:draft.rows[index].total, currency, rows:draft.rows, changed:validate,
+        available:standalone || (context==='create' ? state.createFlowMode!=='plan' : !state.editSplitReadonly),
+      });
+      if(allocation?.error){messages.push(allocation.error);errors.push(allocation.error);}
+      debtTotal += allocation?.assigned || 0;
       for (const input of el.querySelectorAll('input[data-scan-field]')) {
         input.setAttribute('aria-invalid', String(Boolean(issue?.fields?.includes(input.dataset.scanField))));
       }
@@ -767,7 +780,10 @@
     summary.textContent=globalErrors.length?globalErrors.join(' · '):errors.length?'':'Суммы сходятся. Сверьте названия и цифры с фото.';
     summary.hidden=!summary.textContent||(!draft.rows.length&&!draft.unsupported);summary.classList.toggle('scan-error',!!globalErrors.length);
     const submit=node('scanTransfer');
-    node('scanSplitField').hidden=!standalone;
+    const shared=debts.active(draft.rows);
+    node('scanSplitField').hidden=!standalone || shared;
+    if(shared) node('scanSplit').checked=false;
+    debts.summary(node('scanDebtTotal'),debtTotal,draft.total,currency);
     const amount=draft.total>0?' · '+moneyFormat.format(draft.total/100)+' '+currency:'';
     submit.querySelector('span').textContent=standalone?'Записать расход'+amount:'Перенести в черновик';
     submit.disabled=errors.length>0||!node('scanConfirmed').checked||transferred||saving;
@@ -825,6 +841,7 @@
       const discounted = row.discount > 0;
       return modal.createReceiptDraft({
         ...row.catalog,
+        debt_shares: row.debt_shares,
         catalog_editable: Boolean(row.catalog),
         catalog_name_touched: Boolean(row.catalog_name_touched),
         catalog_measurement_touched: Boolean(row.catalog_measurement_touched),
@@ -889,6 +906,7 @@
         const scan = payload.receipt_scan;
         scan.review.rows.forEach((row, index) => {
           const item=payload.receipt_items[index];
+          row.debt_shares=item?.debt_shares;
           row.site_selection=item?.site_selection;
           window.App.receiptCodes.restoreTransfers(row,scan.review.shop,item?.code_transfers);
         });
@@ -971,8 +989,10 @@
     applied = false;
     context = 'create';
     dialog.close();
-    core.notify('Расход записан', {type: 'success'});
+    const shared=Boolean(result.receipt_split_version);
+    if(shared)window.App.receiptLineDebts.invalidate();
     if(current.split)window.App.receiptShares.open(result.id);
+    else core.notify(shared?'Расход и долги записаны':'Расход записан', {type: 'success'});
     window.App.getRuntimeModule('operations').refreshAfterCreate(result.category_id).catch(() => {
       core.notify('Расход записан. Не удалось обновить список операций.', {type: 'error'});
     });
