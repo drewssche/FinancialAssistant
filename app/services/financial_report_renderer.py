@@ -232,7 +232,9 @@ def draw_express(c, report):
 
 def draw_ring(c, report):
     c.totals(report['current'])
-    total = dec(report['current']['expense_total'])
+    current = report['current']
+    total = dec(current.get('personal_expense_total', current['expense_total']))
+    shared = total < dec(current['expense_total'])
     rows = [(r['category_name'] or 'Без категории', dec(r['total_amount'])) for r in top_categories(report, 5)]
     rest = total-sum(value for _, value in rows)
     if rest > 0:
@@ -245,10 +247,10 @@ def draw_ring(c, report):
         c.draw.pieslice((295, top, 785, top+490), start, end, fill=COLORS[i])
         start = end
     c.draw.ellipse((352, top+57, 728, top+433), fill=BG)
-    c.text(540, top+136, 'Расходы', 31, MUTED, center=True, width=350)
+    c.text(540, top+136, 'Личные расходы' if shared else 'Расходы', 31, MUTED, center=True, width=350)
     c.text(540, top+192, money(total), 60, TEXT, True, center=True, width=350)
     c.text(540, top+276, 'по операциям · '+report['currency'], 26, MUTED, center=True, width=350)
-    c.lines.append('Расходы по операциям: '+money(total))
+    c.lines.append(('Личные расходы: ' if shared else 'Расходы по операциям: ')+money(total))
     c.y = top+540
     for i, (name, value) in enumerate(rows):
         c.icon('ellipsis' if name == 'Остальные категории' else category_icon(name), 66, c.y, color=COLORS[i] if i<5 else MUTED, size=40)

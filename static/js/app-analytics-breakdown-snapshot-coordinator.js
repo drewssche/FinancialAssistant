@@ -1,4 +1,15 @@
 (() => {
+  function chartDefaults(data, kind) {
+    const expense = Number(data.personal_expense_total ?? data.expense_total ?? 0);
+    const personal = kind === "expense" && expense < Number(data.expense_total);
+    return {
+      personal,
+      defaultTitle: kind === "all" ? "Доходы + расходы" : personal ? "Личные расходы" : "Итог периода",
+      defaultIncomeTotal: Number(data.income_total || 0),
+      defaultExpenseTotal: expense,
+    };
+  }
+
   function buildCategoryBreakdownSnapshot({
     data,
     state,
@@ -46,8 +57,6 @@
     }
     const chartTotal = visibleItems.reduce((acc, item) => acc + Number(item.total_amount || 0), 0);
     const totalOps = visibleItems.reduce((acc, item) => acc + Number(item.operations_count ?? item.purchases_count ?? 0), 0);
-    const incomeTotal = Number(data.income_total || 0);
-    const expenseTotal = Number(data.expense_total || 0);
     return {
       payload: data,
       items: visibleItems,
@@ -57,9 +66,7 @@
       total: chartTotal,
       totalOps,
       periodLabel: `${formatDateRu(data.date_from)} - ${formatDateRu(data.date_to)}`,
-      defaultTitle: selectedKind === "all" ? "Доходы + расходы" : "Итог периода",
-      defaultIncomeTotal: incomeTotal,
-      defaultExpenseTotal: expenseTotal,
+      ...chartDefaults(data, selectedKind),
       defaultIndex: null,
       hoveredIndex: null,
     };
@@ -84,8 +91,6 @@
         item.display_share_pct = baseTotal > 0 ? (Number(item.total_amount || 0) / baseTotal) * 100 : 0;
       });
     }
-    const incomeTotal = Number(data.income_total || 0);
-    const expenseTotal = Number(data.expense_total || 0);
     return {
       items,
       kind: selectedKind,
@@ -93,9 +98,7 @@
       total,
       totalOps,
       periodLabel: `${formatDateRu(data.date_from)} - ${formatDateRu(data.date_to)}`,
-      defaultTitle: selectedKind === "all" ? "Доходы + расходы" : "Итог периода",
-      defaultIncomeTotal: incomeTotal,
-      defaultExpenseTotal: expenseTotal,
+      ...chartDefaults(data, selectedKind),
       defaultIndex: null,
       hoveredIndex: null,
     };

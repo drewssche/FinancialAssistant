@@ -164,10 +164,9 @@
       const brandKey = item.brand_id !== null && item.brand_id !== undefined ? `brand:${item.brand_id}` : "brand:none";
       return selectedKind === "all" ? `${brandKey}:${item.category_kind || "expense"}` : brandKey;
     }
-    if (level === "group") {
-      return item.group_id !== null && item.group_id !== undefined ? `group:${item.group_id}` : "group:none";
-    }
-    return item.category_id !== null && item.category_id !== undefined ? `category:${item.category_id}` : "category:none";
+    const id = level === "group" ? item.group_id : item.category_id;
+    if (id != null) return `${level}:${id}`;
+    return selectedKind === "all" ? `${level}:none:${item.category_kind || "expense"}` : `${level}:none`;
   }
 
   function polarToCartesian(cx, cy, radius, angleDeg) {

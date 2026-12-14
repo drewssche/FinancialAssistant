@@ -230,12 +230,17 @@ def test_compact_layouts_handle_empty_periods_offline(db, monkeypatch, kind, sta
 def test_ring_keeps_operating_expenses_distinct_from_total_outflow_and_keeps_remainder(db):
     result = collect_report(db, 1, ReportPeriod('month',date(2020,10,1),date(2020,10,31),date(2020,11,1)),today=date(2020,11,1))
     current = result['current']
-    current.update(cashflow_expense_total=Decimal('260'), expense_total=Decimal('210'), cashflow_total=Decimal('-160'))
+    current.update(cashflow_expense_total=Decimal('260'), expense_total=Decimal('210'),
+                   personal_expense_total=Decimal('210'), cashflow_total=Decimal('-160'))
     current['category_breakdown'] = [dict(category_name='Новая категория '+str(i), total_amount=Decimal(i*10)) for i in range(1,7)]
     png, plain = render_report(result)
     assert 'Ушло: 260,00' in plain and 'Расходы по операциям: 210,00' in plain
     assert 'Разница: -160,00' in plain and 'Остальные категории: 10,00' in plain
     assert Image.open(BytesIO(png)).height < 3000
+    current.update(expense_total=Decimal('225.14'))
+    _, plain = render_report(result)
+    assert 'Ушло: 260,00' in plain and 'Личные расходы: 210,00' in plain
+    assert 'Остальные категории: 10,00' in plain
 
 
 def test_renderer_update_does_not_replace_cached_image_or_resend_delivered_channel(db,tmp_path,monkeypatch):

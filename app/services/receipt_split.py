@@ -13,7 +13,7 @@ from app.core.cache import (
     invalidate_dashboard_summary_cache,
     invalidate_debts_cache,
 )
-from app.db.models import Debt, DebtCounterparty, DebtIssuance
+from app.db.models import Debt, DebtCounterparty, DebtIssuance, OperationReceiptItem
 from app.repositories.operation_repo import OperationRepository
 from app.schemas.operation import ReceiptSplit
 from app.services.activity_service import ActivityService
@@ -126,6 +126,45 @@ class ReceiptSplitService:
             if len(candidates) == 1:
                 return candidates[0]
         raise SplitConflict("Нельзя однозначно сопоставить старые доли с позициями чека")
+
+    @classmethod
+    def personal_lines(
+        cls, db: Session, user_id: int, receipts: dict[int, list[OperationReceiptItem]],
+    ) -> dict[int, list[tuple[OperationReceiptItem | None, Decimal]]]:
+        """Personal amounts in receipt currency for shared receipts, including settled ones."""
+        ids = [key for key, rows in receipts.items() if rows]
+        if not ids:
+            return {}
+        links = defaultdict(list)
+        for link in db.execute(
+            select(DebtIssuance.receipt_operation_id, DebtIssuance.amount, DebtIssuance.receipt_parts)
+            .join(Debt, Debt.id == DebtIssuance.debt_id)
+            .where(Debt.user_id == user_id, DebtIssuance.receipt_operation_id.in_(ids))
+        ):
+            links[link.receipt_operation_id].append(link)
+
+        result = {}
+        for operation_id, shares in links.items():
+            rows = receipts[operation_id]
+            amounts = [row.line_total for row in rows]
+            personal = sum(amounts) - sum(share.amount for share in shares)
+            if personal <= 0:
+                result[operation_id] = []
+                continue
+            try:
+                for share in shares:
+                    for part in share.receipt_parts or ():
+                        # Use the saved cent amounts after discounts and per-person rounding.
+                        amounts[cls._line_index(part, rows)] -= Decimal(part["amount"])
+                if sum(amounts) != personal or min(amounts) < 0:
+                    raise SplitConflict("Доли не совпадают с позициями чека")
+            except SplitConflict:
+                # A legacy name can match several rows. Keep the known personal total
+                # unclassified instead of assigning it to an arbitrary category or brand.
+                result[operation_id] = [(None, personal)]
+            else:
+                result[operation_id] = [(row, amount) for row, amount in zip(rows, amounts, strict=True) if amount]
+        return result
 
     def editor(self, operation_id, rows, output):
         links = self._links(operation_id)

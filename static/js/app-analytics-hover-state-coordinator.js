@@ -59,6 +59,7 @@
     });
 
     const hoveredItem = Number.isInteger(resolvedIndex) ? snapshot.items[resolvedIndex] : null;
+    titleNode?.classList.toggle("is-personal", Boolean(snapshot.personal && !hoveredItem));
     setCenterText(
       titleNode,
       hoveredItem

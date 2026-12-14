@@ -765,6 +765,44 @@ def test_structure_donut_defaults_to_period_total_in_center(page_with_analytics_
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("width", [320, 390, 1440])
+def test_shared_receipt_personal_breakdown(page_with_analytics_api_mock, static_server_url, width):
+    page = page_with_analytics_api_mock
+
+    def shared_receipt(route):
+        kind = parse_qs(urlparse(route.request.url).query).get("category_kind", ["expense"])[0]
+        route.fulfill(json={
+            "date_from": "2026-12-14", "date_to": "2026-12-14", "category_breakdown_kind": kind,
+            "expense_total": "21.60", "cashflow_expense_total": "21.60", "personal_expense_total": "6.46",
+            "category_breakdown": [{
+                "category_id": 5, "category_kind": "expense", "category_name": "Мясные изделия",
+                "total_amount": "6.46", "share_pct": 100, "operations_count": 1,
+            }],
+        })
+
+    page.route("**/api/v1/dashboard/analytics/highlights?*", shared_receipt)
+    if width < 640:
+        _open_mobile_analytics(page, static_server_url)
+        page.set_viewport_size({"width": width, "height": 844})
+        page.locator("button[data-analytics-tab='structure']").click()
+        target = "analytics"
+    else:
+        _open_desktop_app(page, static_server_url)
+        target = "dashboard"
+    chart = f"#{target}CategoryBreakdownChart"
+    expect(page.locator(chart + "Title")).to_have_text("Личные расходы")
+    expect(page.locator(chart + "Title")).to_be_visible()
+    expect(page.locator(chart + "Value")).to_be_visible()
+    assert page.locator(chart + "Title").evaluate("node => node.scrollHeight <= node.clientHeight + 1")
+    expect(page.locator(chart + "Value")).to_contain_text("6,46")
+    expect(page.locator(f"#{target}CategoryBreakdownList")).to_contain_text("Мясные изделия")
+    page.locator(f"button[data-{target}-category-kind='all']").click()
+    expect(page.locator(chart + "Meta")).to_contain_text("Расход 6,46")
+    expect(page.locator(chart + "Meta")).not_to_contain_text("21,60")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.e2e
 def test_desktop_breakdown_lists_match_chart_height(page_with_analytics_api_mock, static_server_url: str):
     page = page_with_analytics_api_mock
 
@@ -1936,6 +1974,8 @@ def test_summary_chips_and_shared_hover(page_with_analytics_api_mock, static_ser
         row.hover()
         active = page.locator(f'#{surface}CategoryBreakdownSvg .analytics-category-slice.is-active')
         expect(active).to_have_count(1)
+        # Compare the two charts after the stroke transition, not at arbitrary animation frames.
+        active.evaluate('(n) => Promise.all(n.getAnimations().map(animation => animation.finished))')
         profiles.append(active.evaluate('(n) => {const s=getComputedStyle(n);return [s.transitionDuration,s.transitionTimingFunction,s.strokeWidth];}'))
         page.locator(f'#{surface}StructurePanel').screenshot(path=f'/tmp/fa-hover-{surface}-{width}.png')
         row.dispatch_event('mouseleave')

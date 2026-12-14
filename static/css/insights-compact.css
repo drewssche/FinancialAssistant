@@ -89,8 +89,17 @@
 @media (max-width: 640px) {
   #analyticsStructurePanel .panel-head > .toolbar { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
   #analyticsStructurePanel #analyticsBreakdownShowAllBtn { order: 3; }
-  #analyticsSection .analytics-category-donut-hole > :not(strong),
-  #dashboardSection .analytics-category-donut-hole > :not(strong) { display: none; }
+  #analyticsSection .analytics-category-donut-hole > :not(strong, .is-personal),
+  #dashboardSection .analytics-category-donut-hole > :not(strong, .is-personal) { display: none; }
+  .analytics-category-donut-title.is-personal {
+    max-width: 6em;
+    justify-self: center;
+    min-height: 0;
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: normal;
+    text-transform: none;
+  }
   #analyticsSection .analytics-category-donut-hole strong,
   #dashboardSection .analytics-category-donut-hole strong { font-size: 13px; }
   #analyticsCategoryBreakdownList .analytics-insight-actions { flex-direction: column; }

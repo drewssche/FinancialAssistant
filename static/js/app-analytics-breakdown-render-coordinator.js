@@ -232,7 +232,7 @@
               <span class="muted-small">${formatMoney(item.total_amount || 0)}</span>
             </div>
             <div class="muted-small">
-              ${shareText} · ${selectedLevel === "brand" ? "Покупок" : "Операций"}: ${Number(item.operations_count ?? item.purchases_count ?? 0)}
+              ${shareText} · ${selectedLevel === "brand" ? "Покупок" : "Операций"}:&nbsp;${Number(item.operations_count ?? item.purchases_count ?? 0)}
               ${selectedLevel === "brand" ? ` · Позиций: ${Number(item.positions_count || 0)}` : ""}
               ${selectedKind === "all" ? ` · Тип: ${categoryKindShort(item.category_kind)}` : ""}
             </div>
@@ -330,7 +330,7 @@
     syncSegmentedActive(el.dashboardBreakdownLevelTabs, "dashboard-breakdown-level", selectedLevel);
     syncSegmentedActive(el.dashboardCategoryKindTabs, "dashboard-category-kind", selectedKind);
     if (el.dashboardCategoryBreakdownChartTitle) {
-      el.dashboardCategoryBreakdownChartTitle.textContent = "Итог периода";
+      el.dashboardCategoryBreakdownChartTitle.textContent = snapshot.defaultTitle;
     }
     if (el.dashboardCategoryBreakdownChartPeriod) {
       el.dashboardCategoryBreakdownChartPeriod.textContent = snapshot.periodLabel;

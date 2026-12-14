@@ -422,6 +422,7 @@ class AnalyticsHighlightsOut(BaseModel):
     month_end: str
     income_total: Decimal
     expense_total: Decimal
+    personal_expense_total: Decimal
     balance: Decimal
     debt_cashflow_total: Decimal = Decimal("0")
     fx_cashflow_total: Decimal = Decimal("0")

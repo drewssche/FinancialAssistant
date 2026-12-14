@@ -584,6 +584,7 @@ def test_shared_purchase_only_moves_cash_at_shop_and_on_actual_returns(client):
     result = client.post(url, json=payload)
     assert result.status_code == 201, result.text
     assert str(result.json()["personal"]) == "6.46"
+    assert _breakdown(client)["personal_expense_total"] == "6.46"
     assert client.post(url, json=payload).status_code == 409
     assert client.patch(op, json={"note": "Общая покупка"}).status_code == 200
     for change in [{"amount": "30"}, {"operation_date": "2026-12-15"}, {"receipt_items": []}]:
@@ -722,11 +723,18 @@ def test_same_named_lines_discount_rounding_weight_and_reassignment(client):
            "is_discounted": True, "discount_type": "promo", "regular_unit_price": "40",
            "discount_mode": "amount", "discount_value": "2.00"}
     rows = [row, {**row, "debt_shares": [_owed("Маша", "0.1", "3.33"), _owed("Саша", "0.1", "3.34")]}]
+    for item, name in zip(rows, ("Сыр", "Молочные продукты"), strict=True):
+        item["category_id"] = client.post(
+            "/api/v1/categories", json={"name": name, "kind": "expense"},
+        ).json()["id"]
     saved = client.post("/api/v1/operations", json={**_shared_receipt(), "receipt_items": rows})
     assert saved.status_code == 201, saved.text
     receipt = saved.json()
     op = f"/api/v1/operations/{receipt['id']}"
     first = client.get(op + "/shares").json()["shares"][0]["debt_id"]
+    assert {item["category_name"]: item["total_amount"] for item in _breakdown(client)["category_breakdown"]} == {
+        "Сыр": "10.00", "Молочные продукты": "3.33",
+    }
     rows[1]["debt_shares"] = [_owed("Маша", "0.200", "6.67")]
     updated = client.patch(op, json={"receipt_split_version": receipt["receipt_split_version"], "receipt_items": rows})
     assert updated.status_code == 200, updated.text
@@ -741,6 +749,7 @@ def test_same_named_lines_discount_rounding_weight_and_reassignment(client):
     assert client.patch(op, json={"receipt_split_version": data["receipt_split_version"], "receipt_items": rows}).status_code == 200
     assert client.get("/api/v1/debts/cards").json() == []
     assert client.get(op + "/shares").json()["personal"] == 20
+    assert _breakdown(client)["personal_expense_total"] == "20.00"
 
 
 def test_reassign_legacy_shares_and_keep_one_debt_per_person(client):
@@ -759,6 +768,7 @@ def test_reassign_legacy_shares_and_keep_one_debt_per_person(client):
         sessions.close()
     item = client.get(op).json()
     assert len(item["receipt_items"][0]["debt_shares"]) == 2
+    assert _breakdown(client)["personal_expense_total"] == "6.46"
     rows = payload["receipt_items"]
     rows[0]["debt_shares"][1]["counterparty"] = "Маша"
     updated = client.patch(op, json={"receipt_items": rows, "receipt_split_version": item["receipt_split_version"]})
@@ -768,3 +778,127 @@ def test_reassign_legacy_shares_and_keep_one_debt_per_person(client):
     assert result["personal"] == 6.46
     assert len(client.get("/api/v1/debts/cards").json()) == 2
     assert client.get("/api/v1/operations/money-flow").json()["total"] == 1
+
+
+def _breakdown(client, *, day="2026-12-14", level="category", kind="expense"):
+    response = client.get("/api/v1/dashboard/analytics/highlights", params={
+        "period": "day", "date_to": day, "category_breakdown_level": level, "category_kind": kind,
+    })
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_shared_categories_count_only_personal_items_even_after_rounded_repayment(client):
+    payload = _shared_receipt()
+    group = client.post("/api/v1/categories/groups", json={"name": "Еда", "kind": "expense"}).json()
+    for row, name in zip(payload["receipt_items"], ["Напитки", "Мясные изделия", "Хлеб"], strict=True):
+        category = client.post("/api/v1/categories", json={
+            "name": name, "kind": "expense", "group_id": group["id"],
+        }).json()
+        row["category_id"] = category["id"]
+    created = client.post("/api/v1/operations", json=payload)
+    assert created.status_code == 201, created.text
+    op = f"/api/v1/operations/{created.json()['id']}"
+
+    def check_categories():
+        data = _breakdown(client)
+        category, = data["category_breakdown"]
+        assert category["category_name"] == "Мясные изделия"
+        assert category["total_amount"] == data["personal_expense_total"] == "6.46"
+        assert category["operations_count"] == 1 and category["share_pct"] == 100
+        assert data["top_categories"] == [category]
+        assert data["cashflow_expense_total"] == data["expense_total"] == "21.60"
+        return data
+
+    assert float(check_categories()["cashflow_income_total"]) == 0
+    for share, paid in zip(client.get(op + "/shares").json()["shares"], ["13.00", "2.35"], strict=True):
+        result = client.post(f"/api/v1/debts/{share['debt_id']}/repayments", json={
+            "amount": paid, "repayment_date": payload["operation_date"],
+        })
+        assert result.status_code == 201, result.text
+    settled = check_categories()
+    assert settled["cashflow_income_total"] == "15.35" and settled["cashflow_total"] == "-6.25"
+    assert _breakdown(client, kind="income")["category_breakdown"] == []
+    for level in ("category", "group", "brand"):
+        data = _breakdown(client, level=level, kind="all")
+        entry, = data["category_breakdown"]
+        assert entry["total_amount"] == "6.46"
+        if level == "group":
+            assert entry["group_name"] == "Еда"
+        if level == "brand":
+            assert data["receipt_amount_total"] == "6.46"
+    assert client.get(op).json()["amount"] == "21.60"
+    next_day = client.post("/api/v1/operations", json={
+        "operation_date": "2026-12-15", "kind": "expense", "amount": "8.00",
+        "category_id": payload["receipt_items"][1]["category_id"],
+    })
+    assert next_day.status_code == 201, next_day.text
+    current, = _breakdown(client, day="2026-12-15")["category_breakdown"]
+    assert current["change_amount"] == "1.54"
+
+
+def test_fully_shared_receipt_and_edit_are_reflected_in_cached_categories(client):
+    payload = _shared_receipt()
+    rows = payload["receipt_items"]
+    rows[1]["debt_shares"] = [_owed("Ира", 2, "12.92")]
+    saved = client.post("/api/v1/operations", json=payload).json()
+    for level in ("category", "brand"):
+        data = _breakdown(client, level=level)
+        assert data["category_breakdown"] == data["top_categories"] == []
+        assert float(data["personal_expense_total"]) == 0
+        assert data["cashflow_expense_total"] == "21.60"
+    result = client.patch(f"/api/v1/operations/{saved['id']}", json={
+        "receipt_items": _shared_receipt()["receipt_items"], "receipt_split_version": saved["receipt_split_version"],
+    })
+    assert result.status_code == 200, result.text
+    assert _breakdown(client)["category_breakdown"][0]["total_amount"] == "6.46"
+
+
+def test_shared_categories_convert_only_personal_lines_at_stored_rate(client):
+    payload = _shared_receipt()
+    # Two identical half-cent remainders must round just once for the whole personal share.
+    payload.update(currency="EUR", fx_rate="3.500000", receipt_items=[
+        {"name": name, "unit_price": "1.01", "quantity": 2, "debt_shares": [_owed("Ира", 1, "1.01")]}
+        for name in ("Чай", "Кофе")
+    ])
+    saved = client.post("/api/v1/operations", json=payload)
+    assert saved.status_code == 201, saved.text
+    data = _breakdown(client)
+    assert data["cashflow_expense_total"] == "14.14"
+    category, = data["category_breakdown"]
+    assert data["personal_expense_total"] == category["total_amount"] == "7.07"
+    assert _breakdown(client, level="brand")["receipt_amount_total"] == "7.07"
+
+
+def test_shared_unclassified_expense_stays_separate_from_income(client):
+    assert client.post("/api/v1/operations", json=_shared_receipt()).status_code == 201
+    assert client.post("/api/v1/operations", json={
+        "kind": "income", "amount": "25", "operation_date": "2026-12-14",
+    }).status_code == 201
+    for level in ("category", "group"):
+        data = _breakdown(client, level=level, kind="all")
+        assert {item["category_kind"]: item["total_amount"] for item in data["category_breakdown"]} == {
+            "income": "25.00", "expense": "6.46",
+        }
+        assert data["personal_expense_total"] == "6.46"
+
+
+def test_ambiguous_old_split_keeps_personal_amount_without_guessing_category(client):
+    rows = []
+    for category in ("Снеки", "Подарки"):
+        category_id = client.post("/api/v1/categories", json={"kind": "expense", "name": category}).json()["id"]
+        rows.append({"name": "Набор", "unit_price": "5.00", "quantity": 1, "category_id": category_id})
+    rows[0]["debt_shares"] = [_owed("Ира", 1, "5.00")]
+    saved = client.post("/api/v1/operations", json={**_shared_receipt(), "receipt_items": rows})
+    assert saved.status_code == 201, saved.text
+    sessions = app.dependency_overrides[get_db]()
+    try:
+        db = next(sessions)
+        issuance = db.query(DebtIssuance).one()
+        issuance.receipt_parts = [{"name": "Набор", "unit": None, "amount": "5.00", "quantity": "1.000"}]
+        db.commit()
+    finally:
+        sessions.close()
+    category, = _breakdown(client)["category_breakdown"]
+    assert category["category_id"] is None
+    assert category["total_amount"] == "5.00"

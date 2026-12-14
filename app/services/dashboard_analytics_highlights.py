@@ -9,11 +9,12 @@ from app.core.receipt_pricing import discount_totals
 from app.core.purchase_quantities import add_quantities, empty_quantities
 from app.services.dashboard_analytics_positions import DashboardAnalyticsPositionsService
 from app.core.money import allocate_largest_remainder
-from app.db.models import Category, CategoryGroup, UserPreference
+from app.db.models import Category, CategoryGroup, OperationReceiptItem, UserPreference
 from app.repositories.item_brand_repo import ItemBrandRepository
 from app.repositories.currency_repo import CurrencyRepository
 from app.repositories.operation_repo import OperationRepository
 from app.services.dashboard_analytics_timeline import DashboardAnalyticsTimelineService
+from app.services.receipt_split import ReceiptSplitService
 
 
 class DashboardAnalyticsHighlightsService:
@@ -80,6 +81,7 @@ class DashboardAnalyticsHighlightsService:
         self,
         *,
         operations: list,
+        personal_lines: dict[int, list[tuple[OperationReceiptItem | None, Decimal]]],
         receipt_items_by_operation: dict[int, list] | None = None,
     ) -> tuple[list[dict], dict[tuple[str, str | None], dict]]:
         grouped_receipt_items = receipt_items_by_operation or {}
@@ -117,13 +119,12 @@ class DashboardAnalyticsHighlightsService:
                 )
                 continue
 
-            receipt_total = Decimal("0")
             receipt_fx_rate = item["receipt_fx_rate"]
-            effective_receipt_category_ids: set[int | None] = set()
-            receipt_allocation_rows: list[tuple[object, int | None, Decimal]] = []
+            # Product history describes what was bought at the shop, including shared purchases.
+            base_totals = []
             for row in receipt_rows:
                 line_total = (Decimal(row.line_total or 0) * receipt_fx_rate).quantize(self.MONEY_Q, rounding=ROUND_HALF_UP)
-                receipt_total += line_total
+                base_totals.append(line_total)
                 name = str(row.name or "").strip()
                 if name:
                     shop_name = str(row.shop_name).strip() if row.shop_name else None
@@ -150,54 +151,49 @@ class DashboardAnalyticsHighlightsService:
                                 "unit_price": price_for_history,
                             }
                         )
-                effective_category_id = (
-                    int(row.category_id)
-                    if row.category_id is not None
-                    else (int(item["category_id"]) if item["category_id"] is not None else None)
-                )
-                effective_receipt_category_ids.add(effective_category_id)
-                receipt_allocation_rows.append((row, effective_category_id, line_total))
-
-            allocated_receipt_total = receipt_total
-            scaled_allocations: list[tuple[int | None, Decimal]] = []
-            if receipt_total > 0 and allocation_amount > 0 and receipt_total > allocation_amount:
-                scaled_amounts = allocate_largest_remainder(
-                    [line_total for _row, _effective_category_id, line_total in receipt_allocation_rows],
-                    allocation_amount,
-                    quantum=self.MONEY_Q,
-                )
-                for (_row, effective_category_id, _line_total), scaled_amount in zip(
-                    receipt_allocation_rows,
-                    scaled_amounts,
-                    strict=True,
-                ):
-                    scaled_allocations.append((effective_category_id, scaled_amount))
-                allocated_receipt_total = allocation_amount
+            # Categories and brands describe personal spending. Never put another
+            # person's share back into the default category as a receipt discrepancy.
+            discrepancy = Decimal("0")
+            if operation_id in personal_lines and item["kind"] == "expense":
+                lines = personal_lines[operation_id]
+                if not lines:
+                    continue
+                receipt_rows, weights = zip(*lines, strict=True)
+                personal_total = (sum(weights) * receipt_fx_rate).quantize(self.MONEY_Q, rounding=ROUND_HALF_UP)
+                if not personal_total:
+                    continue
+                base_totals = allocate_largest_remainder(weights, personal_total, quantum=self.MONEY_Q)
             else:
-                scaled_allocations = [
-                    (effective_category_id, line_total)
-                    for _row, effective_category_id, line_total in receipt_allocation_rows
-                ]
+                receipt_total = sum(base_totals)
+                if 0 < allocation_amount < receipt_total:
+                    base_totals = allocate_largest_remainder(base_totals, allocation_amount, quantum=self.MONEY_Q)
+                else:
+                    discrepancy = allocation_amount - receipt_total
 
-            for effective_category_id, allocated_line_total in scaled_allocations:
+            effective_categories = set()
+            for row, line_total in zip(receipt_rows, base_totals, strict=True):
+                if operation_id in personal_lines and not line_total:
+                    continue
+                if row is None:
+                    category_id = None
+                else:
+                    category_id = row.category_id if row.category_id is not None else item["category_id"]
+                effective_categories.add(category_id)
                 allocations.append(
                     {
                         "operation_id": operation_id,
                         "operation_date": item["operation_date"],
                         "kind": item["kind"],
-                        "category_id": effective_category_id,
-                        "amount": allocated_line_total,
+                        "category_id": category_id,
+                        "template_id": row.template_id if row is not None else None,
+                        "amount": line_total,
                     }
                 )
 
-            discrepancy = allocation_amount - allocated_receipt_total
-            if discrepancy != 0:
-                if item["category_id"] is not None:
-                    fallback_category_id = int(item["category_id"])
-                elif len(effective_receipt_category_ids) == 1:
-                    fallback_category_id = next(iter(effective_receipt_category_ids))
-                else:
-                    fallback_category_id = None
+            if discrepancy:
+                fallback_category_id = item["category_id"]
+                if fallback_category_id is None and len(effective_categories) == 1:
+                    fallback_category_id = next(iter(effective_categories))
                 allocations.append(
                     {
                         "operation_id": operation_id,
@@ -209,70 +205,24 @@ class DashboardAnalyticsHighlightsService:
                 )
         return allocations, position_stats
 
-    def build_brand_analytics_snapshot(
-        self,
-        *,
-        user_id: int,
-        operations: list,
-        receipt_items_by_operation: dict[int, list] | None = None,
-    ) -> list[dict]:
-        """Allocate only receipt rows to their template's current brand in base currency."""
-        grouped_receipt_items = receipt_items_by_operation or {}
-        template_ids = [
-            int(row.template_id)
-            for rows in grouped_receipt_items.values()
-            for row in rows
-            if row.template_id is not None
-        ]
+    def build_brand_analytics_snapshot(self, *, user_id: int, allocations: list[dict]) -> list[dict]:
+        """Only receipt lines carry a template key, including lines without a brand."""
+        lines = [line for line in allocations if "template_id" in line]
         brand_meta = self.brand_repo.brand_meta_for_templates(
             user_id=user_id,
-            template_ids=template_ids,
+            template_ids=[line["template_id"] for line in lines if line["template_id"] is not None],
         )
-        allocations: list[dict] = []
-        for operation in operations:
-            operation_id = int(operation["id"])
-            receipt_rows = grouped_receipt_items.get(operation_id, []) or []
-            if not receipt_rows:
-                continue
-            fx_rate = operation["receipt_fx_rate"]
-            base_line_totals = [
-                (Decimal(row.line_total or 0) * fx_rate).quantize(
-                    self.MONEY_Q,
-                    rounding=ROUND_HALF_UP,
-                )
-                for row in receipt_rows
-            ]
-            receipt_total = sum(base_line_totals, start=Decimal("0"))
-            allocation_amount = abs(Decimal(operation["amount"] or 0))
-            if receipt_total <= 0 or allocation_amount <= 0:
-                continue
-            scale_down = receipt_total > allocation_amount
-            allocated_amounts = (
-                allocate_largest_remainder(
-                    base_line_totals,
-                    allocation_amount,
-                    quantum=self.MONEY_Q,
-                )
-                if scale_down
-                else base_line_totals
-            )
-            for row, allocated_amount in zip(receipt_rows, allocated_amounts, strict=True):
-                template_id = int(row.template_id) if row.template_id is not None else None
-                meta = brand_meta.get(template_id or 0, {})
-                allocations.append(
-                    {
-                        "operation_id": operation_id,
-                        "operation_date": operation["operation_date"],
-                        "kind": operation["kind"],
-                        "template_id": template_id,
-                        "brand_id": meta.get("brand_id"),
-                        "brand_name": meta.get("brand_name"),
-                        "brand_accent_color": meta.get("brand_accent_color"),
-                        "brand_is_archived": bool(meta.get("brand_is_archived", False)),
-                        "amount": allocated_amount,
-                    }
-                )
-        return allocations
+        result = []
+        for line in lines:
+            meta = brand_meta.get(line["template_id"], {})
+            result.append({
+                **line,
+                "brand_id": meta.get("brand_id"),
+                "brand_name": meta.get("brand_name"),
+                "brand_accent_color": meta.get("brand_accent_color"),
+                "brand_is_archived": bool(meta.get("brand_is_archived", False)),
+            })
+        return result
 
     def load_category_maps_for_allocations(
         self,
@@ -386,13 +336,18 @@ class DashboardAnalyticsHighlightsService:
 
         avg_daily_expense = (expense_total / Decimal(span_days)) if span_days > 0 else Decimal("0")
 
+        personal_lines = ReceiptSplitService.personal_lines(
+            self.db, user_id, {**previous_receipt_items, **current_receipt_items},
+        )
         current_category_allocations, current_position_stats = self.build_receipt_analytics_snapshot(
             operations=operations,
             receipt_items_by_operation=current_receipt_items,
+            personal_lines=personal_lines,
         )
         previous_category_allocations, previous_position_stats = self.build_receipt_analytics_snapshot(
             operations=prev_operations,
             receipt_items_by_operation=previous_receipt_items,
+            personal_lines=personal_lines,
         )
         (
             category_name_map,
@@ -403,13 +358,11 @@ class DashboardAnalyticsHighlightsService:
         if category_breakdown_level == "brand":
             current_breakdown_allocations = self.build_brand_analytics_snapshot(
                 user_id=user_id,
-                operations=operations,
-                receipt_items_by_operation=current_receipt_items,
+                allocations=current_category_allocations,
             )
             previous_breakdown_allocations = self.build_brand_analytics_snapshot(
                 user_id=user_id,
-                operations=prev_operations,
-                receipt_items_by_operation=previous_receipt_items,
+                allocations=previous_category_allocations,
             )
         else:
             current_breakdown_allocations = current_category_allocations
@@ -446,19 +399,14 @@ class DashboardAnalyticsHighlightsService:
         previous_category_totals: dict[tuple[str, int | None], Decimal] = defaultdict(lambda: Decimal("0"))
 
         def breakdown_key(allocation: dict) -> tuple[str, int | None]:
+            # Ungrouped and uncategorized items can include both kinds, just like brands.
+            kind = allocation["kind"]
             if category_breakdown_level == "brand":
-                brand_id = allocation.get("brand_id")
-                # Unlike categories, a brand is not tied to a single operation kind.
-                # Keep its income and expense slices separate in the combined view,
-                # just as the UI already does for income/expense categories.
-                brand_scope = allocation["kind"] if category_kind == "all" else "brand"
-                return (f"brand:{brand_scope}", int(brand_id) if brand_id is not None else None)
+                return (kind, allocation["brand_id"])
             category_id = allocation["category_id"]
             if category_breakdown_level == "group":
-                if category_id is None:
-                    return ("group", None)
-                return ("group", category_group_id_map.get(category_id))
-            return ("category", category_id)
+                return (kind, category_group_id_map.get(category_id))
+            return (kind, category_id)
 
         for allocation in current_breakdown_allocations:
             if not include_category_item(allocation["kind"]):
@@ -642,6 +590,10 @@ class DashboardAnalyticsHighlightsService:
             "month_end": month_end.isoformat(),
             "income_total": income_total,
             "expense_total": expense_total,
+            "personal_expense_total": sum(
+                (a["amount"] for a in current_category_allocations if a["kind"] == "expense"),
+                start=Decimal("0.00"),
+            ),
             "balance": balance,
             "debt_cashflow_total": debt_cashflow_total,
             "fx_cashflow_total": fx_cashflow_total,
@@ -805,7 +757,6 @@ class DashboardAnalyticsHighlightsService:
                 if totals is None:
                     continue
                 regular_total, actual_total = totals
-                quantity = Decimal(getattr(row, "quantity", 0) or 0)
                 savings_total += regular_total - actual_total
                 items_count += 1
         return savings_total.quantize(Decimal("0.01")), items_count
@@ -827,7 +778,6 @@ class DashboardAnalyticsHighlightsService:
                 if totals is None:
                     continue
                 regular_total, actual_total = totals
-                quantity = Decimal(getattr(row, "quantity", 0) or 0)
                 discount_type = getattr(row, "discount_type", None)
                 if discount_type not in ("promo", "coupon", "loyalty_points"):
                     discount_type = None
