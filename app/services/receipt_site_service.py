@@ -133,6 +133,18 @@ def _barcode_reference(key, codes):
     partial = len(queries) > 3
     queries = queries[:3]
     candidates, jobs = [], []
+    # A small exact-code response can avoid several slow retailer search and product pages.
+    for _, gtin in queries:
+        try:
+            item = open_food_facts.lookup(gtin, int(time.time() // 21600))
+        except (ValueError, OSError, httpx.HTTPError):
+            partial = True
+            break
+        if item:
+            if item.get('image_url'):
+                return item, 'found'
+            candidates.append(item)
+
     for store in provider.PROVIDERS:
         if store == key:
             continue
@@ -161,17 +173,6 @@ def _barcode_reference(key, codes):
                 partial = True
     except TimeoutError:
         partial = True
-    # A retailer can confirm the barcode without publishing a picture.
-    for _, gtin in queries:
-        try:
-            item = open_food_facts.lookup(gtin, int(time.time() // 21600))
-        except (ValueError, OSError, httpx.HTTPError):
-            partial = True
-            break
-        if item:
-            if item.get('image_url'):
-                return item, 'found'
-            candidates.append(item)
     if candidates:
         return max(candidates, key=lambda s: bool(s.get('brand')) + bool(s.get('size_label'))), 'found'
     return None, 'unavailable' if partial else 'not_found'

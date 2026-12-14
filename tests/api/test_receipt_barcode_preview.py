@@ -47,7 +47,7 @@ def test_unsupported_shop_public_preview_is_exact_read_only_and_cached(client, p
         assert item['matched_code'] == CODE.zfill(14) and item['matched_by'] == 'barcode'
         assert item['reference_only'] and not item['site_selection'] and item['image_token']
         assert not {'site_price', 'measurement', 'image_url'} & item.keys()
-    assert set(calls) == {(store, CODE, 'barcode') for store in site.provider.PROVIDERS}
+    assert not calls  # A verified photo does not wait for unrelated retailer sites.
     (method, url, params, headers), = public_sources
     assert (method, url) == ('GET', f'https://world.openfoodfacts.org/api/v3/product/{CODE}')
     assert set(params) == {'fields'} and set(headers) == {'User-Agent'}
@@ -57,13 +57,14 @@ def test_unsupported_shop_public_preview_is_exact_read_only_and_cached(client, p
     assert client.get('/api/v1/operations/catalog-products').json()['total'] == 0
 
 
-def test_exact_retailer_photo_is_preferred_and_cannot_attach_or_supply_a_price(client, public_sources, monkeypatch):
+def test_retailer_photo_completes_missing_reference_and_cannot_attach_or_supply_a_price(client, monkeypatch):
     def search(key, query, kind):
         assert key != 'edostavka' and query == CODE and kind == 'barcode'
         if key == 'sosedi':
             raise ValueError('unavailable')
         return [{'url': GREEN}]
 
+    monkeypatch.setattr(facts, '_read', lambda code: {'code': CODE, 'product_name': 'Товар без фото'})
     monkeypatch.setattr(site.preview, 'search_products', search)
     monkeypatch.setattr(site.preview, 'fetch_product', lambda url: {
         'name': 'Товар', 'url': url, 'source': 'Green', 'image_url': 'https://cdn.ime.by/photo.jpg',
@@ -71,7 +72,15 @@ def test_exact_retailer_photo_is_preferred_and_cannot_attach_or_supply_a_price(c
     item, = receipts.lookup(client, barcode_preview=True).json()['items']
     assert item['source'] == 'Green' and item['reference_only'] and not item['site_selection']
     assert item['image_token'] and 'site_price' not in item and 'measurement' not in item
-    assert not public_sources
+
+
+def test_public_miss_checks_other_stores_only_by_barcode(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(facts, '_read', lambda code: None)
+    monkeypatch.setattr(site.preview, 'search_products', lambda *args: calls.append(args) or [])
+    result = receipts.lookup(client, barcode_preview=True, name='Личные данные')
+    assert result.json()['state'] == 'not_found'
+    assert set(calls) == {('green', CODE, 'barcode'), ('sosedi', CODE, 'barcode')}
 
 
 @pytest.mark.parametrize('kind,code', [
