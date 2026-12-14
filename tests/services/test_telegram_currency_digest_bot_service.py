@@ -107,7 +107,8 @@ def test_list_due_deliveries_builds_currency_digest(monkeypatch):
         delivery = deliveries[0]
         assert delivery.chat_id == "100500"
         assert delivery.text.splitlines() == [
-            "💱 Курсы валют на сегодня", "📈 USD · курс НБРБ 3.2700, +0.0200 за день",
+            f"💱 Курсы в BYN · {datetime.now(timezone.utc):%d.%m.%Y}",
+            "🏦 Банки · нет данных за 7 дней", "", "📈 USD · НБРБ 3,2700 · +0,0200 за день",
         ]
     finally:
         db.close()
@@ -118,22 +119,29 @@ def test_digest_uses_same_fresh_bank_quotes_for_both_outputs(monkeypatch):
     engine, SessionLocal = _make_session()
     with SessionLocal() as db:
         service = TelegramCurrencyDigestBotService(db)
+        now = datetime.now(timezone.utc)
+        quote = {"currency": "USD", "base_currency": "BYN", "channel": "cash", "channel_label": "наличные",
+                 "fetched_at": now, "quoted_at": now, "stale": False}
         quotes = [
-            {"currency": "USD", "bank_name": "Приорбанк", "buy_rate": "3.02", "sell_rate": "3.05", "stale": False},
-            {"currency": "USD", "bank_name": "Технобанк", "buy_rate": "3.01", "sell_rate": "3.04", "stale": False},
-            {"currency": "USD", "bank_name": "Старый", "buy_rate": "3.10", "sell_rate": "3.01", "stale": True},
+            dict(quote, bank_code="priorbank", channel="online", channel_label="онлайн", bank_name="Приорбанк",
+                 buy_rate="3.02", sell_rate="3.05"),
+            dict(quote, bank_code="technobank", bank_name="Технобанк", buy_rate="3.01", sell_rate="3.04"),
+            dict(quote, bank_code="bsb", bank_name="Старый", buy_rate="3.10", sell_rate="3.01",
+                 fetched_at=now - timedelta(hours=2), quoted_at=now - timedelta(hours=2), stale=True),
         ]
         monkeypatch.setattr(service.currency_service, "get_bank_rates", lambda **kw: quotes)
         monkeypatch.setattr(service.currency_service, "get_overview", lambda **kw: pytest.fail("digest loaded personal trades"))
         monkeypatch.setattr(service.currency_service, "get_rate_history", lambda **kw: [])
         chart = {}
         monkeypatch.setattr(service, "_build_chart_png", lambda **kw: chart.update(kw))
-        delivery = service._build_delivery(user_id=1, chat_id="123", config={
-            "timezone": timezone.utc, "tracked_currencies": ["USD"],
-        })
-        assert "🏦 Покупка 3.0200 (Приорбанк) · Продажа 3.0400 (Технобанк)" in delivery.text
+        delivery = service._build_delivery(user_id=1, chat_id="123", config=service._get_digest_config({
+            "currency": {"tracked_currencies": ["USD"], "telegram_digest_chart_enabled": False},
+        }))
+        assert "🏦 Банки · 2 из 4 · проверено в" in delivery.text
+        assert "Покупка 3,0200 · Приорбанк · онлайн\nПродажа 3,0400 · Технобанк · наличные" in delivery.text
         assert "Старый" not in delivery.text
-        assert chart["bank_rates"]["USD"] == (quotes[0], quotes[1])
+        latest = chart["bank_rates"]["USD"][-1]
+        assert (latest.buy, latest.sell) == (quotes[0], quotes[1])
     Base.metadata.drop_all(bind=engine)
 
 
@@ -268,7 +276,7 @@ def test_due_delivery_attaches_rendered_chart_and_caption(monkeypatch):
         assert delivery.photo_caption == delivery.text
         assert chart_calls[0]["user_id"] == 1
         assert chart_calls[0]["tracked_currencies"] == ["USD"]
-        assert chart_calls[0]["bank_codes"] == ["priorbank"]
+        assert chart_calls[0]["bank_rates"] == {"USD": []}
     finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
@@ -321,6 +329,13 @@ def test_chart_preference_defaults_on_and_photo_caption_stays_within_telegram_li
 
         emoji_caption = service.build_photo_caption("📈" * 700)
         assert service._telegram_text_units(emoji_caption) <= service.PHOTO_CAPTION_LIMIT
+
+        text = "💱 Курсы\n\n" + "\n\n".join(
+            f"Валюта {i}\nПокупка 1,0000 · Технобанк\nПродажа 1,1000 · БСБ Банк" for i in range(30)
+        )
+        caption = service.build_photo_caption(text)
+        assert service._telegram_text_units(caption) <= service.PHOTO_CAPTION_LIMIT
+        assert caption.count("Валюта") == caption.count("Покупка") == caption.count("Продажа") > 0
     finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
@@ -373,7 +388,7 @@ def test_manual_delivery_uses_cached_rates_even_when_schedule_is_disabled(monkey
 
         assert delivery.chat_id == "100500"
         assert delivery.tracked_currencies == ["USD"]
-        assert "USD · курс НБРБ 3.2500" in delivery.text
+        assert "USD · НБРБ 3,2500" in delivery.text
         assert delivery.photo_png is None
     finally:
         db.close()

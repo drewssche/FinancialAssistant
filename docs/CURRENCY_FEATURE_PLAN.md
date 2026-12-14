@@ -45,6 +45,13 @@ This document is the compact current contract for the currency feature. Historic
 - Avoid exposing `PnL`, `realized`, or `unrealized` as primary UI wording unless space or technical context requires it.
 - A tracked currency without an official publication shows «Нет курса» and still opens its bank quotes.
 
+## Telegram rate digest
+
+- Scheduled and manual digests share the same bank quotes for the caption and chart. Manual delivery reads the cache. Scheduled delivery uses the usual refresh cycle.
+- For each currency, compare selected banks in their configured channels. Show the highest bank purchase rate and the lowest bank sale rate, with each bank and exchange channel. Bank rates already include the display scale, including 100 RUB.
+- The bank's publication date in Minsk determines the point on the chart. For today's comparison, prefer quotes successfully fetched within the last 45 minutes even if the bank set its price earlier today. Show how many banks contributed and the time of the check in Minsk. This rule is specific to the digest.
+- With no recent checks, label the last available data in the seven-day window with its date or time. Leave gaps in the chart. The caption shows the daily NBRB change and the chart compares the two endpoints of the week only when both exist.
+
 ## Calculation Rules
 
 - Current valuation: `current_value = quantity * current_rate`.

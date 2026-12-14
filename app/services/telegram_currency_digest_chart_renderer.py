@@ -41,12 +41,14 @@ class CurrencyDigestChartPanel:
     currency: str
     display_label: str
     series: Sequence[CurrencyDigestChartSeries]
+    bank_status: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class TelegramCurrencyDigestChartPayload:
     as_of: date
     panels: Sequence[CurrencyDigestChartPanel]
+    show_banks: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,11 +92,11 @@ class TelegramCurrencyDigestChartRenderer:
         self._fonts = {
             "title": self._load_font(bold_path, 44, bold=True),
             "subtitle": self._load_font(regular_path, 23),
-            "panel_title": self._load_font(bold_path, 28, bold=True),
-            "metric_label": self._load_font(regular_path, 16),
-            "metric_value": self._load_font(bold_path, 21, bold=True),
-            "small": self._load_font(regular_path, 14),
-            "small_bold": self._load_font(bold_path, 14, bold=True),
+            "panel_title": self._load_font(bold_path, 32, bold=True),
+            "metric_label": self._load_font(regular_path, 22),
+            "metric_value": self._load_font(bold_path, 32, bold=True),
+            "small": self._load_font(regular_path, 19),
+            "small_bold": self._load_font(bold_path, 19, bold=True),
             "empty": self._load_font(regular_path, 25),
         }
 
@@ -126,19 +128,19 @@ class TelegramCurrencyDigestChartRenderer:
         payload: TelegramCurrencyDigestChartPayload,
         period_start: date,
     ) -> None:
-        draw.text((56, 46), "Курсы валют за 7 дней", font=self._fonts["title"], fill=self._TEXT)
+        draw.text((56, 32), "Курсы валют за 7 дней", font=self._fonts["title"], fill=self._TEXT)
         draw.text(
-            (56, 106),
-            "НБРБ и лучшие курсы выбранных банков",
+            (56, 93),
+            "НБРБ и лучшие курсы выбранных банков в BYN" if payload.show_banks else "Курсы НБРБ в BYN",
             font=self._fonts["subtitle"],
             fill=self._MUTED,
         )
         period = f"{period_start:%d.%m} — {payload.as_of:%d.%m.%Y}"
         period_width = self._text_width(draw, period, self._fonts["small_bold"])
-        badge_box = (994 - period_width - 32, 58, 1024, 104)
+        badge_box = (1024 - period_width - 40, 36, 1024, 84)
         draw.rounded_rectangle(badge_box, radius=18, fill="#17263D", outline="#314865", width=2)
         draw.text(
-            (badge_box[0] + 16, badge_box[1] + 13),
+            (badge_box[0] + 20, badge_box[1] + 12),
             period,
             font=self._fonts["small_bold"],
             fill="#C8D6EA",
@@ -155,16 +157,17 @@ class TelegramCurrencyDigestChartRenderer:
         if not panels:
             self._draw_empty_state(draw)
             return
-        available_height = 1090
+        available_height = 1128
         gap = 18
         panel_height = (available_height - gap * (len(panels) - 1)) // len(panels)
-        top = 158
+        top = 146
         for panel in panels:
             self._draw_panel(
                 draw,
                 panel=panel,
                 period_start=period_start,
                 period_end=payload.as_of,
+                show_banks=payload.show_banks,
                 box=(56, top, 1024, top + panel_height),
             )
             top += panel_height + gap
@@ -183,16 +186,22 @@ class TelegramCurrencyDigestChartRenderer:
         panel: CurrencyDigestChartPanel,
         period_start: date,
         period_end: date,
+        show_banks: bool,
         box: tuple[int, int, int, int],
     ) -> None:
         left, top, right, bottom = box
         draw.rounded_rectangle(box, radius=24, fill=self._CARD, outline=self._CARD_BORDER, width=2)
-        draw.text((left + 26, top + 18), panel.display_label, font=self._fonts["panel_title"], fill=self._TEXT)
+        draw.text((left + 26, top + 13), panel.display_label, font=self._fonts["panel_title"], fill=self._TEXT)
+        if panel.bank_status:
+            status = f"Банки · {panel.bank_status}"
+            status_width = self._text_width(draw, status, self._fonts["small"])
+            draw.text((right - 26 - status_width, top + 22), status, font=self._fonts["small"], fill=self._MUTED)
         series_by_kind = {series.kind: series for series in panel.series}
-        metric_top = top + 63
+        metric_top = top + 61
         metric_left = left + 26
-        metric_width = int((right - left - 52) / 3)
-        for index, kind in enumerate(("nbrb", "bank_buy", "bank_sell")):
+        metric_width = (right - left - 40) // 3
+        kinds = ("nbrb", "bank_buy", "bank_sell") if show_banks else ("nbrb",)
+        for index, kind in enumerate(kinds):
             series = series_by_kind.get(kind)
             self._draw_series_metric(
                 draw,
@@ -205,8 +214,8 @@ class TelegramCurrencyDigestChartRenderer:
                 period_end=period_end,
             )
 
-        chart_top = top + 136
-        chart_bottom = bottom - 34
+        chart_top = top + 168
+        chart_bottom = bottom - 42
         if chart_bottom - chart_top >= 38:
             self._draw_chart(
                 draw,
@@ -231,30 +240,30 @@ class TelegramCurrencyDigestChartRenderer:
         style = self._SERIES_STYLES[kind]
         label = series.label if series else self._default_series_label(kind)
         label = self._ellipsize(draw, label, self._fonts["metric_label"], width - 30)
-        self._draw_legend_line(draw, (x, y + 10), (x + 20, y + 10), style)
-        draw.text((x + 29, y), label, font=self._fonts["metric_label"], fill=self._MUTED)
+        self._draw_legend_line(draw, (x, y + 14), (x + 20, y + 14), style)
+        draw.text((x + 29, y), label, font=self._fonts["metric_label"], fill="#C8D6EA")
 
         points = self._window_points(series, period_start=period_start, period_end=period_end)
         available = [(day, value, source) for day, value, source in points if value is not None]
         if not available:
-            draw.text((x, y + 26), "нет данных", font=self._fonts["metric_value"], fill="#7387A5")
+            draw.text((x, y + 32), "нет данных", font=self._fonts["metric_label"], fill=self._MUTED)
             return
         latest_day, latest_value, latest_source = available[-1]
         assert latest_value is not None
         value_text = self._format_decimal(latest_value, places=4)
-        draw.text((x, y + 25), value_text, font=self._fonts["metric_value"], fill=style.color)
+        draw.text((x, y + 26), value_text, font=self._fonts["metric_value"], fill=style.color)
 
-        detail_parts: list[str] = []
-        if latest_source:
-            detail_parts.append(latest_source)
-        if latest_day != period_end:
-            detail_parts.append(f"на {latest_day:%d.%m}")
-        if len(available) >= 2:
-            delta = latest_value - available[0][1]  # type: ignore[operator]
-            detail_parts.append(f"{self._format_decimal(delta, places=4, signed=True)} за период")
-        if detail_parts:
-            detail = self._ellipsize(draw, " · ".join(detail_parts), self._fonts["small"], width)
-            draw.text((x, y + 53), detail, font=self._fonts["small"], fill=self._MUTED)
+        # A partial week is not the change for the interval in the header.
+        start_value = points[0][1]
+        if start_value is not None and latest_day == period_end:
+            delta = self._format_decimal(latest_value - start_value, places=4, signed=True)
+            delta_x = x + self._text_width(draw, value_text, self._fonts["metric_value"]) + 15
+            if delta_x + self._text_width(draw, delta, self._fonts["small"]) <= x + width:
+                draw.text((delta_x, y + 38), delta, font=self._fonts["small"], fill="#C8D6EA")
+        detail = f"На {latest_day:%d.%m.%Y}" if kind == "nbrb" else latest_source
+        if detail:
+            detail = self._ellipsize(draw, detail, self._fonts["small"], width)
+            draw.text((x, y + 68), detail, font=self._fonts["small"], fill=self._MUTED)
 
     def _draw_chart(
         self,
@@ -272,7 +281,7 @@ class TelegramCurrencyDigestChartRenderer:
         }
         values = [value for points in series_points.values() for _, value, _ in points if value is not None]
         if not values:
-            message = "Нет значений — пропуски не заполняются"
+            message = "За эти дни данных нет"
             message_width = self._text_width(draw, message, self._fonts["small"])
             draw.text(
                 ((left + right - message_width) / 2, top + max(0, (bottom - top - 14) / 2)),
@@ -316,14 +325,16 @@ class TelegramCurrencyDigestChartRenderer:
                     else:
                         draw.line((start, end), fill=style.color, width=3)
                 x, y = coordinates(day, value)
-                draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=style.color, outline=self._CARD, width=2)
+                radius = 7 if day == period_end else 5
+                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=style.color, outline=self._CARD, width=2)
                 previous = current
 
-        start_label = f"{period_start:%d.%m}"
-        end_label = f"{period_end:%d.%m}"
-        draw.text((left, bottom + 8), start_label, font=self._fonts["small"], fill=self._MUTED)
-        end_width = self._text_width(draw, end_label, self._fonts["small"])
-        draw.text((right - end_width, bottom + 8), end_label, font=self._fonts["small"], fill=self._MUTED)
+        for offset in range(day_count + 1):
+            day = period_start + timedelta(days=offset)
+            label = f"{day:%d.%m}"
+            font = self._fonts["small_bold" if day == period_end else "small"]
+            x, _ = coordinates(day, minimum)
+            draw.text((x - self._text_width(draw, label, font) / 2, bottom + 9), label, font=font, fill=self._MUTED)
 
     def _draw_footer(
         self,
@@ -333,14 +344,14 @@ class TelegramCurrencyDigestChartRenderer:
         period_start: date,
     ) -> None:
         draw.text(
-            (56, 1282),
-            "Точки отсутствующих дней не интерполируются",
+            (56, 1296),
+            f"Рядом с курсом — изменение с {period_start:%d.%m} по {payload.as_of:%d.%m}",
             font=self._fonts["small"],
-            fill="#7186A4",
+            fill=self._MUTED,
         )
-        generated = f"Данные: {period_start:%d.%m.%Y}–{payload.as_of:%d.%m.%Y}"
-        generated_width = self._text_width(draw, generated, self._fonts["small"])
-        draw.text((1024 - generated_width, 1282), generated, font=self._fonts["small"], fill="#7186A4")
+        note = "Разрыв линии — нет данных"
+        note_width = self._text_width(draw, note, self._fonts["small"])
+        draw.text((1024 - note_width, 1296), note, font=self._fonts["small"], fill=self._MUTED)
 
     def _window_points(
         self,
@@ -476,7 +487,7 @@ class TelegramCurrencyDigestChartRenderer:
     @staticmethod
     def _format_decimal(value: Decimal, *, places: int, signed: bool = False) -> str:
         prefix = "+" if signed and value > 0 else ""
-        return prefix + f"{value:,.{places}f}".replace(",", " ").replace(".", ",")
+        return prefix + f"{value:,.{places}f}".replace(",", " ").replace(".", ",").replace("-", "−")
 
     @staticmethod
     def _default_series_label(kind: CurrencyDigestChartSeriesKind) -> str:

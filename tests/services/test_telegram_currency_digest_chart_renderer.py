@@ -3,7 +3,7 @@ from decimal import Decimal
 from io import BytesIO
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.services.telegram_currency_digest_chart_renderer import (
     CurrencyDigestChartPanel,
@@ -132,6 +132,31 @@ def test_renderer_marks_absent_series_as_missing_without_reusing_another_rate():
     assert points[-3][1] == Decimal("3.25")
     assert points[-2][1] is None
     assert points[-1][1] is None
+
+
+def test_renderer_keeps_source_and_date_separate_and_skips_incomplete_week_delta(monkeypatch):
+    source = "Технобанк · наличные"
+    panel = CurrencyDigestChartPanel(
+        currency="USD", display_label="USD", bank_status="последние данные за 25.08",
+        series=(
+            CurrencyDigestChartSeries(
+                kind="bank_buy", label="Покупка банком",
+                points=_points("3.20", None, None, None, None, "3.21", None, source_label=source),
+            ),
+        ),
+    )
+    labels = []
+    original = ImageDraw.ImageDraw.text
+
+    def observe(draw, xy, text, *args, **kwargs):
+        labels.append(text)
+        return original(draw, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", observe)
+    TelegramCurrencyDigestChartRenderer().render(TelegramCurrencyDigestChartPayload(as_of=AS_OF, panels=(panel,)))
+    assert "Банки · последние данные за 25.08" in labels
+    assert "3,2100" in labels and source in labels
+    assert not any("…" in text or "+0,0100" in text for text in labels)
 
 
 def test_renderer_rejects_ambiguous_or_oversized_payloads():

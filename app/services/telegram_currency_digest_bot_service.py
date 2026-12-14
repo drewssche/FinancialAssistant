@@ -16,7 +16,7 @@ from app.services.bank_currency_rate_refresh_service import BankCurrencyRateRefr
 from app.services.bank_currency_rate_registry import display_scale
 from app.services.currency_rate_refresh_service import CurrencyRateRefreshService
 from app.services.currency_service import CurrencyService
-from app.services.telegram_currency_digest_chart_data_service import TelegramCurrencyDigestChartDataService
+from app.services.telegram_currency_digest_chart_data_service import DigestBankRates, TelegramCurrencyDigestChartDataService
 from app.services.telegram_currency_digest_chart_renderer import TelegramCurrencyDigestChartRenderer
 from app.services.telegram_message_format import ICON_CURRENCY, signed_decimal, title, trend_icon
 
@@ -116,7 +116,8 @@ class TelegramCurrencyDigestBotService:
         chat_id: str,
         config: dict,
     ) -> TelegramCurrencyDigestDelivery:
-        as_of = datetime.now(config["timezone"]).date()
+        now = datetime.now(config["timezone"])
+        as_of = now.date()
         currencies = config["tracked_currencies"]
         current_rates = {}
         for currency in currencies:
@@ -129,12 +130,15 @@ class TelegramCurrencyDigestBotService:
                 if len(rows) == 2 and rows[0]["rate_date"] == latest["rate_date"] - timedelta(days=1):
                     daily_change = latest["rate"] - rows[0]["rate"]
                 current_rates[currency] = {**latest, "change_value": daily_change}
-        bank_rows = self.currency_service.get_bank_rates(user_id=user_id, currencies=currencies)
+        bank_codes = config["bank_rate_banks"]
         bank_rates = {}
-        for currency in currencies:
-            fresh = [row for row in bank_rows if row["currency"] == currency and not row["stale"]]
-            if fresh:
-                bank_rates[currency] = self.chart_data_service.best_bank_rates(fresh)
+        if bank_codes:
+            bank_rows = self.currency_service.get_bank_rates(user_id=user_id, currencies=currencies)
+            for index, currency in enumerate(currencies):
+                bank_rates[currency] = self.chart_data_service.bank_days(
+                    user_id=user_id, currency=currency, bank_codes=bank_codes, current=bank_rows, now=now,
+                    include_history=config["chart_enabled"] and index < self.chart_data_service.MAX_PANELS,
+                )
         text = self.build_digest_text(
             currencies=currencies, current_rates=current_rates, bank_rates=bank_rates, as_of=as_of,
         )
@@ -309,9 +313,26 @@ class TelegramCurrencyDigestBotService:
         self.db.commit()
 
     @staticmethod
-    def build_digest_text(*, currencies, current_rates, bank_rates, as_of: date) -> str:
-        lines = [title(ICON_CURRENCY, "Курсы валют на сегодня")]
+    def build_digest_text(
+        *, currencies, current_rates, bank_rates: dict[str, list[DigestBankRates]], as_of: date,
+    ) -> str:
+        header = title(ICON_CURRENCY, f"Курсы в BYN · {as_of:%d.%m.%Y}")
+        statuses = {code: days[-1].status if days else "нет данных за 7 дней" for code, days in bank_rates.items()}
+        common_status = len(set(statuses.values())) == 1
+        shared_channel = None
+        if common_status:
+            channels = {
+                row["channel"] for days in bank_rates.values() if days for row in (days[-1].buy, days[-1].sell)
+            }
+            if len(channels) == 1 and len(bank_rates) > 1:
+                shared_channel = {"cash": "Обмен наличными", "online": "Обмен онлайн"}.get(channels.pop())
+            header += "\n🏦 "
+            if shared_channel:
+                header += shared_channel + "\n"
+            header += f"Банки · {next(iter(statuses.values()))}"
+        blocks = [header]
         for currency in currencies:
+            lines = []
             scale = display_scale(currency)
             label = f"{scale} {currency}" if scale > 1 else currency
             row = current_rates.get(currency)
@@ -321,19 +342,26 @@ class TelegramCurrencyDigestBotService:
                 change = row["change_value"]
                 icon = trend_icon(change) if change is not None else "ℹ️"
                 rate = Decimal(row["rate"]) * scale
-                line = f"{icon} {label} · курс НБРБ {rate:.4f}"
+                rate_text = f"{rate:.4f}".replace(".", ",")
+                line = f"{icon} {label} · НБРБ {rate_text}"
                 if row["rate_date"] != as_of:
                     line += f" на {row['rate_date']:%d.%m.%Y}"
                 if change is not None:
-                    line += f", {signed_decimal(change * scale, places=4)} за день"
+                    delta = signed_decimal(change * scale, places=4).replace(".", ",")
+                    line += f" · {delta} за день"
                 lines.append(line)
-            if currency in bank_rates:
-                buy, sell = bank_rates[currency]
-                lines.append(
-                    f"🏦 Покупка {Decimal(buy['buy_rate']):.4f} ({buy['bank_name']}) · "
-                    f"Продажа {Decimal(sell['sell_rate']):.4f} ({sell['bank_name']})"
-                )
-        return "\n".join(lines)
+            if not common_status and currency in statuses:
+                lines.append(f"🏦 Банки · {statuses[currency]}")
+            if days := bank_rates.get(currency):
+                latest = days[-1]
+                for side, point, offer in (
+                    ("Покупка", latest.buy_point, latest.buy), ("Продажа", latest.sell_point, latest.sell),
+                ):
+                    price = f"{point.value:.4f}".replace(".", ",")
+                    source = offer["bank_name"] if shared_channel else point.source_label
+                    lines.append(f"{side} {price} · {source}")
+            blocks.append("\n".join(lines))
+        return "\n\n".join(blocks)
 
     def build_photo_caption(self, text: str) -> str:
         normalized = str(text or "").strip()
@@ -341,14 +369,16 @@ class TelegramCurrencyDigestBotService:
             return normalized
         suffix = "\n… Остальные детали — в приложении."
         available = self.PHOTO_CAPTION_LIMIT - self._telegram_text_units(suffix)
-        kept_lines = []
-        for line in normalized.splitlines():
-            candidate = "\n".join([*kept_lines, line])
+        # Never split a currency's buy/sell pair when Telegram limits the caption.
+        separator = "\n\n" if "\n\n" in normalized else "\n"
+        kept_blocks = []
+        for block in normalized.split(separator):
+            candidate = separator.join([*kept_blocks, block])
             if self._telegram_text_units(candidate) > available:
                 break
-            kept_lines.append(line)
-        if kept_lines:
-            return "\n".join(kept_lines) + suffix
+            kept_blocks.append(block)
+        if kept_blocks:
+            return separator.join(kept_blocks) + suffix
         return self._truncate_to_telegram_units(normalized, available).rstrip() + suffix
 
     @staticmethod
@@ -376,7 +406,6 @@ class TelegramCurrencyDigestBotService:
             payload = self.chart_data_service.build_payload(
                 user_id=user_id,
                 tracked_currencies=config["tracked_currencies"],
-                bank_codes=config["bank_rate_banks"],
                 current_rates=current_rates,
                 bank_rates=bank_rates,
                 as_of=as_of,
@@ -407,8 +436,10 @@ class TelegramCurrencyDigestBotService:
             "enabled": currency_prefs.get("telegram_digest_enabled", False) is True,
             "time": str(currency_prefs.get("telegram_digest_time") or "10:00"),
             "timezone": timezone_obj,
-            "tracked_currencies": [str(item).strip().upper() for item in tracked if str(item).strip()],
-            "bank_rate_banks": list(currency_prefs.get("bank_rate_banks") or []),
+            "tracked_currencies": list(dict.fromkeys(
+                code for item in tracked if (code := str(item).strip().upper()) and code != "BYN"
+            )),
+            "bank_rate_banks": self.currency_service._normalize_bank_codes(currency_prefs.get("bank_rate_banks")),
             "chart_enabled": currency_prefs.get("telegram_digest_chart_enabled", True) is not False,
             "last_digest_sent_on": str(currency_prefs.get("last_digest_sent_on") or "").strip(),
             "digest_delivery_claimed_on": str(currency_prefs.get("digest_delivery_claimed_on") or "").strip(),
