@@ -140,6 +140,23 @@ class ReceiptScanIn(BaseModel):
     review: dict = Field(default_factory=dict)
 
 
+class ReceiptPart(BaseModel):
+    item_id: int = Field(gt=0)
+    quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+
+
+class ReceiptShare(BaseModel):
+    counterparty: str = Field(min_length=1, max_length=120)
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    parts: list[ReceiptPart] = Field(min_length=1, max_length=150)
+
+
+class ReceiptSplit(BaseModel):
+    currency: str = Field(min_length=3, max_length=3)
+    operation_date: date
+    shares: list[ReceiptShare] = Field(min_length=1, max_length=30)
+
+
 class OperationCreate(BaseModel):
     tags: TagNames = Field(default_factory=list)
     kind: str
@@ -234,6 +251,7 @@ class OperationSummaryOut(BaseModel):
 
 
 class MoneyFlowItemOut(BaseModel):
+    extra_amount: Decimal = Decimal("0")
     timeline_note_count: int = 0
     tags: TagNames = Field(default_factory=list)
     id: str

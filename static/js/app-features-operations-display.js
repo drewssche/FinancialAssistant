@@ -50,6 +50,13 @@
       if (!el.operationReceiptModal || !el.operationReceiptItems) {
         return;
       }
+      const share = document.getElementById("showReceiptShares");
+      if (share && options.bringToFront !== false) {
+        const available = options.operationId && (item.kind === "expense" || item.flow_direction === "outflow");
+        share.classList.toggle("hidden", !available);
+        share.textContent = "Разделить чек";
+        share.onclick = available ? () => window.App.receiptShares.open(options.operationId, share) : null;
+      }
       activeReceiptItem = item;
       const query = options.query || "";
       activeReceiptQuery = query;

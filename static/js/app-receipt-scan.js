@@ -54,6 +54,7 @@
     <div id="scanEmptyRows" hidden><p>Позиции не найдены. Их можно добавить вручную кнопкой «+».</p><button type="button" id="scanRetry" class="btn btn-secondary">${icons.svg('refresh')}Распознать ещё раз</button><button type="button" id="scanRetryCancel" class="btn btn-secondary" hidden>Отменить распознавание</button><p id="scanRetryStatus" class="muted-small" role="status"></p></div>
     <p class="sr-only" id="scanMathHint">Можно вводить вычисления: 7,11 − 0,71 · Enter — получить результат.</p><div id="scanRows"></div>
     <p id="scanArithmetic" role="status"></p><div id="scanReplaceOperation" class="scan-toolbar" hidden><span>Заменить заполненные поля операции данными этого чека?</span>${iconButton('scanReplaceYes','save','Заменить данные операции')}${iconButton('scanReplaceNo','close','Оставить операцию')}</div><label class="scan-confirm"><input id="scanConfirmed" type="checkbox">Проверил дату, магазин, валюту и позиции</label>
+    <label id="scanSplitField" class="scan-confirm" hidden><input id="scanSplit" type="checkbox">Разделить чек после записи</label>
     <footer><div id="scanScrollNav" role="group" aria-label="Прокрутка чека" hidden>
       ${iconButton('scanScrollTop','up','К началу чека')}${iconButton('scanScrollBottom','down','К концу чека')}
     </div><button type="submit" class="btn btn-primary" id="scanTransfer" disabled>${icons.svg("save")}<span></span></button></footer></form></div>
@@ -210,7 +211,7 @@
     if(busy&&draft)node('scanRetryStatus').textContent='Повтор отменён.';
     generation++;job?.cancel();job=null;setBusy(false);status('Распознавание отменено');
   }
-  function cleanup(){storePicker.close();originalTextMode=false;editedText='';node('scanText').readOnly=false;node('scanReparse').hidden=false;node('scanTextModes').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.textMode==='edited'));dialog.classList.remove('scan-drag-over');pendingPaste=null;node('scanPasteReplace').hidden=true;cancel();node('scanTextDialog').close();source=null;canvas.width=canvas.height=1;canvas.hidden=false;node('scanNoPhoto').hidden=true;node('scanBack').hidden=false;node('scanFile').value='';node('scanText').value='';node('scanRows').replaceChildren();originalText='';invalidateReview();node('scanWorkspace').hidden=true;setBusy(false);status('');}
+  function cleanup(){node('scanSplit').checked=false;storePicker.close();originalTextMode=false;editedText='';node('scanText').readOnly=false;node('scanReparse').hidden=false;node('scanTextModes').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.textMode==='edited'));dialog.classList.remove('scan-drag-over');pendingPaste=null;node('scanPasteReplace').hidden=true;cancel();node('scanTextDialog').close();source=null;canvas.width=canvas.height=1;canvas.hidden=false;node('scanNoPhoto').hidden=true;node('scanBack').hidden=false;node('scanFile').value='';node('scanText').value='';node('scanRows').replaceChildren();originalText='';invalidateReview();node('scanWorkspace').hidden=true;setBusy(false);status('');}
   async function open(mode='create', options={}){
     if(mode==='edit'&&state.editDebtMovement)return;
     standalone=mode==='create'&&Boolean(options.fromList);
@@ -766,6 +767,7 @@
     summary.textContent=globalErrors.length?globalErrors.join(' · '):errors.length?'':'Суммы сходятся. Сверьте названия и цифры с фото.';
     summary.hidden=!summary.textContent||(!draft.rows.length&&!draft.unsupported);summary.classList.toggle('scan-error',!!globalErrors.length);
     const submit=node('scanTransfer');
+    node('scanSplitField').hidden=!standalone;
     const amount=draft.total>0?' · '+moneyFormat.format(draft.total/100)+' '+currency:'';
     submit.querySelector('span').textContent=standalone?'Записать расход'+amount:'Перенести в черновик';
     submit.disabled=errors.length>0||!node('scanConfirmed').checked||transferred||saving;
@@ -870,6 +872,7 @@
     };
     return {
       key: crypto.randomUUID(), owner: state.currentUserId, body: JSON.stringify(payload),
+      split: node('scanSplit').checked,
       label: [draft.shop, core.formatDateRu(draft.date), moneyFormat.format(draft.total / 100) + ' ' + currency].join(' · '),
     };
   }
@@ -959,6 +962,7 @@
     hideSubmission();
     if (rejection) {
       await restoreRejectedExpense(current, rejection);
+      node('scanSplit').checked=Boolean(current.split);
       return;
     }
     cleanup();
@@ -968,6 +972,7 @@
     context = 'create';
     dialog.close();
     core.notify('Расход записан', {type: 'success'});
+    if(current.split)window.App.receiptShares.open(result.id);
     window.App.getRuntimeModule('operations').refreshAfterCreate(result.category_id).catch(() => {
       core.notify('Расход записан. Не удалось обновить список операций.', {type: 'error'});
     });

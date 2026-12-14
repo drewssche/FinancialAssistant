@@ -113,6 +113,7 @@ def create_repayment(
             debt_id=debt_id,
             amount=payload.amount,
             repayment_date=payload.repayment_date,
+            expected_outstanding=payload.expected_outstanding,
             note=payload.note,
         )
         return repayment

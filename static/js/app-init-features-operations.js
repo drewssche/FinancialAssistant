@@ -73,7 +73,7 @@
           const item = flow?.source_kind === "operation" && Number(flow.source_id) === operationId && flow.receipt_items?.length
             ? { ...flow, id: operationId, operation_date: flow.event_date }
             : await core.requestJson(`/api/v1/operations/${operationId}`, { headers: core.authHeaders() });
-          operationsFeature.openOperationReceiptModal(item, { query: row?.dataset.receiptSearch || "", opener: button });
+          operationsFeature.openOperationReceiptModal(item, { query: row?.dataset.receiptSearch || "", opener: button, operationId });
         },
       });
     }

@@ -45,7 +45,7 @@ def static_server_url() -> str:
         port = s.getsockname()[1]
 
     process = subprocess.Popen(
-        [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
+        [sys.executable, "-m", "tests.e2e.static_server", str(port), "--bind", "127.0.0.1"],
         cwd=str(repo_root),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -447,51 +447,7 @@ def page_with_debts_api_mock():
                 repayments.insert(0, repayment_record)
 
                 overpay = amount - applied_amount
-                if overpay > 0:
-                    reverse_direction = "borrow" if debt["direction"] == "lend" else "lend"
-                    reverse_debt = None
-                    for candidate in card.get("debts", []):
-                        if candidate["id"] == debt_id:
-                            continue
-                        if candidate.get("direction") == reverse_direction and float(candidate.get("outstanding_total") or 0.0) > 0:
-                            reverse_debt = candidate
-                            break
-                    if reverse_debt:
-                        reverse_debt["principal"] = fmt_amount(float(reverse_debt["principal"]) + overpay)
-                        recalc_debt(reverse_debt)
-                        add_issuance(
-                            reverse_debt,
-                            amount=overpay,
-                            issuance_date=payload.get("repayment_date"),
-                            note=f"Переплата по долгу #{debt_id}",
-                        )
-                    else:
-                        reverse_id = next_debt_id
-                        next_debt_id += 1
-                        reverse_debt = {
-                            "id": reverse_id,
-                            "counterparty_id": debt["counterparty_id"],
-                            "direction": reverse_direction,
-                            "principal": fmt_amount(overpay),
-                            "repaid_total": "0.00",
-                            "forgiven_total": "0.00",
-                            "closure_reason": None,
-                            "outstanding_total": fmt_amount(overpay),
-                            "start_date": payload.get("repayment_date"),
-                            "due_date": None,
-                            "note": f"Переплата по долгу #{debt_id}",
-                            "created_at": "2026-03-05T10:00:00Z",
-                            "repayments": [],
-                            "forgivenesses": [],
-                            "issuances": [],
-                        }
-                        add_issuance(
-                            reverse_debt,
-                            amount=overpay,
-                            issuance_date=payload.get("repayment_date"),
-                            note=reverse_debt["note"],
-                        )
-                        card["debts"].append(reverse_debt)
+                repayment_record["extra_amount"] = fmt_amount(overpay)
                 recalc_card(card)
                 return json_response(route, repayment_record, status=201)
             return json_response(route, {"detail": "Debt not found"}, status=404)
@@ -1096,25 +1052,26 @@ def test_edit_and_delete_debt(static_server_url: str, page_with_debts_api_mock):
 
 
 @pytest.mark.e2e
-def test_overpay_creates_reverse_direction_debt(static_server_url: str, page_with_debts_api_mock):
+def test_repayment_keeps_the_change_by_default(static_server_url: str, page_with_debts_api_mock):
     page = page_with_debts_api_mock
     page.goto(f"{static_server_url}/static/index.html")
     _login_via_mock_telegram(page)
-
     page.click("button[data-section='debts']")
-    page.wait_for_selector("#debtsSection:not(.hidden)")
     page.locator("tr:has(button[data-repay-debt-id='9001'])").hover()
     page.click("button[data-repay-debt-id='9001']")
-    page.wait_for_selector("#debtRepaymentModal:not(.hidden)")
-    page.fill("#repaymentAmount", "120")
+    page.set_viewport_size({"width": 375, "height": 740})
+    page.fill("#repaymentAmount", "100.21")
+    assert "Сверх долга" in page.inner_text("#repaymentCarryValue")
+    assert page.locator("#repaymentCarryRow input, #repaymentCarryRow button").count() == 0
+    page.fill("#repaymentAmount", "100")
+    assert not page.is_visible("#repaymentCarryRow")
+    page.fill("#repaymentAmount", "100.21")
     page.fill("#repaymentDate", "2026-03-06")
-    page.click("#submitDebtRepaymentBtn")
+    with page.expect_request("**/debts/9001/repayments") as pending:
+        page.click("#submitDebtRepaymentBtn")
+    assert pending.value.post_data_json["amount"] == "100.21"
     page.wait_for_selector("#debtRepaymentModal", state="hidden")
-
-    card = page.locator("#debtsCards .debt-card", has_text="Анна")
-    card.wait_for()
-    assert card.locator("tr:has-text('Я взял')").count() == 1
-    assert card.locator("tr:has-text('20,00')").count() >= 1
+    assert not page.locator("#debtsCards .debt-card", has_text="Анна").count()
 
 
 @pytest.mark.e2e

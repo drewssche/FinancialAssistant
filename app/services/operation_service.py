@@ -24,7 +24,7 @@ from app.core.cache import (
     set_json,
 )
 from app.core.logging import log_background_job_event
-from app.db.models import Category, CategoryGroup, OperationItemTemplate
+from app.db.models import Category, CategoryGroup, DebtIssuance, OperationItemTemplate
 from app.repositories.preference_repo import PreferenceRepository
 from app.repositories.operation_repo import OperationRepository
 from app.services.activity_service import ActivityService
@@ -568,12 +568,17 @@ class OperationService:
             return next(iter(unique_receipt_category_ids))
         return None
 
+    def _has_receipt_shares(self, operation_id: int) -> bool:
+        return self.db.scalar(select(DebtIssuance.id).where(
+            DebtIssuance.receipt_operation_id == operation_id,
+        ).limit(1)) is not None
+
     def update_operation(self, user_id: int, operation_id: int, updates: dict):
         logged_fields = sorted(updates.keys() - {"fx_settlement"})
         if "kind" in updates and updates["kind"] is not None:
             self._validate_kind(updates["kind"])
 
-        item = self.repo.get_by_id(user_id=user_id, operation_id=operation_id)
+        item = self.repo.get_by_id(user_id=user_id, operation_id=operation_id, lock=True)
         if not item:
             raise LookupError("Operation not found")
         if (
@@ -761,6 +766,15 @@ class OperationService:
 
         if normalized_items == []:
             updates["receipt_currency"] = None
+        if self._has_receipt_shares(operation_id):
+            changed = any(key in updates and updates[key] != getattr(item, key)
+                          for key in ("kind", "operation_date", "currency", "original_amount", "receipt_currency"))
+            if normalized_items is not None:
+                old = [(row.name, row.quantity, row.line_total) for row in before_receipt_items]
+                new = [(row["name"], row["quantity"], row["line_total"]) for row in normalized_items]
+                changed = changed or old != new
+            if changed:
+                raise ValueError("Чек уже разделён. Нельзя менять его дату, состав, сумму и валюту при связанных долгах")
         item = self.repo.update(item, updates)
 
         if normalized_items is not None:
@@ -829,9 +843,11 @@ class OperationService:
         return self._serialize_operation(user_id=user_id, operation=item)
 
     def delete_operation(self, user_id: int, operation_id: int) -> None:
-        item = self.repo.get_by_id(user_id=user_id, operation_id=operation_id)
+        item = self.repo.get_by_id(user_id=user_id, operation_id=operation_id, lock=True)
         if not item:
             raise LookupError("Operation not found")
+        if self._has_receipt_shares(operation_id):
+            raise ValueError("Чек разделён. Сначала проверьте и удалите связанные долги, если хотите отменить покупку")
 
         self.repo.sync_work_payment_link_snapshots(user_id=user_id, operation=item)
 

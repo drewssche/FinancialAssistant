@@ -507,7 +507,9 @@
         ? "Валюта"
         : "Операция";
     const title = item?.title || "Событие";
-    const subtitle = item?.subtitle || "";
+    const subtitle = sourceKind === "debt" && Number(item.extra_amount) > 0
+      ? `${item.subtitle} · сверх долга ${core.formatMoney(item.extra_amount, { currency: item.currency })}`
+      : item?.subtitle || "";
     const eventTone = sourceKind === "debt"
       ? (flowDirection === "inflow" ? "positive" : "negative")
       : sourceKind === "fx"

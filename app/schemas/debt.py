@@ -12,6 +12,8 @@ class DebtMovementUpdate(BaseModel):
 
 
 class DebtMovementOut(DebtMovementUpdate):
+    extra_amount: Decimal = Decimal("0")
+    repayment_limit: Decimal | None = None
     id: int
     debt_id: int
     movement_kind: Literal["issuance", "repayment"]
@@ -32,7 +34,8 @@ class DebtCreate(BaseModel):
 
 
 class DebtRepaymentCreate(BaseModel):
-    amount: Decimal
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    expected_outstanding: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
     repayment_date: date
     note: str | None = None
 
@@ -63,6 +66,8 @@ class DebtRepaymentOut(BaseModel):
     id: int
     debt_id: int
     amount: Decimal
+    extra_amount: Decimal = Decimal("0")
+    cash_amount: Decimal
     currency: str = "BYN"
     base_currency: str = "BYN"
     current_base_amount: Decimal | None = None
@@ -88,6 +93,8 @@ class DebtForgivenessOut(BaseModel):
 
 
 class DebtIssuanceOut(BaseModel):
+    receipt_operation_id: int | None = None
+    receipt_parts: list[dict] | None = None
     id: int
     debt_id: int
     amount: Decimal

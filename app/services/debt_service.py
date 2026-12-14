@@ -84,10 +84,13 @@ class DebtService:
 
     @staticmethod
     def _serialize_repayment(repayment) -> dict:
+        extra = Decimal(getattr(repayment, "extra_amount", 0) or 0)
         return {
             "id": int(repayment.id),
             "debt_id": int(repayment.debt_id),
             "amount": Decimal(repayment.amount),
+            "extra_amount": extra,
+            "cash_amount": Decimal(repayment.amount) + extra,
             "repayment_date": repayment.repayment_date,
             "note": repayment.note,
             "created_at": repayment.created_at,
@@ -107,6 +110,8 @@ class DebtService:
     @staticmethod
     def _serialize_issuance(issuance) -> dict:
         return {
+            "receipt_operation_id": getattr(issuance, "receipt_operation_id", None),
+            "receipt_parts": getattr(issuance, "receipt_parts", None),
             "id": int(issuance.id),
             "debt_id": int(issuance.debt_id),
             "amount": Decimal(issuance.amount),
@@ -125,6 +130,10 @@ class DebtService:
         currency: str = "BYN",
         due_date: date | None = None,
         note: str | None = None,
+        *,
+        receipt_operation_id: int | None = None,
+        receipt_parts: list[dict] | None = None,
+        commit: bool = True,
     ):
         self._validate_direction(direction)
         self._validate_positive_amount(principal, "principal")
@@ -137,7 +146,8 @@ class DebtService:
         cp = self.repo.get_counterparty_by_name_ci(user_id=user_id, name_ci=name_ci)
         if not cp:
             cp = self.repo.create_counterparty(user_id=user_id, name=normalized_name, name_ci=name_ci)
-        merge_target = self.repo.find_active_merge_candidate(
+        # A receipt share has its own settlement history, even for an existing contact.
+        merge_target = None if receipt_operation_id else self.repo.find_active_merge_candidate(
             user_id=user_id,
             counterparty_id=cp.id,
             direction=direction,
@@ -192,21 +202,26 @@ class DebtService:
                     "counterparty": cp.name,
                 },
             )
-        self.repo.create_issuance(
+        issuance = self.repo.create_issuance(
             debt_id=debt.id,
             amount=principal,
             issuance_date=start_date,
             note=note,
         )
+        issuance.receipt_operation_id = receipt_operation_id
+        issuance.receipt_parts = receipt_parts
         self.activity.record(
             user_id=user_id,
             actor_user_id=user_id,
             entity_type="debt",
             entity_id=int(debt.id),
             event_type="issued",
-            title="Сумма долга выдана",
+            title=f"Доля чека №{receipt_operation_id}" if receipt_operation_id else "Сумма долга выдана",
             metadata={"amount": str(principal), "currency": debt.currency, "date": start_date.isoformat(), "note": note},
         )
+        if not commit:
+            self.db.flush()
+            return debt, cp
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
         invalidate_dashboard_analytics_cache(user_id)
@@ -229,11 +244,17 @@ class DebtService:
             ("lend", "repayment"): "Мне вернули долг",
             ("borrow", "repayment"): "Я вернул долг",
         }
+        limit = None
+        extra = getattr(movement, "extra_amount", Decimal("0"))
+        if movement_kind == "repayment":
+            limit = Decimal(debt.principal) - self._current_totals(debt_id=debt.id)[2] + movement.amount
         return {
             "id": movement.id,
             "debt_id": debt.id,
             "movement_kind": movement_kind,
-            "amount": movement.amount,
+            "amount": movement.amount + extra,
+            "extra_amount": extra,
+            "repayment_limit": limit,
             "event_date": getattr(movement, f"{movement_kind}_date"),
             "note": movement.note,
             "currency": debt.currency,
@@ -262,10 +283,19 @@ class DebtService:
             raise LookupError("Движение долга не найдено")
         date_field = f"{movement_kind}_date"
         activity_fields = ["amount", date_field, "note"]
+        if movement_kind == "repayment":
+            activity_fields.append("extra_amount")
+        elif movement.receipt_operation_id:
+            raise ValueError("Доля чека учитывается в исходной операции")
         before = ActivityService.snapshot(movement, activity_fields)
-        delta = Decimal(amount) - Decimal(movement.amount)
         _, _, settled = self._current_totals(debt_id=debt_id)
         principal = Decimal(debt.principal)
+        if movement_kind == "repayment":
+            # Preserve how a payment was applied when only the note or date changes.
+            limit = principal - settled + movement.amount
+            extra_amount = movement.extra_amount if movement.cash_amount == amount else max(Decimal("0"), amount - limit)
+            amount -= extra_amount
+        delta = Decimal(amount) - Decimal(movement.amount)
         new_start = debt.start_date
         if movement_kind == "repayment":
             if settled + delta > principal:
@@ -284,6 +314,8 @@ class DebtService:
 
         # Validate before changing either the movement or the debt totals.
         movement.amount = amount
+        if movement_kind == "repayment":
+            movement.extra_amount = extra_amount
         setattr(movement, f"{movement_kind}_date", event_date)
         movement.note = note
         if movement_kind == "issuance":
@@ -295,7 +327,7 @@ class DebtService:
         self.activity.record_updated(
             user_id=user_id, actor_user_id=user_id, entity_type="debt", entity_id=debt_id,
             before=before, after=ActivityService.snapshot(movement, activity_fields),
-            labels={"amount": "Сумма", date_field: "Дата операции", "note": "Комментарий"},
+            labels={"amount": "Сумма", "extra_amount": "Сверх долга", date_field: "Дата операции", "note": "Комментарий"},
             metadata={"movement_kind": movement_kind, "movement_id": movement_id},
             title="Погашение долга изменено" if movement_kind == "repayment" else "Выдача долга изменена",
         )
@@ -369,21 +401,28 @@ class DebtService:
         amount: Decimal,
         repayment_date: date,
         note: str | None = None,
+        *,
+        expected_outstanding: Decimal | None = None,
+        commit: bool = True,
     ):
         self._validate_positive_amount(amount, "amount")
-        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id)
+        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id, lock=True)
         if not debt:
             raise LookupError("Debt not found")
-        repaid, forgiven, settled_total = self._current_totals(debt_id=debt_id)
+        _, _, settled_total = self._current_totals(debt_id=debt_id)
         principal = Decimal(debt.principal)
         outstanding = principal - settled_total
         if outstanding <= 0:
             raise ValueError("Debt is already closed")
+        if expected_outstanding is not None and expected_outstanding != outstanding:
+            raise ValueError("Остаток изменился. Откройте долг заново")
 
-        applied_amount = amount if amount <= outstanding else outstanding
+        applied_amount = min(amount, outstanding)
+        extra = amount - applied_amount
         repayment = self.repo.create_repayment(
             debt_id=debt_id,
             amount=applied_amount,
+            extra_amount=extra,
             repayment_date=repayment_date,
             note=note,
         )
@@ -393,76 +432,21 @@ class DebtService:
             entity_type="debt",
             entity_id=int(debt.id),
             event_type="repaid",
-            title="Погашение долга",
-            metadata={"amount": str(applied_amount), "currency": debt.currency, "date": repayment_date.isoformat(), "note": note},
+            title=f"Погашение · сверх долга {extra:.2f} {debt.currency}".replace(".", ",") if extra else "Погашение долга",
+            metadata={"amount": str(applied_amount + extra), "currency": debt.currency,
+                      "date": repayment_date.isoformat(), "note": note, "extra_amount": str(extra)},
         )
 
-        overpay = amount - applied_amount
-        if overpay > 0:
-            reverse_direction = "borrow" if debt.direction == "lend" else "lend"
-            merge_target = self.repo.find_active_merge_candidate(
-                user_id=user_id,
-                counterparty_id=debt.counterparty_id,
-                direction=reverse_direction,
-                currency=str(getattr(debt, "currency", "BYN") or "BYN").upper(),
-                base_currency=str(getattr(debt, "base_currency", "BYN") or "BYN").upper(),
-            )
-            carry_note = note or f"Переплата по долгу #{debt.id}"
-            if merge_target:
-                updates = {
-                    "principal": Decimal(merge_target.principal) + overpay,
-                    "original_principal": Decimal(getattr(merge_target, "original_principal", merge_target.principal)) + overpay,
-                }
-                if repayment_date and repayment_date < merge_target.start_date:
-                    updates["start_date"] = repayment_date
-                if carry_note and not merge_target.note:
-                    updates["note"] = carry_note
-                counter_debt = self.repo.update_debt(merge_target, updates)
-            else:
-                counter_debt = self.repo.create_debt(
-                    user_id=user_id,
-                    counterparty_id=debt.counterparty_id,
-                    direction=reverse_direction,
-                    principal=overpay,
-                    original_principal=overpay,
-                    currency=str(getattr(debt, "currency", "BYN") or "BYN").upper(),
-                    base_currency=str(getattr(debt, "base_currency", "BYN") or "BYN").upper(),
-                    start_date=repayment_date,
-                    due_date=None,
-                    note=carry_note,
-                )
-                self.activity.record_created(
-                    user_id=user_id,
-                    actor_user_id=user_id,
-                    entity_type="debt",
-                    entity_id=int(counter_debt.id),
-                    title="Долг создан из переплаты",
-                    metadata=ActivityService.snapshot(counter_debt, self.ACTIVITY_FIELDS),
-                )
-            self.repo.create_issuance(
-                debt_id=counter_debt.id,
-                amount=overpay,
-                issuance_date=repayment_date,
-                note=carry_note,
-            )
-            self.activity.record(
-                user_id=user_id,
-                actor_user_id=user_id,
-                entity_type="debt",
-                entity_id=int(counter_debt.id),
-                event_type="issued",
-                title="Сумма долга выдана",
-                metadata={"amount": str(overpay), "currency": debt.currency, "date": repayment_date.isoformat(), "note": carry_note},
-            )
-
+        if applied_amount == outstanding:
+            debt.closure_reason = None
+        if not commit:
+            self.db.flush()
+            return repayment
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
         invalidate_dashboard_analytics_cache(user_id)
         invalidate_debts_cache(user_id)
         self.db.refresh(repayment)
-        if Decimal(debt.principal) - (repaid + forgiven + applied_amount) <= 0:
-            debt.closure_reason = None
-            self.db.commit()
         self.debt_reminder_service.sync_debt_job(user_id=user_id, debt_id=int(debt.id))
         return repayment
 
@@ -541,6 +525,10 @@ class DebtService:
 
         direction = updates.get("direction", debt.direction)
         self._validate_direction(direction)
+        if any(key in updates and updates[key] != getattr(debt, key)
+               for key in ("currency", "principal", "direction", "start_date")):
+            if any(row.receipt_operation_id for row in self.repo.list_issuances_for_debts([debt_id])):
+                raise ValueError("Сумма, дата, тип и валюта доли привязаны к чеку")
 
         principal = updates.get("principal", debt.principal)
         self._validate_positive_amount(Decimal(principal), "principal")
@@ -827,7 +815,7 @@ class DebtService:
                     "currency": currency,
                     "base_currency": base_currency,
                     "current_base_amount": self._resolve_live_base_amount(
-                        amount=Decimal(item.amount),
+                        amount=Decimal(item.amount) + Decimal(getattr(item, "extra_amount", 0) or 0),
                         currency=currency,
                         base_currency=base_currency,
                         current_rate=current_rate,

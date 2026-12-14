@@ -246,9 +246,24 @@
           }else{link.className='btn btn-secondary btn-xs';link.textContent='Открыть страницу';actions.append(link);}
         }
         if(found.site_selection&&!found.reference_only){
-          const select=document.createElement('button');select.type='button';select.className='btn btn-secondary btn-xs';
-          select.textContent=row.site_selection===found.site_selection?(found.price_unpublished?'Связь подтверждена':'Ссылка выбрана'):found.requires_confirmation?'Подтвердить товар и связать':found.matched_by==='saved_link'?'Использовать сохранённую связь':'Выбрать ссылку';select.disabled=row.site_selection===found.site_selection;
-          select.onclick=()=>{row.site_selection=found.site_selection;row.site_name=found.name;row.site_preview=items;if(!found.code_warning&&!sizeMismatch(found))onSiteSelect({...found,use_measurement:true});showPreview(items);onChange();};actions.append(select);
+          const linked=found.already_linked||found.matched_by==='saved_link';
+          const pending=row.site_selection===found.site_selection;
+          if(linked||pending){
+            const label=linked?'Уже связано':'Свяжем при сохранении';
+            match.textContent=found.matched_by==='saved_link'?label:match.textContent+' · '+label;
+            match.classList.add('receipt-preview-confirmed');
+          }
+          if(!linked){
+            const select=document.createElement('button');select.type='button';select.className='btn btn-secondary btn-xs';
+            select.textContent=pending?'Отменить связь':'Связать с магазином';
+            select.title=pending?'Отменить выбор страницы':'При сохранении чека добавим эту страницу в каталог товара';
+            select.onclick=()=>{
+              row.site_selection=pending?null:found.site_selection;row.site_name=pending?'':found.name;row.site_preview=items;
+              if(!pending&&!found.code_warning&&!sizeMismatch(found))onSiteSelect({...found,use_measurement:true});
+              showPreview(items);onChange();
+            };
+            actions.append(select);
+          }
         }
         // Public metadata is a proposal: never replace receipt fields automatically.
         const use=document.createElement('button');use.type='button';use.className='btn btn-secondary btn-xs';use.textContent='Использовать название';
@@ -286,7 +301,7 @@
       const current=row.package_quantity&&units[row.package_unit]?[Number(row.package_quantity),row.package_unit]:named?[Number(named[1].replace(',','.')),named[2].toLowerCase()]:null;
       return Boolean(current&&site&&(units[current[1]][0]!==units[site[2].toLowerCase()][0]||Math.abs(current[0]*units[current[1]][1]-Number(site[1].replace(',','.'))*units[site[2].toLowerCase()][1])>.001));
     };
-    const siteContext=()=>JSON.stringify([shop(),isKorona()?row.name:null,receiptPayload(row)]);
+    const siteContext=()=>JSON.stringify([shop(),row.template_id||row.catalog?.template_id,isKorona()?row.name:null,receiptPayload(row)]);
     function catalogPreview(codes){
       const hit=matchData?.auto_match&&matchData.items?.length===1&&matchData.items[0];
       if(!hit?.product_image_id||row.catalog_new||!matchesSelection(hit)||!window.App.getRuntimeModule?.('catalog-media')?.renderThumb)return null;
@@ -355,6 +370,9 @@
         const data=await siteRequest(()=>{if(token!==seq||!connected()||before!==signature())return null;return core.requestJson('/api/v1/operations/catalog-products/lookup-site-codes',{timeoutMs:60000,method:'POST',headers:{...core.authHeaders(),'Content-Type':'application/json'},body:JSON.stringify(request)});});
         if(!data||token!==seq||!connected()||before!==signature())return;
         const items=data.items||[];
+        const selected=row.site_preview?.find(item=>item.site_selection&&item.site_selection===row.site_selection);
+        const refreshed=selected?.url&&items.find(item=>!item.reference_only&&item.url===selected.url&&item.site_selection);
+        if(refreshed)row.site_selection=refreshed.already_linked?null:refreshed.site_selection;
         row.site_preview=items;row.site_preview_context=context;
         row.site_price_retry_at=Date.now();
         siteStatus.textContent=items.length?(otherSources?'Найдено в других магазинах — для сверки':'Найдено на сайте источника'):data.state==='unavailable'?'Не удалось проверить сайт или прочитать карточку. Повторите поиск или проверьте другие магазины.':data.state==='not_found'?(isKorona()&&!otherSources?'В каталоге Короны похожих товаров не найдено. Можно сохранить товар без ссылки.':'На сайте точных совпадений по коду не найдено'):data.state==='unsupported'?'Поиск на сайте этого источника пока не поддерживается.':data.state==='missing_name'?'Введите название товара для поиска в каталоге Короны.':data.state==='missing_codes'?'Внутренние коды проверяются только в каталоге выбранного магазина.':'';

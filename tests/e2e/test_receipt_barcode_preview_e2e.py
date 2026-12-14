@@ -61,7 +61,7 @@ def test_closed_row_waits_then_shows_a_photo_without_altering_the_receipt(
     expect(card).to_contain_text('Бульварские · 430 г')
     expect(card).to_contain_text('Штрихкод совпадает')
     expect(card.locator('.receipt-preview-price')).to_have_count(0)
-    expect(card.get_by_role('button', name='Выбрать ссылку')).to_have_count(0)
+    expect(card.get_by_role('button', name='Связать с магазином')).to_have_count(0)
     expect(card.get_by_role('button', name='Обновить цену')).to_have_count(0)
     expect(row.locator('[data-scan-field=name]')).to_have_value('ООО «Либретик» Пельмени 430г')
     expect(row.locator('[data-scan-field=price]')).to_have_value('5.99')

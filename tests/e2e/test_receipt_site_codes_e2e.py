@@ -29,7 +29,7 @@ def test_site_exact_match_keeps_receipt_amount_and_draft_selection(static_server
     expect(p.locator('#scanShop')).to_have_value('Соседи')
     expect(p.locator('.receipt-product-preview')).to_have_count(1)
     expect(p.locator('[data-scan-field=name]').first).to_have_value('ООО «Либретик» Пельмени 430г')
-    p.get_by_role('button',name='Выбрать ссылку',exact=True).click()
+    p.get_by_role('button',name='Связать с магазином',exact=True).click()
     p.get_by_role('button',name='Использовать название',exact=True).click()
     expect(p.locator('[data-scan-field=name]').first).to_have_value('Пельмени Бульварские 430 г')
     expect(p.locator('[data-scan-field=price]').first).to_have_value('5.99')
@@ -51,7 +51,7 @@ def test_multiple_site_matches_require_choice_and_shop_change_drops_selection(st
     # Reuse the existing code result buttons for explicit choices.
     p.wait_for_function("document.querySelector('.scan-codes-host')?.textContent.includes('Пельмени A')")
     card=p.locator('.receipt-product-preview').filter(has_text='Пельмени B 430 г')
-    card.get_by_role('button',name='Выбрать ссылку').click()
+    card.get_by_role('button',name='Связать с магазином').click()
     card.get_by_role('button',name='Использовать название').click()
     expect(p.locator('[data-scan-field=name]').first).to_have_value('Пельмени B 430 г')
     p.route('**/catalog-products/lookup-site-codes', lambda r:r.fulfill(json={'items':[],'state':'unsupported'}))
@@ -94,7 +94,7 @@ def test_old_store_response_is_ignored_after_manual_source_change(static_server_
     p.wait_for_event('request',predicate=lambda r:r.url.endswith('/lookup-site-codes'))
     p.fill('#scanShop','Green')
     expect(p.locator('.receipt-product-preview')).to_contain_text('Пельмени Green 430 г')
-    p.get_by_role('button',name='Выбрать ссылку',exact=True).click()
+    p.get_by_role('button',name='Связать с магазином',exact=True).click()
     p.get_by_role('button',name='Использовать название',exact=True).click()
     expect(p.locator('[data-scan-field=name]').first).to_have_value('Пельмени Green 430 г')
     assert pending
@@ -133,7 +133,7 @@ def test_preview_is_read_only_responsive_and_other_store_never_links(static_serv
     card.scroll_into_view_if_needed();p.screenshot(path=f'/tmp/fa-product-preview-{width}.png')
     p.get_by_role('button',name='Другие магазины',exact=True).click()
     expect(card).to_contain_text('Другой магазин · для сверки')
-    expect(card.get_by_role('button',name='Выбрать ссылку')).to_have_count(0)
+    expect(card.get_by_role('button',name='Связать с магазином')).to_have_count(0)
     expect(p.get_by_role('link',name='Поиск в интернете',exact=True)).to_have_attribute('href','https://www.google.com/search?q=%224811040140757%22')
     web=p.get_by_role('link',name='Поиск в интернете',exact=True)
     web.scroll_into_view_if_needed()
@@ -162,7 +162,7 @@ def test_article_only_preview_stays_inside_selected_store(static_server_url,page
     expect(p.get_by_role('button',name='Другие магазины',exact=True)).to_have_count(0)
     expect(p.get_by_role('link',name='Поиск в интернете',exact=True)).to_have_count(0)
     expect(p.locator('[data-scan-field=price]').first).to_have_value('3.99')
-    p.get_by_role('button',name='Выбрать ссылку',exact=True).click()
+    p.get_by_role('button',name='Связать с магазином',exact=True).click()
     p.locator('#scanConfirmed').check();p.click('#scanTransfer')
     data=p.evaluate("window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()")
     assert data[0]['site_selection']=='article-selection' and float(data[0]['unit_price'])==3.99
@@ -256,3 +256,15 @@ def test_missing_site_price_can_be_refreshed_without_changing_receipt(static_ser
     expect(p.locator('[data-scan-field=price]').first).to_have_value('5.99')
     expect(p.locator('[data-scan-field=total]').first).to_have_value('5.99')
     assert requests[-1]['refresh'] is True
+
+
+@pytest.mark.e2e
+def test_existing_shop_link_is_a_status_not_an_action(static_server_url, page_with_receipt_api_mock):
+    page = page_with_receipt_api_mock
+    setup(page, static_server_url, {'items': [{
+        'name': 'Товар', 'site_selection': 'stored', 'already_linked': True, 'url': 'https://sosedi-dostavka.by/products/42',
+    }]})
+    card = page.locator('.receipt-product-preview')
+    expect(card.get_by_text('Уже связано', exact=False)).to_be_visible()
+    expect(card.get_by_role('button', name='Связать с магазином')).to_have_count(0)
+    expect(card.get_by_role('button', name='Отменить связь')).to_have_count(0)

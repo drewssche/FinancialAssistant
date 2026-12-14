@@ -1,6 +1,7 @@
 from app.schemas.receipt_price_hint import ReceiptPriceHintInput, ReceiptPriceHintOut
 from app.services.card_timeline import CardTimeline
 from app.services.receipt_code_service import ReceiptCodeConflict
+from app.services.receipt_split import ReceiptSplitService, SplitConflict
 from app.services.receipt_price_hint_service import ReceiptPriceHintService
 from datetime import date
 import hashlib
@@ -50,6 +51,7 @@ from app.schemas.operation import (
     OperationOut,
     OperationSummaryOut,
     OperationUpdate,
+    ReceiptSplit,
 )
 from app.services.catalog_media_service import (
     CatalogMediaService,
@@ -1147,6 +1149,32 @@ def get_receipt_scan(operation_id: int, response: Response,
     return result
 
 
+@router.get("/{operation_id}/shares")
+def get_receipt_shares(
+    operation_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db),
+):
+    try:
+        return ReceiptSplitService(db, user_id).describe(operation_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{operation_id}/shares", status_code=status.HTTP_201_CREATED)
+def create_receipt_shares(
+    operation_id: int, payload: ReceiptSplit, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db),
+):
+    try:
+        return ReceiptSplitService(db, user_id).create(operation_id, payload)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SplitConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/{operation_id}", response_model=OperationOut)
 def get_operation(
     operation_id: int,
@@ -1210,6 +1238,8 @@ def delete_operation(
     service = OperationService(db)
     try:
         service.delete_operation(user_id=user_id, operation_id=operation_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 

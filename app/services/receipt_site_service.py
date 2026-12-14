@@ -226,6 +226,8 @@ class ReceiptSiteService:
                         saved_url = url
                 except ValueError:
                     pass
+        # A page revisited for a price refresh can still be an unsaved choice.
+        linked_url = saved_url
         if refresh and refresh_selection and not other_sources:
             # Revisit the previously verified page, without repeating the retailer search.
             try:
@@ -253,7 +255,9 @@ class ReceiptSiteService:
                     'snapshot': snapshot, 'exp': now() + timedelta(days=7)}, signing_key(), algorithm='HS256')
                 image_token = _image_token(user_id, snapshot)
                 items.append({field: snapshot.get(field) for field in ('name', 'url', 'source', 'matched_by', 'matched_code', 'size_label', 'brand', 'code_warning', 'measurement', 'site_price')} |
-                    {'site_selection': selection, 'image_token': image_token, 'reference_only': other_sources})
+                    {'site_selection': selection, 'image_token': image_token, 'reference_only': other_sources,
+                     'already_linked': bool(not other_sources and linked_url and
+                                            provider.identify_url(snapshot['url']) == (key, linked_url))})
         return {'items': items[:8], 'auto_match': False,
                 'state': 'found' if items else 'unavailable' if failures else 'not_found',
                 'partial': incomplete, 'source': provider.PROVIDERS[key]['source'] if key else shop_name}
@@ -292,7 +296,8 @@ class ReceiptSiteService:
                                 'exp': now() + timedelta(days=7)}, signing_key(), algorithm='HS256')
             image_token = _image_token(user_id, snapshot)
             items.append({k: v for k, v in snapshot.items() if k != 'image_url'} |
-                         {'site_selection': token, 'image_token': image_token, 'reference_only': False})
+                         {'site_selection': token, 'image_token': image_token, 'reference_only': False,
+                          'already_linked': bool(saved_url)})
         return {'items': items, 'auto_match': False, 'state': 'found' if items else 'not_found', 'source': 'Корона'}
 
     def attach_korona(self, *, user_id, template, item, chosen):

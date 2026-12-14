@@ -207,6 +207,8 @@ class OperationMoneyFlowService:
                         continue
                     direction_sign = -1 if str(debt.get("direction") or "lend") == "lend" else 1
                     for issuance in debt.get("issuances", []) or []:
+                        if issuance.get("receipt_operation_id"):
+                            continue  # The cash already left with the whole receipt.
                         event_date = issuance.get("issuance_date")
                         if not include_event_date(event_date):
                             continue
@@ -246,6 +248,7 @@ class OperationMoneyFlowService:
                         if not include_direction(flow_direction):
                             continue
                         is_lend = direction_sign < 0
+                        cash = repayment.get("cash_amount") or repayment.get("amount") or 0
                         item = {
                             "id": f"debt-repayment:{repayment['id']}",
                             "source_kind": "debt",
@@ -253,9 +256,10 @@ class OperationMoneyFlowService:
                             "flow_direction": flow_direction,
                             "event_date": event_date,
                             "amount": self.operations._money(
-                                repayment.get("current_base_amount") or repayment.get("amount") or 0
+                                repayment.get("current_base_amount") or cash
                             ),
-                            "original_amount": self.operations._money(repayment.get("amount") or 0),
+                            "original_amount": self.operations._money(cash),
+                            "extra_amount": self.operations._money(repayment.get("extra_amount") or 0),
                             "currency": debt_currency,
                             "base_currency": debt_base_currency,
                             "fx_rate": self.operations._rate(Decimal("1")),

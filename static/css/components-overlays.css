@@ -662,7 +662,7 @@
   gap: var(--space-1);
 }
 
-#repaymentCarryRow {
+#repaymentCarryValue {
   color: #f3c887;
 }
 
@@ -1011,3 +1011,39 @@
 .scan-category { position: relative; min-width: 0; }
 .scan-category-picker { padding: 8px; width: min(28rem, calc(100vw - 3rem)); max-height: 360px; }
 .scan-category-picker .is-focused { background: var(--surface-active, #243b59); outline: 1px solid var(--accent, #ff9a32); }
+
+#scanSplitField[hidden], #receiptShares [hidden] { display:none !important; }
+#scanSplitField.scan-confirm { margin-top:-10px; color:var(--muted); }
+#receiptShares {
+  color:var(--text); background:var(--surface); border:1px solid var(--border);
+  border-radius:18px; padding:0; width:min(600px,calc(100vw - 20px));
+  box-sizing:border-box; max-height:calc(100dvh - 28px); overflow:hidden;
+}
+#receiptShares[open] { display:flex; flex-direction:column; }
+#receiptShares::backdrop { background:#060b16cf; }
+#receiptShares :is(header,footer,.rs-line,form,.rs-people,.rs-quantity) {
+  display:flex; justify-content:space-between; gap:10px; align-items:center;
+}
+#receiptShares :is(header,footer,main) { padding:14px 18px; }
+#receiptShares :is(header,footer) { flex-shrink:0; }
+#receiptShares header { border-bottom:1px solid var(--border); }
+#receiptShares h3 { margin:0 0 4px; }
+#receiptShares main { overflow:auto; overscroll-behavior:contain; }
+#receiptShares .rs-people { flex-wrap:wrap; justify-content:flex-start; margin:10px 0; gap:6px; }
+#receiptShares .rs-people button { min-height:44px; max-width:100%; overflow-wrap:anywhere; height:auto; white-space:normal; }
+#receiptShares [aria-pressed=true] { background:#20375a; color:#e3eeff; border-color:#77b4ff; }
+#receiptShares [role=alert]:not(:empty) { color:#ffb4b4; margin:8px 0; }
+#receiptShares .rs-line { padding:10px 0; overflow-wrap:anywhere; }
+#receiptShares [data-line], #receiptShares section { border-top:1px solid var(--border); }
+#receiptShares .rs-line > :last-child:not(:only-child) { flex:none; }
+#receiptShares :is(form input,.rs-line > :first-child) { min-width:0; }
+#receiptShares .rs-quantity { gap:4px; }
+#receiptShares .rs-quantity input { width:74px; text-align:center; padding:4px; }
+#receiptShares .rs-quantity button { min-width:44px; padding:4px; }
+#receiptShares footer { border-top:1px solid var(--border); flex-wrap:wrap; }
+#receiptShares footer strong { display:block; }
+@media(max-width:480px){
+  #receiptShares :is(header,footer,main) { padding:12px; }
+  #receiptShares [data-line]:has(input) { flex-wrap:wrap; }
+  #receiptShares .rs-quantity { margin-left:auto; }
+}

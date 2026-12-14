@@ -153,7 +153,8 @@
       if (el.repaymentBeforeValue) {
         el.repaymentBeforeValue.textContent = formatDebtMoney(outstanding, debt.currency || "BYN");
       }
-      if (entered <= outstanding) {
+      const extraCents = Math.round(entered * 100) - Math.round(outstanding * 100);
+      if (!(extraCents > 0)) {
         const left = Math.max(0, outstanding - entered);
         if (el.repaymentAfterValue) {
           el.repaymentAfterValue.textContent = formatDebtMoney(left, debt.currency || "BYN");
@@ -166,13 +167,12 @@
         }
         return;
       }
-      const overpay = entered - outstanding;
-      const reverseDirection = debtUi.debtDirectionActionLabel(debt.direction === "lend" ? "borrow" : "lend");
       if (el.repaymentAfterValue) {
         el.repaymentAfterValue.textContent = formatDebtMoney(0, debt.currency || "BYN");
       }
       if (el.repaymentCarryValue) {
-        el.repaymentCarryValue.textContent = `${formatDebtMoney(overpay, debt.currency || "BYN")} (${reverseDirection})`;
+        const money = formatDebtMoney(extraCents / 100, debt.currency || "BYN");
+        el.repaymentCarryValue.textContent = `Сверх долга · ${money}`;
       }
       if (el.repaymentCarryRow) {
         el.repaymentCarryRow.classList.remove("hidden");
@@ -241,11 +241,14 @@
         core.setStatus("Проверь сумму погашения");
         return;
       }
+      const currentDebt = findDebtById(debtId)?.debt;
+      if (!currentDebt) throw new Error("Откройте долг заново");
       await core.requestJson(`/api/v1/debts/${debtId}/repayments`, {
         method: "POST",
         headers: core.authHeaders(),
         body: JSON.stringify({
           amount: amount.formatted,
+          expected_outstanding: currentDebt.outstanding_total,
           repayment_date: repaymentDate,
           note: el.repaymentNote.value || null,
         }),
@@ -356,6 +359,7 @@
             type: "issuance",
             date: issuance.issuance_date || "",
             amount: Number(issuance.amount || 0),
+            receiptId: issuance.receipt_operation_id,
             note: issuance.note || "",
             id: Number(issuance.id || 0),
             created_at: issuance.created_at || "",
@@ -366,6 +370,7 @@
             type: "repayment",
             date: repayment.repayment_date || "",
             amount: Number(repayment.amount || 0),
+            extra: Number(repayment.extra_amount || 0),
             note: repayment.note || "",
             id: Number(repayment.id || 0),
             created_at: repayment.created_at || "",
@@ -445,7 +450,7 @@
           : (event.type === "repayment" || event.type === "forgiveness"
             ? "debt-history-event-repayment"
             : "debt-history-event-issuance");
-        const eventTitle = isStart
+        const eventTitle = event.receiptId ? `Доля чека №${Number(event.receiptId)}` : isStart
           ? (isBorrow ? "Начальная сумма: я взял в долг" : "Начальная сумма: я дал в долг")
           : (event.type === "repayment"
             ? debtUi.debtRepaymentEventLabel(isBorrow ? "borrow" : "lend")
@@ -464,7 +469,8 @@
         <div class="row" style="gap:8px; align-items:center;"><strong>${eventTitle}</strong>${eventChip}</div>
         <span class="muted-small">${event.date ? core.formatDateRu(event.date) : "-"}</span>
       </div>
-      <div class="debt-history-amount">${formatDebtMoney(event.amount, currency)}</div>
+      <div class="debt-history-amount">${formatDebtMoney(event.amount + (event.extra || 0), currency)}</div>
+      ${event.extra ? `<div class="muted-small">В счёт долга ${formatDebtMoney(event.amount, currency)} · сверх долга ${formatDebtMoney(event.extra, currency)}</div>` : ""}
       <div class="muted-small">Остаток после шага: ${formatDebtMoney(runningOutstanding, currency)}</div>
       ${event.note ? `<div class="muted-small">${core.highlightText(event.note, "")}</div>` : ""}
     </article>`);

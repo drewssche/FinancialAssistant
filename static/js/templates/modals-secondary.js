@@ -82,7 +82,9 @@
           <div class="repayment-delta-box">
             <div class="muted-small">До: <span id="repaymentBeforeValue">0.00</span></div>
             <div class="muted-small">После: <span id="repaymentAfterValue">0.00</span></div>
-            <div id="repaymentCarryRow" class="muted-small hidden">Перенос: <span id="repaymentCarryValue">0.00</span></div>
+            <div id="repaymentCarryRow" class="hidden">
+              <div class="muted-small" aria-live="polite" id="repaymentCarryValue"></div>
+            </div>
           </div>
           <div class="date-input-wrap" data-date-stepper>
             <input id="repaymentDate" class="input" type="date" aria-label="Дата погашения" required />
@@ -202,6 +204,7 @@
           <button id="closeOperationReceiptModalBtn" class="btn btn-secondary modal-close-btn btn-icon" type="button" title="Закрыть" aria-label="Закрыть">${window.App.icons.svg("close")}</button>
         </div>
         <div id="operationReceiptMeta" class="subtitle">—</div>
+        <button id="showReceiptShares" type="button" class="btn btn-secondary hidden">Разделить чек</button>
         <div id="operationReceiptItems" class="operation-receipt-items"></div>
       </div>
     </div>

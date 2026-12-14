@@ -313,8 +313,10 @@ class OperationRepository:
         self.db.flush()
         return operation
 
-    def get_by_id(self, user_id: int, operation_id: int) -> Operation | None:
+    def get_by_id(self, user_id: int, operation_id: int, *, lock: bool = False) -> Operation | None:
         stmt = select(Operation).where(Operation.user_id == user_id, Operation.id == operation_id)
+        if lock:
+            stmt = stmt.with_for_update()
         return self.db.scalar(stmt)
 
     def list_filtered(

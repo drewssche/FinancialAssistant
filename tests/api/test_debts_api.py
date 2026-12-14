@@ -134,7 +134,7 @@ def test_edit_debt_issuance_adjusts_principal_without_creating_another_issuance(
     assert updated["issuances"][0]["amount"] == "55.00"
 
 
-def test_edit_debt_movement_rejects_overpayment_and_wrong_owner(client: TestClient):
+def test_edit_debt_movement_extra_payment_and_wrong_owner(client: TestClient):
     debt = client.post("/api/v1/debts", json={
         "counterparty": "Олег", "direction": "lend", "principal": "50.00", "start_date": "2026-09-01",
     }).json()
@@ -142,7 +142,8 @@ def test_edit_debt_movement_rejects_overpayment_and_wrong_owner(client: TestClie
         "amount": "40.00", "repayment_date": "2026-09-05",
     }).json()
     url = f"/api/v1/debts/{debt['id']}/movements/repayment/{repayment['id']}"
-    assert client.patch(url, json={"amount": "51.00", "event_date": "2026-09-05"}).status_code == 400
+    assert client.patch(url, json={"amount": "51.00", "event_date": "2026-09-05"}).json()["extra_amount"] == "1.00"
+    assert client.patch(url, json={"amount": "40.00", "event_date": "2026-09-05"}).status_code == 200
     issuance_url = f"/api/v1/debts/{debt['id']}/movements/issuance/{debt['issuances'][0]['id']}"
     assert client.patch(issuance_url, json={"amount": "39.00", "event_date": "2026-09-01"}).status_code == 400
     assert client.get(url).json()["amount"] == "40.00"
@@ -297,7 +298,35 @@ def test_debts_forgiveness_closes_debt_with_forgiven_reason(client: TestClient):
     assert debt["forgivenesses"][0]["note"] == "Списал без возврата"
 
 
-def test_debts_repayment_overpay_creates_reverse_debt(client: TestClient):
+@pytest.mark.parametrize("direction,flow", [("lend", "inflow"), ("borrow", "outflow")])
+def test_extra_cash_is_in_the_payment_and_not_a_new_loan(client: TestClient, direction, flow):
+    debt = client.post("/api/v1/debts", json={
+        "counterparty": "Ира", "direction": direction, "principal": "15.79", "start_date": "2026-12-12",
+    }).json()
+    path = f"/api/v1/debts/{debt['id']}/repayments"
+    assert client.post(path, json={"amount": "3", "repayment_date": "2026-12-13"}).status_code == 201
+    body = {"amount": "13", "repayment_date": "2026-12-14"}
+    assert client.post(path, json={**body, "expected_outstanding": "15.79"}).status_code == 400
+    assert client.post(path, json={**body, "amount": "13.001"}).status_code == 422
+    payment = client.post(path, json=body).json()
+    assert (payment["amount"], payment["extra_amount"], payment["cash_amount"]) == ("12.79", "0.21", "13.00")
+    assert client.post(path, json=body).status_code == 400
+    assert not client.get("/api/v1/debts/cards").json()
+    card, = client.get("/api/v1/debts/cards?include_closed=true").json()
+    entry, = card["debts"]
+    assert (entry["repaid_total"], entry["outstanding_total"]) == ("15.79", "0.00")
+    movement, = client.get("/api/v1/operations/money-flow?date_from=2026-12-14").json()["items"]
+    assert (movement["flow_direction"], movement["amount"], movement["extra_amount"]) == (flow, "13.00", "0.21")
+    url = f"/api/v1/debts/{debt['id']}/movements/repayment/{payment['id']}"
+    item = client.get(url).json()
+    assert (item["amount"], item["repayment_limit"]) == ("13.00", "12.79")
+    edit = {"amount": "13.10", "event_date": "2026-12-15", "note": "Без сдачи"}
+    assert client.patch(url, json=edit).json()["amount"] == "13.10"
+    assert client.patch(url, json={"amount": "12", "event_date": "2026-12-15"}).json()["extra_amount"] == "0.00"
+    assert client.get("/api/v1/debts/cards").json()[0]["outstanding_total"] == "0.79"
+
+
+def test_even_large_overpayment_does_not_create_reverse_debt(client: TestClient):
     created = client.post(
         "/api/v1/debts",
         json={
@@ -322,11 +351,8 @@ def test_debts_repayment_overpay_creates_reverse_debt(client: TestClient):
     payload = cards.json()
     assert len(payload) == 1
     debts = payload[0]["debts"]
-    directions = sorted([item["direction"] for item in debts])
-    assert directions == ["borrow", "lend"]
-    reverse = next(item for item in debts if item["direction"] == "borrow")
-    assert reverse["principal"] == "20.00"
-    assert reverse["outstanding_total"] == "20.00"
+    assert len(debts) == 1 and debts[0]["direction"] == "lend"
+    assert debts[0]["repayments"][0]["extra_amount"] == "20.00"
 
 
 def test_debts_update_and_delete(client: TestClient):
@@ -530,3 +556,76 @@ def test_debts_support_original_currency_and_live_base_equivalent(client: TestCl
     debt = cards.json()[0]["debts"][0]
     assert debt["currency"] == "USD"
     assert debt["current_base_outstanding_total"] == "320.00"
+
+
+def test_shared_purchase_only_moves_cash_at_shop_and_on_actual_returns(client):
+    receipt = client.post("/api/v1/operations", json={
+        "kind": "expense", "operation_date": "2026-12-14",
+        "receipt_items": [{"name": name, "quantity": qty, "unit_price": price, "shop_name": "Маркет"}
+                          for name, qty, price in [("Кола", 2, "2.35"), ("Колбаски", 2, "6.46"), ("Хлеб", 1, "3.98")]],
+    }).json()
+    op = f"/api/v1/operations/{receipt['id']}"
+    url = op + "/shares"
+    cola, meat, bread = [{"item_id": item["id"], "quantity": 1} for item in receipt["receipt_items"]]
+    first = {"counterparty": "Ира", "amount": "12.79", "parts": [cola, meat, bread]}
+    second = {"counterparty": "Саша", "amount": "2.35", "parts": [cola]}
+    payload = {"currency": "BYN", "operation_date": "2026-12-14", "shares": [first, second]}
+    app.dependency_overrides[get_current_user_id] = lambda: 2
+    try:
+        assert client.get(url).status_code == client.post(url, json=payload).status_code == 404
+    finally:
+        app.dependency_overrides[get_current_user_id] = _override_current_user_id
+    for wrong in [
+        {**second, "counterparty": " ира "}, {**second, "amount": "4.70"},
+        {**second, "parts": [bread]}, {**second, "parts": [cola, cola]},
+    ]:
+        assert client.post(url, json={**payload, "shares": [first, wrong]}).status_code == 400
+    assert client.get("/api/v1/debts/cards").json() == []
+    result = client.post(url, json=payload)
+    assert result.status_code == 201, result.text
+    assert str(result.json()["personal"]) == "6.46"
+    assert client.post(url, json=payload).status_code == 409
+    assert client.patch(op, json={"note": "Общая покупка"}).status_code == 200
+    for change in [{"amount": "30"}, {"operation_date": "2026-12-15"}, {"receipt_items": []}]:
+        assert client.patch(op, json=change).status_code == 400
+    assert client.delete(op).status_code == 409
+    summary = "/api/v1/operations/money-flow/summary"
+    assert client.get(summary).json()["expense_total"] == "21.60"
+    assert client.get("/api/v1/operations/money-flow?source=debt").json()["total"] == 0
+    assert len(client.get("/api/v1/debts/cards").json()) == 2
+    for share, paid in zip(client.get(url).json()["shares"], ["13.00", "2.35"], strict=True):
+        debt = f"/api/v1/debts/{share['debt_id']}"
+        assert client.patch(debt, json={"direction": "borrow"}).status_code == 400
+        assert client.post(debt + "/repayments", json={"amount": paid, "repayment_date": "2026-12-15"}).status_code == 201
+    assert client.get("/api/v1/debts/cards").json() == []
+    assert client.get(summary + "?date_to=2026-12-14").json()["income_total"] == "0.00"
+    assert client.get(summary).json() == {"expense_total": "21.60", "income_total": "15.35", "balance": "-6.25", "total": 3}
+    from datetime import date
+    from app.services.dashboard_analytics_timeline import DashboardAnalyticsTimelineService
+    from app.repositories.operation_repo import OperationRepository
+    from contextlib import contextmanager
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        _, totals = DashboardAnalyticsTimelineService(db, OperationRepository(db))._build_cashflow_overlay(
+            user_id=1, date_from=date(2026, 12, 14), date_to=date(2026, 12, 15),
+        )
+        assert totals["debt_events_count"] == 2 and str(totals["debt_cashflow_total"]) == "15.35"
+
+
+def test_shared_discount_rounds_after_quantity_and_preserves_real_loans(client):
+    receipt = client.post("/api/v1/operations", json={
+        "kind": "expense", "operation_date": "2026-12-14",
+        "receipt_items": [{"name": "Товар", "quantity": "3", "unit_price": "3.33", "regular_unit_price": "4.00",
+                           "is_discounted": True, "discount_mode": "amount", "discount_value": "2.00"}],
+    }).json()
+    url = f"/api/v1/operations/{receipt['id']}/shares"
+    unit = {"item_id": receipt["receipt_items"][0]["id"], "quantity": 1}
+    body = {"currency": "BYN", "operation_date": "2026-12-14",
+            "shares": [{"counterparty": name, "amount": amount, "parts": [unit]}
+                       for name, amount in [("Ира", "3.33"), ("Саша", "3.34")]]}
+    created = client.post(url, json=body)
+    assert created.status_code == 201, created.text
+    assert str(created.json()["personal"]) == "3.33"
+    loan = client.post("/api/v1/debts", json={"counterparty": "Ира", "principal": 10,
+                                             "direction": "lend", "start_date": "2026-12-14"})
+    assert loan.json()["id"] != created.json()["shares"][0]["debt_id"]
+    assert client.get("/api/v1/operations/money-flow/summary").json()["expense_total"] == "20.00"

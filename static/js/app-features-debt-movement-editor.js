@@ -1,6 +1,21 @@
 (() => {
   const { state, el, core } = window.App;
 
+  function extraPayment(item, amount) {
+    if (item.repayment_limit == null) return 0;
+    if (Number(amount) === Number(item.amount)) return Number(item.extra_amount || 0);
+    return Math.max(0, Math.round(Number(amount) * 100) - Math.round(Number(item.repayment_limit) * 100)) / 100;
+  }
+
+  function showPaymentContext() {
+    const item = state.editDebtMovement;
+    if (!item) return;
+    const amount = core.resolveMoneyInput(document.getElementById("editAmount").value);
+    const extra = amount.valid && extraPayment(item, amount.value);
+    const detail = extra ? ` · сверх долга ${core.formatMoney(extra, {currency: item.currency})} без возврата` : "";
+    document.getElementById("editDebtMovementContext").textContent = `${item.title} · ${item.counterparty}${detail}`;
+  }
+
   function reset() {
     state.editDebtMovement = null;
     el.editModal?.classList.remove("editing-debt-movement");
@@ -16,8 +31,9 @@
     modal.closeEditModal();
     state.editDebtMovement = { ...item, url };
     document.getElementById("editTitle").textContent = "Редактировать операцию";
-    document.getElementById("editDebtMovementContext").textContent = `${item.title} · ${item.counterparty}`;
     document.getElementById("editAmount").value = item.amount;
+    document.getElementById("editAmount").addEventListener("input", showPaymentContext);
+    showPaymentContext();
     core.syncDateFieldValue(document.getElementById("editDate"), item.event_date);
     document.getElementById("editNote").value = item.note || "";
     el.editKind.value = item.flow_direction === "inflow" ? "income" : "expense";

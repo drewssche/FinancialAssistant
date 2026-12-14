@@ -37,8 +37,8 @@ def test_name_match_requires_confirmation_and_preserves_receipt_money(static_ser
     before=values();assert before==['3.00','2','0.50','5.50']
     # A lone name match must not apply even the optional package metadata.
     expect(row.get_by_role('spinbutton',name='Размер одной упаковки',exact=True)).to_have_count(0)
-    row.get_by_role('button',name='Подтвердить товар и связать',exact=True).click()
-    expect(row.get_by_role('button',name='Связь подтверждена')).to_be_disabled()
+    row.get_by_role('button',name='Связать с магазином',exact=True).click()
+    expect(row.get_by_text('Свяжем при сохранении',exact=False)).to_be_visible()
     assert values()==before
     assert p.locator('#receiptScanDialog').evaluate('n=>n.scrollWidth<=n.clientWidth+1')
     p.screenshot(path=f'/tmp/fa-korona-preview-{width}.png')

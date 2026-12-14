@@ -92,6 +92,8 @@ class DashboardAnalyticsTimelineService:
             for debt in card.get("debts", []) or []:
                 direction = str(debt.get("direction") or "lend")
                 for issuance in debt.get("issuances", []) or []:
+                    if issuance.get("receipt_operation_id"):
+                        continue
                     amount = Decimal(issuance.get("current_base_amount") or issuance.get("amount") or 0)
                     signed = -amount if direction == "lend" else amount
                     add_event(
@@ -100,7 +102,7 @@ class DashboardAnalyticsTimelineService:
                         source="debt",
                     )
                 for repayment in debt.get("repayments", []) or []:
-                    amount = Decimal(repayment.get("current_base_amount") or repayment.get("amount") or 0)
+                    amount = Decimal(repayment.get("current_base_amount") or repayment.get("cash_amount") or repayment.get("amount") or 0)
                     signed = amount if direction == "lend" else -amount
                     add_event(
                         event_date=repayment.get("repayment_date"),
@@ -154,7 +156,7 @@ class DashboardAnalyticsTimelineService:
         for card in debt_service.list_cards(user_id=user_id, include_closed=True, q=None):
             for debt in card.get("debts", []) or []:
                 for issuance in debt.get("issuances", []) or []:
-                    if issuance.get("issuance_date"):
+                    if not issuance.get("receipt_operation_id") and issuance.get("issuance_date"):
                         append_candidate(issuance["issuance_date"])
                 for repayment in debt.get("repayments", []) or []:
                     if repayment.get("repayment_date"):

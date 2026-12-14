@@ -33,12 +33,15 @@ def test_preview_read_only_and_save_atomic_without_changing_receipt_price(client
     assert not data['auto_match'] and len(data['items']) == 1
     assert client.get('/api/v1/operations/catalog-products').json()['total'] == 0
     token = data['items'][0]['site_selection']
+    assert not data['items'][0]['already_linked']
+    assert not lookup(client,refresh=True,refresh_selection=token).json()['items'][0]['already_linked']
     response = receipt(client, CODES, shop_name='Евроопт', site_selection=token)
     assert response.status_code == 201, response.text
     operation = response.json(); row = operation['receipt_items'][0]
     assert operation['receipt_total'] == '6.20' and row['unit_price'] == '3.10'
     identity = client.get(f"/api/v1/operations/catalog-products/{row['product_id']}/identity").json()
     assert identity['offers'][0]['product_url'] == URL
+    assert lookup(client,template_id=row['template_id']).json()['items'][0]['already_linked']
     watch = client.get(f"/api/v1/catalog-watches/{row['product_id']}").json()
     assert watch['offers'][0]['snapshot'] == {}
     # Repeated saving remains idempotent and does not duplicate website links.

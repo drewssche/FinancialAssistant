@@ -120,8 +120,10 @@ class DebtRepository:
         self.db.flush()
         return item
 
-    def get_debt_by_id_for_user(self, user_id: int, debt_id: int) -> Debt | None:
+    def get_debt_by_id_for_user(self, user_id: int, debt_id: int, *, lock: bool = False) -> Debt | None:
         stmt = select(Debt).where(Debt.id == debt_id, Debt.user_id == user_id)
+        if lock:
+            stmt = stmt.with_for_update()
         return self.db.scalar(stmt)
 
     def list_debts_for_counterparties(self, user_id: int, counterparty_ids: list[int]) -> list[Debt]:
@@ -134,8 +136,11 @@ class DebtRepository:
         )
         return list(self.db.scalars(stmt))
 
-    def create_repayment(self, debt_id: int, amount: Decimal, repayment_date: date, note: str | None) -> DebtRepayment:
-        item = DebtRepayment(debt_id=debt_id, amount=amount, repayment_date=repayment_date, note=note)
+    def create_repayment(
+        self, debt_id: int, amount: Decimal, repayment_date: date, note: str | None,
+        *, extra_amount: Decimal = Decimal("0"),
+    ) -> DebtRepayment:
+        item = DebtRepayment(debt_id=debt_id, amount=amount, extra_amount=extra_amount, repayment_date=repayment_date, note=note)
         self.db.add(item)
         self.db.flush()
         return item
@@ -196,6 +201,9 @@ class DebtRepository:
                 Debt.direction == direction,
                 Debt.currency == currency,
                 Debt.base_currency == base_currency,
+                ~select(DebtIssuance.id).where(
+                    DebtIssuance.debt_id == Debt.id, DebtIssuance.receipt_operation_id.is_not(None),
+                ).exists(),
                 (Debt.principal - func.coalesce(repaid_subq.c.repaid_total, 0) - func.coalesce(forgiven_subq.c.forgiven_total, 0)) > 0,
             )
             .order_by(Debt.start_date.asc(), Debt.id.asc())
