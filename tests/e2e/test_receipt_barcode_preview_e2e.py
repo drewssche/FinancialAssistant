@@ -124,3 +124,34 @@ def test_no_external_reference_for_retailer_code_even_after_a_miss(static_server
     expect(row).to_contain_text('На сайте точных совпадений по коду не найдено')
     expect(row.get_by_role('button', name='Другие магазины')).to_have_count(0)
     assert len(calls) == 1 and calls[0]['codes'][0]['kind'] == 'retailer'
+
+
+def test_approved_catalog_photo_after_store_miss_skips_public_search(static_server_url, page_with_receipt_api_mock):
+    from tests.e2e.test_receipt_codes_e2e import CODE as barcode, FOUND, TEXT as milk, respond
+    p = page_with_receipt_api_mock
+    calls = []
+
+    def site(route):
+        calls.append(route.request.post_data_json)
+        route.fulfill(json={'items': [], 'state': 'unsupported'})
+
+    photo = BytesIO()
+    Image.new('RGB', (60, 60), 'green').save(photo, 'WEBP')
+    p.route('**/operations/media/912/thumb', lambda r: r.fulfill(body=photo.getvalue(), content_type='image/webp'))
+    p.route('**/catalog-products/lookup-site-codes', site)
+    start(p, static_server_url, 390)
+    respond(p, [dict(FOUND, product_image_id=912, matched_entries=[{'kind': 'barcode', 'code': barcode}])])
+    stub(p, milk)
+    upload(p)
+    p.click('#scanRun')
+    row = open_scan_row(p.locator('.scan-row').first)
+    card = row.locator('.receipt-product-preview')
+    expect(card).to_contain_text('Ваш каталог')
+    expect(card).to_contain_text('900 мл')
+    card.scroll_into_view_if_needed()
+    expect(card.locator('.catalog-media-thumb.is-loaded img')).to_be_visible()
+    expect(card.get_by_role('button', name='Использовать название')).to_have_count(0)
+    expect(row.locator('[data-scan-field=total]')).to_have_value('6.00')
+    assert not any(call.get('barcode_preview') for call in calls)
+    row.get_by_role('textbox', name='Код товара', exact=True).fill('')
+    expect(card).to_have_count(0)

@@ -252,7 +252,8 @@
         }
         // Public metadata is a proposal: never replace receipt fields automatically.
         const use=document.createElement('button');use.type='button';use.className='btn btn-secondary btn-xs';use.textContent='Использовать название';
-        use.onclick=()=>{onSiteSelect({...found,use_name:true});onChange();};actions.append(use);
+        use.onclick=()=>{onSiteSelect({...found,use_name:true});onChange();};
+        if(!found.product_image_id||found.name!==row.name)actions.append(use);
         const description=document.createElement('small');description.className='muted-small';description.textContent=found.description||'';
         body.append(title);
         if(found.barcode_preview){
@@ -266,7 +267,9 @@
         }
         if(warning.textContent)body.append(warning);
         body.append(actions);card.append(photo,body);siteResults.append(card);
-        if(found.image_token){
+        if(found.product_image_id){
+          photo.innerHTML=window.App.getRuntimeModule('catalog-media').renderThumb(found.product_image_id,{kind:'item',alt:found.name});
+        }else if(found.image_token){
           const expected=seq;
           const render=data=>{if(!connected()||expected!==seq||!photo.isConnected||!data?.image?.startsWith('data:image/jpeg;base64,'))return;
             const img=document.createElement('img');img.src=data.image;img.alt=found.name;img.width=80;img.height=80;photo.replaceChildren(img);};
@@ -284,6 +287,15 @@
       return Boolean(current&&site&&(units[current[1]][0]!==units[site[2].toLowerCase()][0]||Math.abs(current[0]*units[current[1]][1]-Number(site[1].replace(',','.'))*units[site[2].toLowerCase()][1])>.001));
     };
     const siteContext=()=>JSON.stringify([shop(),isKorona()?row.name:null,receiptPayload(row)]);
+    function catalogPreview(codes){
+      const hit=matchData?.auto_match&&matchData.items?.length===1&&matchData.items[0];
+      if(!hit?.product_image_id||row.catalog_new||!matchesSelection(hit)||!window.App.getRuntimeModule?.('catalog-media')?.renderThumb)return null;
+      const match=hit.matched_entries?.find(pair=>pair.kind==='barcode'&&codes.some(e=>e.code===pair.code));
+      if(!match||list.some(e=>e.transfer||e.receipt_only||e.archive_only))return null;
+      return {name:hit.product_name||hit.name,product_image_id:hit.product_image_id,source:'Ваш каталог',
+        brand:window.App.state.itemBrands?.find(b=>b.id===hit.brand_id)?.name,size_label:packageLabel(hit),
+        matched_by:'barcode',matched_code:match.code.padStart(14,'0'),barcode_preview:true,reference_only:true};
+    }
     function offerBarcodePreview(context,token,sourceFailed){
       const codes=receiptPayload(row).filter(publicBarcode);
       if(!codes.length)return;
@@ -293,6 +305,10 @@
         if(!current())return;
         if(!host.closest('.scan-row')?.open){host.resumeBarcodePreview=run;return;}
         host.resumeBarcodePreview=null;
+        const local=catalogPreview(codes);
+        if(local){
+          siteStatus.textContent='';showPreview([local]);return;
+        }
         siteStatus.textContent='Ищу товар по штрихкоду…';
         try{
           const data=await referenceRequest(()=>{

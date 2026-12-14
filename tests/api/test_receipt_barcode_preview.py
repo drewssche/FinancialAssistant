@@ -7,11 +7,27 @@ import pytest
 from app.services import open_food_facts as facts
 from app.services import receipt_site_service as site
 from tests.api import test_receipt_site_codes_api as receipts
+from tests.api.test_catalog_media_sources_api import _upload
+from tests.api.test_receipt_codes_api import lookup as catalog_lookup, receipt
 from tests.api.test_retailer_price_providers import GREEN
 
 client = receipts.client
 CODE = receipts.CODE
 PHOTO = 'https://images.openfoodfacts.org/images/products/481/104/014/0757/front_ru.21.200.jpg'
+
+
+def test_local_barcode_result_includes_owners_photo_across_stores(client):
+    codes = [{'kind': 'barcode', 'code': CODE}]
+    item, = receipt(client, codes).json()['receipt_items']
+    response = _upload(client, f"/api/v1/operations/item-templates/{item['template_id']}/image")
+    assert response.status_code == 200
+    image_id = response.json()['image_id']
+    for shop in ('Green', 'Другой магазин'):
+        hit, = catalog_lookup(client, codes, shop)['items']
+        assert hit['product_image_id'] == image_id
+    receipts.app.dependency_overrides[receipts.get_current_user_id] = lambda: 2
+    assert not catalog_lookup(client, codes)['items']
+    assert client.get(f'/api/v1/operations/media/{image_id}/thumb').status_code == 404
 
 
 @pytest.fixture(autouse=True)

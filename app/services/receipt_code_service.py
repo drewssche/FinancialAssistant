@@ -127,7 +127,7 @@ class ReceiptCodeService:
                     variant_codes = list(self.db.scalars(select(CatalogVariantCode.code).where(CatalogVariantCode.user_id == user_id, CatalogVariantCode.variant_id == variant.id))) if variant else []
                     results[key] = dict(product_id=product.id, product_name=product.name, name=offer.name if offer else product.name,
                         template_id=offer.id if offer else None, source_id=source.id if source else None,
-                        category_id=product.category_id, brand_id=product.brand_id,
+                        category_id=product.category_id, brand_id=product.brand_id, product_image_id=product.image_id,
                         variant_id=variant.id if variant else None,
                         variant_snapshot=dict(variant_id=variant.id, name=variant.name, codes=variant_codes) if variant else None,
                         **measurement_snapshot(variant or product, json_safe=True), matched_by=[], matched_codes=[], matched_entries=[])

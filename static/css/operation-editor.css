@@ -309,6 +309,7 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
 .receipt-product-preview {display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:rgba(120,160,210,.05);min-width:0;}
 .receipt-preview-photo {width:72px;height:80px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(255,255,255,.06);color:var(--muted);font-size:11px;overflow:hidden;}
 .receipt-preview-photo img {width:100%;height:100%;object-fit:contain;}
+.receipt-preview-photo .catalog-media-thumb {width:100%;height:100%;border:0;}
 .receipt-preview-body {display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere;}
 .receipt-preview-body strong {font-size:13px;line-height:1.4;}
 .receipt-preview-body small {font-size:12px;line-height:1.4;}
