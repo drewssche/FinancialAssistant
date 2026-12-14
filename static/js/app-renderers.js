@@ -219,6 +219,9 @@
 
   function formatFlowAmountHtml(item) {
     const flowDirection = String(item?.flow_direction || "outflow");
+    if (flowDirection === "noncash") {
+      return `<span class="muted-small">Чек · ${escapeHtml(core.formatMoney(item.receipt_total, { currency: item.currency }))}</span>`;
+    }
     const kindClass = flowDirection === "inflow" ? "income" : "expense";
     const primary = formatOperationAmountHtml(item, kindClass);
     if (String(item?.source_kind || "") !== "fx") {
@@ -498,9 +501,9 @@
     const selectable = options.selectable === true;
     const selected = options.selected === true;
     const flowDirection = String(item?.flow_direction || "outflow");
-    const kindClass = flowDirection === "inflow" ? "income" : "expense";
+    const kindClass = flowDirection === "noncash" ? "neutral" : flowDirection === "inflow" ? "income" : "expense";
     const sourceKind = String(item?.source_kind || "operation");
-    const directionLabel = flowDirection === "inflow" ? "Пришло" : "Ушло";
+    const directionLabel = flowDirection === "noncash" ? "За меня" : flowDirection === "inflow" ? "Пришло" : "Ушло";
     const sourceLabel = sourceKind === "debt"
       ? "Долг"
       : sourceKind === "fx"

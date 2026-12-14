@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import Select, and_, asc, case, delete, desc, func, or_, select, update
 from sqlalchemy.orm import aliased
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, with_expression
 
 from app.core.receipt_pricing import pricing_snapshot
 from app.core.receipt_variant import receipt_code_snapshot, variant_snapshot
@@ -15,6 +15,8 @@ from app.repositories.search import search_match, search_order
 from app.db.models import (
     CatalogProduct,
     Category,
+    Debt,
+    DebtIssuance,
     ItemBrand,
     Operation,
     OperationItemPrice,
@@ -30,6 +32,25 @@ class OperationRepository:
     def __init__(self, db: Session):
         self.db = db
         self.item_templates = OperationItemTemplateRepository(db)
+
+    @staticmethod
+    def _paid_by_other(user_id: int):
+        # A linked borrowing means the counterparty paid the shop. Only our
+        # repayments move money. Exclude NULLs so NOT IN is also safe.
+        return Operation.id.in_(
+            select(DebtIssuance.receipt_operation_id)
+            .join(Debt, Debt.id == DebtIssuance.debt_id)
+            .where(
+                Debt.user_id == user_id,
+                Debt.direction == "borrow",
+                DebtIssuance.receipt_operation_id.is_not(None),
+            )
+        )
+
+    @classmethod
+    def _cash_amount(cls, user_id: int):
+        # Keep the Numeric type of the THEN expression for decimal sums on SQLite, too.
+        return case((~cls._paid_by_other(user_id), Operation.amount), else_=0)
 
     def _build_list_conditions(
         self,
@@ -48,9 +69,12 @@ class OperationRepository:
         min_amount: Decimal | None = None,
         currency_scope: str = "all",
         base_currency: str = "BYN",
+        money_flow: bool = False,
     ) -> list:
         conditions = [Operation.user_id == user_id]
 
+        if money_flow and kind == "expense":
+            conditions.append(~self._paid_by_other(user_id))
         if kind:
             conditions.append(Operation.kind == kind)
         if date_from:
@@ -339,6 +363,7 @@ class OperationRepository:
         min_amount: Decimal | None = None,
         currency_scope: str = "all",
         base_currency: str = "BYN",
+        money_flow: bool = False,
     ) -> tuple[list[Operation], int]:
         conditions = self._build_list_conditions(
             user_id=user_id,
@@ -355,6 +380,7 @@ class OperationRepository:
             min_amount=min_amount,
             currency_scope=currency_scope,
             base_currency=base_currency,
+            money_flow=money_flow,
         )
 
         base_stmt: Select[tuple[Operation]] = (
@@ -362,6 +388,8 @@ class OperationRepository:
             .outerjoin(Category, Category.id == Operation.category_id)
             .where(and_(*conditions))
         )
+        if money_flow:
+            base_stmt = base_stmt.options(with_expression(Operation.paid_by_other, self._paid_by_other(user_id)))
         count_stmt = (
             select(func.count())
             .select_from(Operation)
@@ -371,7 +399,7 @@ class OperationRepository:
 
         sort_column = {
             "operation_date": Operation.operation_date,
-            "amount": Operation.amount,
+            "amount": self._cash_amount(user_id) if money_flow else Operation.amount,
             "created_at": Operation.created_at,
         }[sort_by]
         order_expr = asc(sort_column) if sort_dir == "asc" else desc(sort_column)
@@ -404,6 +432,7 @@ class OperationRepository:
         min_amount: Decimal | None = None,
         currency_scope: str = "all",
         base_currency: str = "BYN",
+        money_flow: bool = False,
         limit: int | None = None,
     ) -> list[Operation]:
         conditions = self._build_list_conditions(
@@ -421,10 +450,11 @@ class OperationRepository:
             min_amount=min_amount,
             currency_scope=currency_scope,
             base_currency=base_currency,
+            money_flow=money_flow,
         )
         sort_column = {
             "operation_date": Operation.operation_date,
-            "amount": Operation.amount,
+            "amount": self._cash_amount(user_id) if money_flow else Operation.amount,
             "created_at": Operation.created_at,
         }[sort_by]
         order_expr = asc(sort_column) if sort_dir == "asc" else desc(sort_column)
@@ -434,6 +464,8 @@ class OperationRepository:
             .where(and_(*conditions))
             .order_by(*search_order(q, predicate=self._search_condition(user_id, q, original_only=True)), order_expr, Operation.id.desc())
         )
+        if money_flow:
+            stmt = stmt.options(with_expression(Operation.paid_by_other, self._paid_by_other(user_id)))
         if limit is not None:
             stmt = stmt.limit(limit)
         return list(self.db.scalars(stmt))
@@ -455,6 +487,7 @@ class OperationRepository:
         min_amount: Decimal | None = None,
         currency_scope: str = "all",
         base_currency: str = "BYN",
+        money_flow: bool = False,
     ) -> tuple[Decimal, Decimal, int]:
         conditions = self._build_list_conditions(
             user_id=user_id,
@@ -471,11 +504,13 @@ class OperationRepository:
             min_amount=min_amount,
             currency_scope=currency_scope,
             base_currency=base_currency,
+            money_flow=money_flow,
         )
+        amount = self._cash_amount(user_id) if money_flow else Operation.amount
         stmt = (
             select(
                 func.coalesce(func.sum(case((Operation.kind == "income", Operation.amount), else_=0)), 0),
-                func.coalesce(func.sum(case((Operation.kind == "expense", Operation.amount), else_=0)), 0),
+                func.coalesce(func.sum(case((Operation.kind == "expense", amount), else_=0)), 0),
                 func.count(),
             )
             .select_from(Operation)
@@ -915,7 +950,7 @@ class OperationRepository:
                 Operation.operation_date <= date_to,
             )
         )
-        expense_stmt = select(func.coalesce(func.sum(Operation.amount), 0)).where(
+        expense_stmt = select(func.coalesce(func.sum(self._cash_amount(user_id)), 0)).where(
             and_(
                 Operation.user_id == user_id,
                 Operation.kind == "expense",
@@ -931,7 +966,7 @@ class OperationRepository:
         stmt = (
             select(
                 func.coalesce(func.sum(case((Operation.kind == "income", Operation.amount), else_=0)), 0),
-                func.coalesce(func.sum(case((Operation.kind == "expense", Operation.amount), else_=0)), 0),
+                func.coalesce(func.sum(case((Operation.kind == "expense", self._cash_amount(user_id)), else_=0)), 0),
                 func.count(),
             )
             .where(
@@ -950,7 +985,7 @@ class OperationRepository:
             select(
                 Operation.operation_date,
                 func.coalesce(func.sum(case((Operation.kind == "income", Operation.amount), else_=0)), 0),
-                func.coalesce(func.sum(case((Operation.kind == "expense", Operation.amount), else_=0)), 0),
+                func.coalesce(func.sum(case((Operation.kind == "expense", self._cash_amount(user_id)), else_=0)), 0),
                 func.count(),
             )
             .where(

@@ -190,6 +190,7 @@
   function rememberSplit(item) {
     state.editSplitVersion = item.receipt_split_version || null;
     state.editSplitReadonly = !!item.receipt_split_readonly;
+    state.editReceiptPayer = item.receipt_payer || null;
     state.editSplitNames = [...new Set((item.receipt_items || []).flatMap(row =>
       (row.debt_shares || []).map(part => part.counterparty)))];
   }

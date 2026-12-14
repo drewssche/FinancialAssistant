@@ -211,7 +211,14 @@ class OperationUpdate(BaseModel):
     fx_settlement: OperationFxSettlementIn | None = None
 
 
+class ReceiptPayer(BaseModel):
+    name: str
+    debt_id: int
+    amount: Decimal
+
+
 class OperationOut(BaseModel):
+    receipt_payer: ReceiptPayer | None = None
     receipt_split_version: str | None = None
     receipt_split_readonly: bool = False
     timeline_note_count: int = 0

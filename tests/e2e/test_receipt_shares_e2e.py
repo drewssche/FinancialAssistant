@@ -355,3 +355,52 @@ def test_existing_receipt_assign_then_cancel_and_confirm_removal(
     assert expense_ledger.get("/api/v1/operations/1/shares").json()["personal"] == 7.86
     assert expense_ledger.get("/api/v1/debts/cards").json() == []
     assert not errors
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("width", [360, 1280])
+def test_receipt_paid_for_me_is_visible_without_a_second_debit(
+    static_server_url, page_with_receipt_api_mock, expense_ledger, width, tmp_path
+):
+    from contextlib import contextmanager
+    from app.db.models import DebtIssuance
+    from app.db.session import get_db
+    from app.main import app
+
+    page = page_with_receipt_api_mock
+    _, errors = _ledger_routes(page, expense_ledger)
+    page.set_viewport_size({"width": width, "height": 820})
+    page.set_default_timeout(8000)
+    saved = expense_ledger.post("/api/v1/operations", json={
+        "kind": "expense", "operation_date": "2026-08-10",
+        "receipt_items": [{"name": "Лимонад", "quantity": 2, "unit_price": "3.75", "shop_name": "Лавка"}],
+    }).json()
+    loan = expense_ledger.post("/api/v1/debts", json={
+        "start_date": "2026-08-10", "direction": "borrow", "counterparty": "Женя", "principal": "3.75",
+    }).json()
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        db.query(DebtIssuance).filter_by(debt_id=loan["id"]).one().receipt_operation_id = saved["id"]
+        db.commit()
+    flow, = expense_ledger.get("/api/v1/operations/money-flow?source=operation").json()["items"]
+    detail = expense_ledger.get(f"/api/v1/operations/{saved['id']}").json()
+    page.goto(static_server_url + "/static/index.html")
+    scan._login(page)
+    scan._ensure_categories_loaded(page)
+    text = page.evaluate("row => window.App.core.createMoneyFlowRow(row).textContent", flow)
+    assert "За меня" in text and "7,50" in text and "Ушло" not in text
+    page.evaluate("""row => window.App.getRuntimeModule('operations').openOperationReceiptModal(
+        {...row, operation_date: row.event_date}, { operationId: row.source_id })""", flow)
+    expect(page.locator("#operationReceiptMeta")).to_contain_text("7,50")
+    page.click("#showReceiptShares")
+    dialog = page.locator("#receiptShares")
+    expect(dialog.locator("main")).to_contain_text("3,75")
+    expect(dialog.locator("main")).to_contain_text("Женя")
+    expect(dialog.locator("footer button")).not_to_be_visible()
+    assert dialog.evaluate("e=>e.scrollWidth<=e.clientWidth && e.querySelector('main').scrollWidth<=e.clientWidth")
+    dialog.screenshot(path=tmp_path / f"payer-{width}.png")
+    dialog.locator("header button").click()
+    page.keyboard.press("Escape")
+    page.evaluate("op=>window.App.getRuntimeModule('operation-modal').openEditModal(op)", detail)
+    expect(page.locator(".line-debt-summary:visible")).to_contain_text("Женя")
+    expect(page.locator("#editReceiptItemsList .line-debt-btn:visible")).to_have_count(0)
+    assert not errors

@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import Boolean, JSON, LargeBinary, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, case, func
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, query_expression
 
 from app.core.tags import TagList
 from app.db.base import Base
@@ -12,6 +12,8 @@ from app.db.base import Base
 class Operation(Base):
     __tablename__ = "operations"
 
+    # Computed only for the money-flow journal. The stored amount is always the full receipt.
+    paid_by_other: Mapped[bool | None] = query_expression()
     tags: Mapped[list[str]] = mapped_column(TagList(), nullable=False, default=list, server_default="")
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

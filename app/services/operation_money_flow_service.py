@@ -157,6 +157,7 @@ class OperationMoneyFlowService:
             elif normalized_direction == "outflow":
                 operation_kind = "expense"
             operations = self.repo.list_filtered_all(
+                money_flow=True,
                 user_id=user_id,
                 sort_by=sort_by if sort_by in {"operation_date", "amount", "created_at"} else "operation_date",
                 sort_dir=sort_dir,
@@ -347,19 +348,21 @@ class OperationMoneyFlowService:
             receipt_items=receipt_items,
         )
         flow_direction = "inflow" if payload["kind"] == "income" else "outflow"
+        if operation.paid_by_other:
+            flow_direction = "noncash"
         return {
             "id": f"operation:{payload['id']}",
             "source_kind": "operation",
             "source_id": int(payload["id"]),
             "flow_direction": flow_direction,
             "event_date": payload["operation_date"],
-            "amount": payload["amount"],
+            "amount": Decimal("0.00") if operation.paid_by_other else payload["amount"],
             "original_amount": payload["original_amount"],
             "currency": payload["currency"],
             "base_currency": payload["base_currency"],
             "fx_rate": payload["fx_rate"],
             "title": payload.get("category_name") or "Без категории",
-            "subtitle": "Обычная операция",
+            "subtitle": "За меня заплатили" if operation.paid_by_other else "Обычная операция",
             "tags": payload["tags"],
             "note": payload.get("note"),
             "category_id": payload.get("category_id"),
@@ -402,6 +405,7 @@ class OperationMoneyFlowService:
             operation_kind = "expense"
         base_currency = self.operations._get_user_base_currency(user_id)
         rows, total = self.repo.list_filtered(
+            money_flow=True,
             user_id=user_id,
             page=page,
             page_size=page_size,
@@ -462,6 +466,7 @@ class OperationMoneyFlowService:
         base_currency = self.operations._get_user_base_currency(user_id)
         operation_scan_size = max(page, 1) * page_size
         operation_rows, operation_total = self.repo.list_filtered(
+            money_flow=True,
             user_id=user_id,
             page=1,
             page_size=operation_scan_size,
@@ -559,6 +564,7 @@ class OperationMoneyFlowService:
         elif normalized_direction == "outflow":
             operation_kind = "expense"
         return self.repo.summary_filtered(
+            money_flow=True,
             user_id=user_id,
             kind=operation_kind,
             date_from=date_from,

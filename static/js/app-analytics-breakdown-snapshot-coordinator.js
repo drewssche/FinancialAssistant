@@ -1,7 +1,7 @@
 (() => {
   function chartDefaults(data, kind) {
     const expense = Number(data.personal_expense_total ?? data.expense_total ?? 0);
-    const personal = kind === "expense" && expense < Number(data.expense_total);
+    const personal = kind === "expense" && expense !== Number(data.expense_total ?? 0);
     return {
       personal,
       defaultTitle: kind === "all" ? "Доходы + расходы" : personal ? "Личные расходы" : "Итог периода",

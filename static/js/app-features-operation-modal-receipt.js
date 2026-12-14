@@ -895,7 +895,10 @@
       debts.summary(summary, assigned, Math.round(total * 100), currency);
       if (mode === 'edit' && state.editSplitReadonly) {
         summary.hidden = false;
-        summary.textContent = 'Не удалось сопоставить старые доли с позициями. Доли доступны в просмотре чека.';
+        const payer = state.editReceiptPayer;
+        summary.textContent = payer
+          ? `Оплата за меня · ${payer.name} · моя часть ${core.formatMoney(payer.amount, { currency })}`
+          : 'Не удалось сопоставить старые доли с позициями. Доли доступны в просмотре чека.';
       }
     }
 

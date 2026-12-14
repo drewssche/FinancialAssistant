@@ -902,3 +902,70 @@ def test_ambiguous_old_split_keeps_personal_amount_without_guessing_category(cli
     category, = _breakdown(client)["category_breakdown"]
     assert category["category_id"] is None
     assert category["total_amount"] == "5.00"
+
+
+def test_receipt_paid_by_counterparty_has_personal_categories_and_only_repayment_moves_cash(client):
+    from contextlib import contextmanager
+    from app.core.cache import invalidate_debts_cache
+
+    day, next_day = "2026-08-10", "2026-08-11"
+    categories = [client.post("/api/v1/categories", json={"name": name, "kind": "expense"}).json()["id"]
+                  for name in ("Хлеб", "Овощи")]
+    rows = [
+        {"name": name, "shop_name": "Лавка", "category_id": cat, "quantity": 1, "unit_price": amount}
+        for name, cat, amount in zip(("Батон", "Морковь"), categories, ("2.01", "4.00"), strict=True)
+    ]
+    receipt = client.post("/api/v1/operations", json={"operation_date": day, "kind": "expense", "receipt_items": rows})
+    assert receipt.status_code == 201, receipt.text
+    oid = receipt.json()["id"]
+    op = f"/api/v1/operations/{oid}"
+    loan = client.post("/api/v1/debts", json={
+        "start_date": day, "counterparty": "Саша", "direction": "borrow", "principal": "5.00",
+    })
+    assert loan.status_code == 201, loan.text
+    did = loan.json()["id"]
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        db.query(DebtIssuance).filter_by(debt_id=did).one().receipt_operation_id = oid
+        db.commit()
+    invalidate_debts_cache(1)
+    item = client.get(op).json()
+    assert item["amount"] == "6.01" and item["receipt_split_readonly"]
+    assert item["receipt_payer"] == {"name": "Саша", "debt_id": did, "amount": "5.00"}
+    split = client.get(op + "/shares").json()
+    assert split["personal"] == 5 and split["payer"]["name"] == "Саша" and split["shares"] == []
+    data = _breakdown(client, day=day)
+    assert float(data["cashflow_expense_total"]) == float(data["cashflow_income_total"]) == 0
+    assert data["personal_expense_total"] == "5.00"
+    assert {r["category_name"]: r["total_amount"] for r in data["category_breakdown"]} == {
+        "Хлеб": "1.67", "Овощи": "3.33",
+    }
+    flow = "/api/v1/operations/money-flow"
+    for params in ({}, {"q": "Лавка"}, {"source": "operation"}, {"category_id": categories[0]}):
+        row, = client.get(flow, params=params).json()["items"]
+        assert row["flow_direction"] == "noncash" and row["amount"] == "0.00"
+        assert row["receipt_total"] == "6.01"
+        assert client.get(flow + "/summary", params=params).json()["expense_total"] == "0.00"
+        filtered = {**params, "direction": "outflow"}
+        assert client.get(flow, params=filtered).json()["total"] == 0
+        assert client.get(flow + "/summary", params=filtered).json()["total"] == 0
+    assert client.patch(op, json={"amount": "7.00"}).status_code == 400
+    assert client.patch(op, json={"note": "Покупка вместе"}).status_code == 200
+    assert client.delete(op).status_code == 409
+    rep = client.post(f"/api/v1/debts/{did}/repayments", json={"amount": "5.00", "repayment_date": next_day})
+    assert rep.status_code == 201, rep.text
+    assert _breakdown(client, day=next_day)["cashflow_expense_total"] == "5.00"
+    assert _breakdown(client, day=day)["personal_expense_total"] == "5.00"
+    assert client.get(flow + "/summary").json()["expense_total"] == "5.00"
+    only, = client.get(flow, params={"direction": "outflow"}).json()["items"]
+    assert only["event_date"] == next_day and only["source_kind"] == "debt"
+
+    # An ordinary borrowing has a NULL receipt link. Keep ordinary purchases in cash flow.
+    client.post("/api/v1/debts", json={"start_date": day, "counterparty": "Юля", "direction": "borrow", "principal": "10"})
+    regular = client.post("/api/v1/operations", json={
+        "operation_date": day, "kind": "expense", "amount": "1.00", "category_id": categories[0],
+    })
+    assert regular.status_code == 201
+    assert client.get(flow + "/summary").json() == {
+        "income_total": "10.00", "expense_total": "6.00", "balance": "4.00", "total": 4,
+    }
+    assert client.get(flow, params={"direction": "outflow"}).json()["total"] == 2

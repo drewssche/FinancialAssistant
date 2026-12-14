@@ -8,6 +8,7 @@ from hashlib import sha256
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.money import allocate_largest_remainder
 from app.core.cache import (
     invalidate_dashboard_analytics_cache,
     invalidate_dashboard_summary_cache,
@@ -74,6 +75,7 @@ class ReceiptSplitService:
     def describe(self, operation_id):
         receipt, rows = self._load(operation_id)
         links = self._links(operation_id)
+        payer = self._payer(links)
         contacts = [] if links else self.contacts()
         return {
             "operation_id": receipt.id,
@@ -81,7 +83,8 @@ class ReceiptSplitService:
             "shop": rows[0].shop_name,
             "currency": receipt.currency,
             "total": receipt.original_amount,
-            "personal": receipt.original_amount - sum(link.amount for link, _, _ in links),
+            "personal": payer["amount"] if payer else receipt.original_amount - sum(link.amount for link, _, _ in links),
+            "payer": payer,
             "contacts": contacts,
             "items": [
                 {
@@ -95,9 +98,16 @@ class ReceiptSplitService:
             ],
             "shares": [
                 {"counterparty": name, "amount": link.amount, "debt_id": link.debt_id, "parts": link.receipt_parts}
-                for link, name, _ in links
+                for link, name, debt in links if debt.direction == "lend"
             ],
         }
+
+    @staticmethod
+    def _payer(links):
+        for link, name, debt in links:
+            if debt.direction == "borrow":
+                return {"name": name, "debt_id": debt.id, "amount": link.amount}
+        return None
 
     @staticmethod
     def _version(links):
@@ -137,7 +147,7 @@ class ReceiptSplitService:
             return {}
         links = defaultdict(list)
         for link in db.execute(
-            select(DebtIssuance.receipt_operation_id, DebtIssuance.amount, DebtIssuance.receipt_parts)
+            select(DebtIssuance.receipt_operation_id, DebtIssuance.amount, DebtIssuance.receipt_parts, Debt.direction)
             .join(Debt, Debt.id == DebtIssuance.debt_id)
             .where(Debt.user_id == user_id, DebtIssuance.receipt_operation_id.in_(ids))
         ):
@@ -147,6 +157,13 @@ class ReceiptSplitService:
         for operation_id, shares in links.items():
             rows = receipts[operation_id]
             amounts = [row.line_total for row in rows]
+            # For a receipt paid by someone else, the linked loan is our own
+            # share. We only know its total, so apportion it after discounts.
+            borrowed = sum(s.amount for s in shares if s.direction == "borrow")
+            if borrowed:
+                allocated = allocate_largest_remainder(amounts, borrowed)
+                result[operation_id] = [(r, v) for r, v in zip(rows, allocated, strict=True) if v]
+                continue
             personal = sum(amounts) - sum(share.amount for share in shares)
             if personal <= 0:
                 result[operation_id] = []
@@ -170,6 +187,9 @@ class ReceiptSplitService:
         links = self._links(operation_id)
         if not links:
             return {}
+        payer = self._payer(links)
+        if payer:
+            return {"receipt_split_readonly": True, "receipt_payer": payer}
         if len({name.casefold() for _, name, _ in links}) != len(links):
             # Independently renamed debts must not be merged or deleted by a receipt edit.
             return {"receipt_split_readonly": True}
@@ -238,6 +258,8 @@ class ReceiptSplitService:
         return allocated
 
     def _write(self, receipt, rows, allocated, links, old_rows):
+        if self._payer(links):
+            raise SplitConflict("Чек оплатил другой человек. Нельзя одновременно выдать его позиции в долг")
         if len({name.casefold() for _, name, _ in links}) != len(links):
             raise SplitConflict("У нескольких долгов по чеку одно имя. Проверьте карточки долгов")
         protected = self._protected(links) if links else set()

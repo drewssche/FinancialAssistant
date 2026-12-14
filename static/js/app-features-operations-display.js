@@ -52,9 +52,10 @@
       }
       const share = document.getElementById("showReceiptShares");
       if (share && options.bringToFront !== false) {
-        const available = options.operationId && (item.kind === "expense" || item.flow_direction === "outflow");
+        const external = item.flow_direction === "noncash" || item.receipt_payer;
+        const available = options.operationId && (external || item.kind === "expense" || item.flow_direction === "outflow");
         share.classList.toggle("hidden", !available);
-        share.textContent = "Разделить чек";
+        share.textContent = external ? "Доли чека" : "Разделить чек";
         share.onclick = available ? () => window.App.receiptShares.open(options.operationId, share) : null;
       }
       activeReceiptItem = item;
@@ -65,7 +66,9 @@
       const commonShop = shops.length === 1 ? shops[0] : "";
       if (el.operationReceiptMeta) {
         const note = item.note ? ` · ${item.note}` : "";
-        const money = item.currency && item.base_currency && item.currency !== item.base_currency
+        const money = item.flow_direction === "noncash"
+          ? core.formatMoney(item.receipt_total, { currency: item.currency })
+          : item.currency && item.base_currency && item.currency !== item.base_currency
           ? `${core.formatMoney(item.original_amount || item.amount, { currency: item.currency })} · ≈ ${core.formatMoney(item.amount, { currency: item.base_currency })}`
           : core.formatMoney(item.amount, { currency: item.base_currency || item.currency || undefined });
         el.operationReceiptMeta.innerHTML = core.highlightText(`${core.formatDateRu(item.operation_date)} · ${money}${commonShop ? ` · ${commonShop}` : ""}${note}`, query);

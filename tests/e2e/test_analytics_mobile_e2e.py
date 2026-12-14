@@ -765,15 +765,15 @@ def test_structure_donut_defaults_to_period_total_in_center(page_with_analytics_
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize("width", [320, 390, 1440])
-def test_shared_receipt_personal_breakdown(page_with_analytics_api_mock, static_server_url, width):
+@pytest.mark.parametrize("width,paid", [(320, "21.60"), (390, "21.60"), (1440, "21.60"), (390, "0.00")])
+def test_shared_receipt_personal_breakdown(page_with_analytics_api_mock, static_server_url, width, paid):
     page = page_with_analytics_api_mock
 
     def shared_receipt(route):
         kind = parse_qs(urlparse(route.request.url).query).get("category_kind", ["expense"])[0]
         route.fulfill(json={
             "date_from": "2026-12-14", "date_to": "2026-12-14", "category_breakdown_kind": kind,
-            "expense_total": "21.60", "cashflow_expense_total": "21.60", "personal_expense_total": "6.46",
+            "expense_total": paid, "cashflow_expense_total": paid, "personal_expense_total": "6.46",
             "category_breakdown": [{
                 "category_id": 5, "category_kind": "expense", "category_name": "Мясные изделия",
                 "total_amount": "6.46", "share_pct": 100, "operations_count": 1,

@@ -56,6 +56,8 @@
       if (opener) opener.textContent = 'Доли чека';
       footer.hidden = true;
       body.innerHTML = `<div class="rs-line"><strong>Моя часть</strong><strong>${money(receipt.personal)}</strong></div>`
+        + (receipt.payer ? `<div class="rs-line"><span>Кто оплатил</span><strong>${esc(receipt.payer.name)}</strong></div>
+          <div class="muted-small">По категориям доля распределена пропорционально ценам. В движении денег учитывается возврат по долгу №${Number(receipt.payer.debt_id)}.</div>` : '')
         + receipt.shares.map(share => `<section><div class="rs-line"><strong>${esc(share.counterparty)}</strong><strong>${money(share.amount)}</strong></div>
           ${share.parts.map(row => `<div class="rs-line muted-small"><span>${esc(row.name)} × ${Number(row.quantity)}</span><span>${money(row.amount)}</span></div>`).join('')}
         </section>`).join('');
@@ -158,7 +160,7 @@
       if (!alive()) return;
       receipt = data;
       find('[data-meta]').textContent = [data.shop, core.formatDateRu(data.operation_date), money(data.total)].filter(Boolean).join(' · ');
-      if (data.shares.length) showResult();
+      if (data.payer || data.shares.length) showResult();
       else { render(); find('form input').focus(); }
     }
     save.onclick = async () => {
