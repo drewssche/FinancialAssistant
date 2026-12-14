@@ -2,10 +2,12 @@
 import hashlib
 import hmac
 import time
-import httpx
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timedelta
 from functools import lru_cache
+from threading import BoundedSemaphore
 
+import httpx
 from jose import JWTError, jwt
 
 from app.core.config import get_settings
@@ -14,11 +16,15 @@ from app.db.models.catalog_watch import CatalogOfferWatch
 from app.services import retailer_price_provider as provider
 from app.services import receipt_product_preview as preview
 from app.services import korona_product_provider as korona
+from app.services import open_food_facts
 from app.db.models.operation_item_template import OperationItemTemplate
 from app.services.catalog_match_service import barcodes
 from app.services.catalog_watch_service import CatalogWatchService, now
 from app.services.item_source_service import ItemSourceService
 from app.services.receipt_code_service import variable_code
+
+_reference_workers = ThreadPoolExecutor(max_workers=6, thread_name_prefix='receipt-preview')
+_reference_slots = BoundedSemaphore(6)
 
 
 def signing_key():
@@ -119,13 +125,83 @@ def discover(key, queries, bucket, saved_url=None):
     return exact, incomplete
 
 
+def _barcode_reference(key, codes):
+    """One verified card for the open row. Workers only see public codes, never the DB."""
+    queries = tuple(c for c in code_context(codes) if c[0] == 'barcode')
+    if not queries:
+        return None, 'missing_codes'
+    partial = len(queries) > 3
+    queries = queries[:3]
+    candidates, jobs = [], []
+    for store in provider.PROVIDERS:
+        if store == key:
+            continue
+        # A slow site must not build an unbounded queue when users open many rows.
+        if not _reference_slots.acquire(blocking=False):
+            partial = True
+            continue
+        try:
+            job = _reference_workers.submit(discover, store, queries, int(time.time() // 300))
+        except RuntimeError:
+            _reference_slots.release()
+            partial = True
+            continue
+        job.add_done_callback(lambda _: _reference_slots.release())
+        jobs.append(job)
+    try:
+        for job in as_completed(jobs, timeout=6):
+            try:
+                matches, incomplete = job.result()
+                partial |= incomplete
+                for item in matches:
+                    if item.get('image_url'):
+                        return item, 'found'
+                    candidates.append(item)
+            except (ValueError, LookupError, OSError, httpx.HTTPError):
+                partial = True
+    except TimeoutError:
+        partial = True
+    # A retailer can confirm the barcode without publishing a picture.
+    for _, gtin in queries:
+        try:
+            item = open_food_facts.lookup(gtin, int(time.time() // 21600))
+        except (ValueError, OSError, httpx.HTTPError):
+            partial = True
+            break
+        if item:
+            if item.get('image_url'):
+                return item, 'found'
+            candidates.append(item)
+    if candidates:
+        return max(candidates, key=lambda s: bool(s.get('brand')) + bool(s.get('size_label'))), 'found'
+    return None, 'unavailable' if partial else 'not_found'
+
+
+def _image_token(user_id, snapshot):
+    if not snapshot.get('image_url'):
+        return None
+    return jwt.encode({'user_id': user_id, 'purpose': 'receipt-thumbnail', 'url': snapshot['image_url'],
+                       'exp': now() + timedelta(hours=1)}, signing_key(), algorithm='HS256')
+
+
 class ReceiptSiteService:
     def __init__(self, db):
         self.db = db
 
-    def lookup(self, *, user_id, codes, name='', shop_name='', source_id=None, template_id=None, other_sources=False, refresh=False, refresh_selection=None):
+    def lookup(self, *, user_id, codes, name='', shop_name='', source_id=None, template_id=None, other_sources=False,
+               barcode_preview=False, refresh=False, refresh_selection=None):
         if source_id:
             shop_name = ItemSourceService(self.db).get(user_id=user_id, source_id=source_id)['name']
+        if barcode_preview:
+            snapshot, state = _barcode_reference(provider.source_provider(shop_name), codes)
+            items = []
+            if snapshot:
+                # No price, measurement, or signed link from a different source.
+                fields = ('name', 'url', 'source', 'matched_by', 'matched_code', 'size_label', 'brand')
+                items.append({field: snapshot.get(field) for field in fields} | {
+                    'site_selection': None, 'reference_only': True, 'barcode_preview': True,
+                    'image_token': _image_token(user_id, snapshot)})
+            return {'items': items, 'state': state, 'auto_match': False}
         if korona.is_source(shop_name) and not other_sources:
             return self.lookup_korona(user_id=user_id, codes=codes, name=name, template_id=template_id, refresh=refresh)
         key = provider.source_provider(shop_name)
@@ -174,8 +250,7 @@ class ReceiptSiteService:
                 # The signed selection is small; images are fetched separately on demand.
                 selection = None if other_sources else jwt.encode({'user_id': user_id, 'provider': key, 'codes': context,
                     'snapshot': snapshot, 'exp': now() + timedelta(days=7)}, signing_key(), algorithm='HS256')
-                image_token = jwt.encode({'user_id': user_id, 'purpose': 'receipt-thumbnail', 'url': snapshot['image_url'],
-                    'exp': now() + timedelta(hours=1)}, signing_key(), algorithm='HS256') if snapshot.get('image_url') else None
+                image_token = _image_token(user_id, snapshot)
                 items.append({field: snapshot.get(field) for field in ('name', 'url', 'source', 'matched_by', 'matched_code', 'size_label', 'brand', 'code_warning', 'measurement', 'site_price')} |
                     {'site_selection': selection, 'image_token': image_token, 'reference_only': other_sources})
         return {'items': items[:8], 'auto_match': False,
@@ -214,8 +289,7 @@ class ReceiptSiteService:
             token = jwt.encode({'user_id': user_id, 'provider': 'korona', 'codes': context,
                                 'template_id': template_id, 'snapshot': snapshot,
                                 'exp': now() + timedelta(days=7)}, signing_key(), algorithm='HS256')
-            image_token = jwt.encode({'user_id': user_id, 'purpose': 'receipt-thumbnail', 'url': snapshot['image_url'],
-                                     'exp': now() + timedelta(hours=1)}, signing_key(), algorithm='HS256') if snapshot.get('image_url') else None
+            image_token = _image_token(user_id, snapshot)
             items.append({k: v for k, v in snapshot.items() if k != 'image_url'} |
                          {'site_selection': token, 'image_token': image_token, 'reference_only': False})
         return {'items': items, 'auto_match': False, 'state': 'found' if items else 'not_found', 'source': 'Корона'}

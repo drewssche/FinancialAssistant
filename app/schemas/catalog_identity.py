@@ -40,6 +40,7 @@ class ReceiptSiteLookupInput(ReceiptCodeLookupInput):
     name: str = Field(default='', max_length=160)
     template_id: int | None = Field(default=None, gt=0)
     other_sources: bool = False
+    barcode_preview: bool = False
     refresh: bool = False
     refresh_selection: str | None = Field(default=None, max_length=16384)
 

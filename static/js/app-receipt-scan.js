@@ -449,7 +449,11 @@
         fields.querySelector('.scan-row-calculation'), fields.querySelector('.scan-row-error'));
       el.reviewRow = row;
       el.open = expandedRows.get(row) || false;
-      el.ontoggle = () => { if (el.isConnected) expandedRows.set(row, el.open); };
+      el.ontoggle = () => {
+        if (!el.isConnected) return;
+        expandedRows.set(row, el.open);
+        if (el.open) el.querySelector('.scan-codes-host').resumeBarcodePreview?.();
+      };
       const name=el.querySelector('[data-scan-field=name]'), list=el.querySelector('.scan-catalog-list'), match=el.querySelector('.scan-match');
       name.value=row.name;name.title=row.source||'';
       el.querySelectorAll('[data-scan-field]').forEach(input=>input.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),`scanRowError${index}`].filter(Boolean).join(' ')));

@@ -316,6 +316,11 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
 .receipt-preview-actions:empty {display:none;}
 .receipt-preview-actions .btn {display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.4;height:auto;min-height:var(--control-height);white-space:normal;max-width:100%;text-decoration:none;}
 .receipt-preview-warning {color:#ffbc7b;}
+.receipt-preview-confirmed {color:#8cdbbd;}
+.receipt-barcode-preview .receipt-preview-body > small {margin:0;}
+.receipt-barcode-preview .receipt-preview-body a {color:#b4d2ff;text-underline-offset:3px;}
+.receipt-barcode-preview .receipt-preview-body a + a {color:var(--muted);font-size:11px;}
+.receipt-barcode-preview .receipt-preview-actions {margin-top:2px;}
 .receipt-preview-price {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;min-width:0;}
 .receipt-preview-price>small:first-child,.receipt-preview-price>.muted-small {flex-basis:100%;}
 .receipt-preview-price s {color:var(--muted);font-size:12px;}

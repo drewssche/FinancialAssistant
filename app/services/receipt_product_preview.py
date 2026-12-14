@@ -205,9 +205,10 @@ def search_products(key, query, kind):
         raise retailer.RetailerUnavailable('Поиск на сайте не выполнен.') from exc
 
 
-# Only known retailer media origins; never follow redirects or fetch arbitrary URLs.
+# Only known media origins; never follow redirects or fetch arbitrary URLs.
 IMAGE_HOSTS = frozenset({'edostavka.by', 'img.e-dostavka.by', 'static.e-dostavka.by',
-    'cdn.ime.by', 'bazar-store.by', 'io.activecloud.com', 'green-dostavka.by', 'sosedi-dostavka.by', 'korona.by'})
+    'cdn.ime.by', 'bazar-store.by', 'io.activecloud.com', 'green-dostavka.by', 'sosedi-dostavka.by', 'korona.by',
+    'images.openfoodfacts.org'})
 
 
 def safe_image_url(value, page_url):
@@ -220,6 +221,8 @@ def safe_image_url(value, page_url):
     except ValueError:
         return None
     if parts.scheme != 'https' or parts.hostname not in IMAGE_HOSTS or parts.username or parts.password or port not in (None, 443):
+        return None
+    if parts.hostname == 'images.openfoodfacts.org' and not re.fullmatch(r'/images/products/[0-9/]+/[\w.-]+\.jpg', parts.path):
         return None
     return url
 
