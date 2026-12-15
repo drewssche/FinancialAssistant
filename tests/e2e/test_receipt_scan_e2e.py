@@ -5,13 +5,14 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from tests.api.test_catalog_product_linkage_api import client as expense_ledger
 from playwright.sync_api import expect
+from tests.api import test_catalog_product_linkage_api as catalog_fixtures
 from tests.e2e import test_receipt_picker_store_scope_e2e as receipt_fixtures
 from tests.e2e.test_modal_date_layout_e2e import DATE_METRICS
 from tests.e2e.test_receipt_picker_store_scope_e2e import _login, _ensure_categories_loaded
 
 static_server_url = receipt_fixtures.static_server_url
+expense_ledger = catalog_fixtures.client
 page_with_receipt_api_mock = receipt_fixtures.page_with_receipt_api_mock
 
 TEXT='''ООО Тестовый магазин
@@ -782,6 +783,13 @@ def test_review_saves_expense_once(static_server_url, page_with_receipt_api_mock
     if lose_response:
         expect(page.locator('#scanSubmitRetry')).to_be_visible()
         assert expense_ledger.get(path).json()['total'] == 1 and len(calls) == 1
+        # Replay an attempt saved by an older scanner with the obsolete post-save flag.
+        page.evaluate("""async () => {
+            const storage = window.App.receiptSubmissions;
+            const saved = await storage.pending(window.App.state.currentUserId);
+            await storage.forget(saved.key);
+            await storage.remember({...saved, split: true});
+        }""")
         page.reload()
         _login(page)
         expect(page.locator('#scanReceiptCta')).to_have_text('Проверить сохранение')
@@ -790,6 +798,7 @@ def test_review_saves_expense_once(static_server_url, page_with_receipt_api_mock
         page.get_by_role('button', name='Повторить сохранение').click()
     expect(page.locator('#receiptScanDialog')).to_be_hidden()
     expect(page.locator('#createModal')).to_be_hidden()
+    expect(page.locator('#receiptShares')).to_have_count(0)
     assert len(calls) == (2 if lose_response else 1) and len(set(calls)) == 1
     assert calls[0][2] == 201
     rows = expense_ledger.get(path).json()

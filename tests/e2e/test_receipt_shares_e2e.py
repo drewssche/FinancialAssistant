@@ -11,7 +11,7 @@ page_with_receipt_api_mock = scan.page_with_receipt_api_mock
 
 @pytest.mark.e2e
 @pytest.mark.parametrize("width", [360, 1280])
-def test_split_scan_and_reopen_saved_shares(
+def test_scan_saves_without_prompt_then_split_from_journal(
     static_server_url, page_with_receipt_api_mock, expense_ledger, width, tmp_path
 ):
     page = page_with_receipt_api_mock
@@ -24,16 +24,30 @@ def test_split_scan_and_reopen_saved_shares(
     scan.stub(page, scan.TEXT)
     scan.upload(page)
     page.click("#scanRun")
+    expect(page.locator("#scanRows .line-debt-btn").first).to_have_text("В долг")
+    expect(page.locator("#scanReview .scan-confirm")).to_have_count(1)
     page.check("#scanConfirmed")
-    page.check("#scanSplit")
-    page.locator("#scanSplitField").scroll_into_view_if_needed()
-    assert page.locator("#scanSplit").evaluate("""box => {
-        const a = document.querySelector('#scanConfirmed').getBoundingClientRect();
-        const b = box.getBoundingClientRect();
-        return b.top - a.bottom >= 8 && Math.abs(b.left - a.left) <= 1;
+    page.locator("#receiptScanDialog").evaluate("el => el.scrollTop = el.scrollHeight")
+    assert page.locator("#scanReview").evaluate("""form => {
+        const confirm = form.querySelector('.scan-confirm').getBoundingClientRect();
+        const footer = form.querySelector('footer').getBoundingClientRect();
+        return footer.top - confirm.bottom >= 8;
     }""")
+    page.locator("#receiptScanDialog").screenshot(path=tmp_path / f"review-{width}.png", animations="disabled")
     page.click("#scanTransfer")
     dialog = page.locator("#receiptShares")
+    expect(page.locator("#receiptScanDialog")).to_be_hidden()
+    expect(page.locator("#toastArea")).to_contain_text("Расход записан")
+    expect(dialog).to_have_count(0)
+    assert len(operations) == 1 and operations[0].status_code == 201
+    assert expense_ledger.get("/api/v1/debts/cards?include_closed=true").json() == []
+    if page.locator("#mobileNavToggleBtn").is_visible():
+        page.click("#mobileNavToggleBtn")
+    page.click('button[data-section="operations"]')
+    receipt_id = operations[0].json()["id"]
+    page.locator(f"#operationsBody button[data-receipt-view-id='{receipt_id}']").first.click()
+    expect(page.locator("#showReceiptShares")).to_have_text("Разделить чек")
+    page.click("#showReceiptShares")
     expect(dialog).to_be_visible()
     person = dialog.locator("form input")
     person.fill("Ира")
@@ -62,10 +76,6 @@ def test_split_scan_and_reopen_saved_shares(
     dialog.locator("header button").click()
     assert len(operations) == 1 and operations[0].status_code == 201
     expect(page.locator("#toastArea")).not_to_contain_text("Не удалось")
-    page.evaluate(
-        """data => window.App.getRuntimeModule('operations').openOperationReceiptModal(data, {operationId:data.id})""",
-        operations[0].json(),
-    )
     page.locator("#operationReceiptModal .modal-card").screenshot(
         path=tmp_path / f"preview-{width}.png", animations="disabled"
     )
@@ -175,7 +185,7 @@ def test_inline_scan_and_transfer_to_draft(
     _assign(page, btn, "Лена", "1", tmp_path, f"scan-picker-{width}")
     assert first.evaluate("r=>r.open") == was_open
     expect(btn).to_contain_text("2,75")
-    expect(page.locator("#scanSplitField")).to_be_hidden()
+    expect(page.locator("#scanReview .scan-confirm")).to_have_count(1)
     page.locator(".scan-row").nth(1).locator("summary").click()
     page.locator(".scan-row").nth(1).locator('[data-scan-field="name"]').focus()
     second_btn = page.locator(".scan-row").nth(1).locator(".line-debt-btn")
@@ -190,6 +200,7 @@ def test_inline_scan_and_transfer_to_draft(
         expect(page.locator("#createModal .line-debt-summary")).to_contain_text("4,75")
         page.click("#submitCreateOperationBtn")
     expect(page.locator("#receiptScanDialog")).to_be_hidden()
+    expect(page.locator("#receiptShares")).to_have_count(0)
     assert len(operations) == 1 and operations[0].status_code == 201, [r.text[:500] for r in operations]
     receipt = operations[0].json()
     url = f"/api/v1/operations/{receipt['id']}"

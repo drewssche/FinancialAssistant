@@ -1,8 +1,6 @@
 /* A line can be assigned without expanding the catalog fields. */
 #operationReceiptModal #showReceiptShares { margin: 14px 0 4px; align-self: flex-start; }
-#scanReview .scan-confirm { margin: 0; gap: 12px; line-height: 1.4; }
-#scanReview .scan-confirm:has(#scanConfirmed) { margin-top: 12px; }
-#scanReview #scanSplitField { margin-top: 4px; }
+#scanReview .scan-confirm { margin: 12px 0 0; gap: 12px; line-height: 1.4; }
 #scanReview footer { margin-top: 14px; }
 #scanReview .line-debt-summary { margin-top: 8px; }
 .line-debt-summary { color: #a4ccff; font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere; }

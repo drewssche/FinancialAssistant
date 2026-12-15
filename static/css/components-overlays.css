@@ -1012,8 +1012,7 @@
 .scan-category-picker { padding: 8px; width: min(28rem, calc(100vw - 3rem)); max-height: 360px; }
 .scan-category-picker .is-focused { background: var(--surface-active, #243b59); outline: 1px solid var(--accent, #ff9a32); }
 
-#scanSplitField[hidden], #receiptShares [hidden] { display:none !important; }
-#scanSplitField.scan-confirm { color:var(--muted); }
+#receiptShares [hidden] { display:none !important; }
 #receiptShares {
   color:var(--text); background:var(--surface); border:1px solid var(--border);
   border-radius:18px; padding:0; width:min(600px,calc(100vw - 20px));
