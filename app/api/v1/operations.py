@@ -385,6 +385,13 @@ def create_catalog_product(
         ) from exc
 
 
+@router.get("/purpose-tags")
+def get_purchase_tags(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)) -> dict[str, list[str]]:
+    from app.services.purchase_tag_service import list_purchase_tags
+
+    return {"items": list_purchase_tags(db, user_id)}
+
+
 @router.get("/purpose-tags/summary")
 def get_tag_summary(tag: str = Query(min_length=1, max_length=49),
                     user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):

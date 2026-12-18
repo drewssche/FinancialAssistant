@@ -736,7 +736,7 @@
               ${!known ? categoryControl : ""}
             </div>
             <section class="receipt-measurements">
-              <label class="field"><span>Теги позиции</span><input data-receipt-field="tags_input" value="${esc(item.tags_input || "")}" placeholder="Теги через запятую" /></label>
+              <label class="field"><span>Теги позиции</span><input data-receipt-field="tags_input" data-tag-picker autocomplete="off" value="${esc(item.tags_input || "")}" placeholder="Теги через запятую" /></label>
               <div class="receipt-variant-controls">
                 <small data-receipt-variant-snapshot>${esc(item.variant_snapshot ? `Фасовка: ${item.variant_snapshot.name}${item.variant_snapshot.codes?.length ? " · " + item.variant_snapshot.codes.join(", ") : ""}` : "")}</small>
                 ${item.product_id ? `<button class="btn btn-secondary btn-xs" type="button" data-receipt-variants-load ${item.variant_loading ? "disabled" : ""}>${item.variant_loading ? "Загрузка…" : item.variant_options ? "Другие размеры" : "Другие размеры"}</button>` : ""}

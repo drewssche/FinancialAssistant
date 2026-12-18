@@ -181,7 +181,7 @@
 .receipt-template-suggestion-meta .receipt-template-suggestion-brand { max-width: 100%; }
 .receipt-template-suggestion .item-brand-chip-name { white-space: normal; overflow-wrap: anywhere; }
 .receipt-store-options .receipt-store-option { height: auto; white-space: normal; line-height: 1.4; }
-.receipt-store-option > span:last-child { flex: 0 0 auto; }
+.receipt-store-option > span:last-child:not(:only-child) { flex: 0 0 auto; }
 .app-popover .chip-btn.catalog-source-identity {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

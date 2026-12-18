@@ -3,6 +3,34 @@ from decimal import Decimal
 from tests.api.test_plans_api import client
 
 
+def test_suggestions_include_unique_personal_tags_across_sources(client):
+    from app.api.deps import get_current_user_id
+
+    ops = "/api/v1/operations"
+    url = ops + "/purpose-tags"
+    assert client.get(url).json() == {"items": []}
+    planned = client.post("/api/v1/plans", json={
+        "kind": "expense", "scheduled_date": "2026-12-18", "tags": ["Подарки"],
+        "receipt_items": [{"name": "Магнит", "tags": ["#НГ-2027"], "unit_price": "118.20"}],
+    })
+    assert planned.status_code == 201
+    line = planned.json()["receipt_items"][0]
+    product = f"{ops}/catalog-products/{line['product_id']}"
+    assert client.patch(product, json={"tags": ["для дома"]}).is_success
+    assert client.post(ops, json={
+        "kind": "income", "operation_date": "2026-01-01", "amount": "10", "tags": ["Доход", "#ПОДАРКИ"],
+    }).is_success
+    assert client.post(ops, json={
+        "kind": "expense", "operation_date": "2025-01-01",
+        "receipt_items": [{"name": "Кофе", "unit_price": "3", "tags": ["Кофе", "Доход"]}],
+    }).is_success
+    tags = client.get(url).json()["items"]
+    assert tags == sorted(["подарки", "нг-2027", "для дома", "доход", "кофе"])
+    assert client.get(product).json()["tags"] == ["для дома"]
+    client.app.dependency_overrides[get_current_user_id] = lambda: 2
+    assert client.get(url).json() == {"items": []}
+
+
 def test_tagged_plan_confirmation_and_mixed_receipt_totals(client):
     tag = "кофемашина"
     plans, ops = "/api/v1/plans", "/api/v1/operations"

@@ -1,7 +1,7 @@
 (() => {
   const bundle = document.currentScript?.dataset.bundle;
   const manifest = Array.isArray(window.__APP_SCRIPT_MANIFEST__) ? window.__APP_SCRIPT_MANIFEST__ : [];
-  const assetVersion = "20261215-scan-finish";
+  const assetVersion = "20261218-tag-picker";
 
   function showBootstrapError(message) {
     const text = String(message || "Не удалось загрузить приложение.");

@@ -35,6 +35,7 @@
     "/static/js/app-renderers.js",
     "/static/js/app-finance-calculator.js",
     "/static/js/app-picker-utils.js",
+    "/static/js/app-tag-picker.js",
     "/static/js/app-period-control-utils.js",
     "/static/js/app-categories-ui.js",
     "/static/js/app-categories-icon-ui.js",

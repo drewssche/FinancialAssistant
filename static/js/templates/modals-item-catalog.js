@@ -136,7 +136,7 @@
             <span>Название товара</span>
             <input id="catalogProductName" type="text" maxlength="160" placeholder="Например, Сырок с печеньем клубника 40 г" required />
           </label>
-          <label class="field"><span>Теги товара</span><input id="catalogProductTags" placeholder="Теги через запятую" /></label>
+          <label class="field"><span>Теги товара</span><input id="catalogProductTags" data-tag-picker autocomplete="off" placeholder="Теги через запятую" /></label>
           <div id="catalogProductTagLinks"></div>
           <section class="catalog-product-measurements" aria-label="Единицы и фасовка">
             <div class="form-grid">

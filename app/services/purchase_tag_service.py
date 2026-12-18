@@ -1,12 +1,25 @@
 from decimal import ROUND_HALF_UP
 
-from sqlalchemy import String, case, cast, func, literal, select
+from sqlalchemy import String, case, cast, func, literal, select, union
 
 from app.core.receipt_pricing import CENT
 from app.core.tags import normalize_tags
-from app.db.models import Category, Operation, OperationReceiptItem, PlanOperation, PlanReceiptItem
+from app.db.models import CatalogProduct, Category, Operation, OperationReceiptItem, PlanOperation, PlanReceiptItem
 
 ENTRY_LIMIT = 30
+
+
+def list_purchase_tags(db, user_id: int) -> list[str]:
+    # UNION reduces repeated tag lists before TagList decodes them into individual names.
+    def tagged(model):
+        return select(model.tags).where(model.user_id == user_id, func.length(model.tags) > 0)
+
+    query = union(
+        tagged(Operation), tagged(OperationReceiptItem),
+        tagged(PlanOperation), tagged(PlanReceiptItem),
+        tagged(CatalogProduct).where(CatalogProduct.is_archived.is_(False)),
+    )
+    return sorted({name for tags in db.scalars(query) for name in tags})
 
 
 def purchase_tag_summary(db, user_id: int, tag: str) -> dict:

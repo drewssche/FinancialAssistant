@@ -36,7 +36,7 @@
 @import url("./css/ui-final-audit.css?v=20261014-audit1");
 @import url("./css/ui-simplification.css?v=20261118-payment-value");
 @import url("/static/css/receipt-scan.css?v=20261202-code-matches");
-@import url("/static/css/ui-consistency.css?v=20261103-picker-layout-audit");
+@import url("/static/css/ui-consistency.css?v=20261218-tag-picker");
 @import url("/static/css/receipt-debts.css?v=20261215-scan-finish");
 /* Work timesheet */
 .work-section-head { gap: 16px; align-items: flex-start; }

@@ -1853,6 +1853,21 @@ def test_plan_history_restores_category_icon_from_catalog(static_server_url,page
 
 
 @pytest.mark.e2e
+def test_plan_tag_choice_submits_only_on_save(static_server_url, page_with_plans_api_mock):
+    page, state = page_with_plans_api_mock
+    page.route("**/api/v1/operations/purpose-tags", lambda r: r.fulfill(json={"items": ["дом", "нг-2027"]}))
+    _login_and_open_plans(page, static_server_url)
+    page.click("#addPlanCta")
+    page.fill("#opAmount", "118.20")
+    page.fill("#opTags", "#НГ")
+    page.get_by_role("option", name="#нг-2027").click()
+    sync_api.expect(page.locator("#createModal")).to_be_visible()
+    page.click("#submitCreateOperationBtn")
+    sync_api.expect(page.locator("#createModal")).to_be_hidden()
+    assert state["last_create_payload"]["tags"] == ["нг-2027"]
+
+
+@pytest.mark.e2e
 @pytest.mark.parametrize("width", [390, 1440])
 def test_plan_tags_mobile_desktop(static_server_url, page_with_plans_api_mock, width):
     page, state = page_with_plans_api_mock
