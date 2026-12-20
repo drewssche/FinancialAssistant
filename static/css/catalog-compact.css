@@ -18,11 +18,11 @@
 .catalog-price-change-value { font-variant-numeric: tabular-nums; }
 .catalog-price-change-value strong { font-size: 14px; }
 .catalog-price-change-percent { margin: 0; white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
-.catalog-price-change-percent.is-up { color: #ffaaa5; }
-.catalog-price-change-percent.is-down { color: #87d9bb; }
+.catalog-price-change-percent.is-up { color: var(--text-negative); }
+.catalog-price-change-percent.is-down { color: var(--text-positive); }
 .catalog-price-flags { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 11px; }
 .catalog-price-flags span { border-bottom: 1px dotted var(--muted); }
-.catalog-price-caution { color: #ffd18a; }
+.catalog-price-caution { color: var(--text-warning); }
 .catalog-comparison-summary { padding: 0 0 10px; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
 .catalog-comparison-summary p { margin: 6px 0; }
 /* Compact KPI layout is shared with the other sections. */

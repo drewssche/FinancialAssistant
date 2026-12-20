@@ -157,10 +157,10 @@
       const middle = points[Math.floor(points.length / 2)];
       const lineColor = Number(last.realized_result_value || 0) >= 0 ? "#62d39a" : "#ff7c98";
       const polyline = points.map((item, index) => `${toX(index)},${toY(Number(item.realized_result_value || 0))}`).join(" ");
-      const dots = points.map((item, index) => `<circle cx="${toX(index)}" cy="${toY(Number(item.realized_result_value || 0))}" r="2.8" fill="rgba(255,255,255,0.82)"></circle>`).join("");
+      const dots = points.map((item, index) => `<circle cx="${toX(index)}" cy="${toY(Number(item.realized_result_value || 0))}" r="2.8" fill="var(--chart-point)"></circle>`).join("");
       const levels = minValue === maxValue ? [minValue] : [minValue, minValue + yRange / 2, maxValue];
       const yMarks = levels.map((value) => `
-        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
+        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="var(--chart-axis)" stroke-width="1"></line>
         <text x="${width - padX}" y="${Math.max(padY + 10, toY(value) - 8)}" text-anchor="end" class="analytics-chart-empty">${escapeHtml(core.formatMoney(value))}</text>
       `).join("");
       const bucketWidth = points.length > 1 ? xStep : width - padX * 2;

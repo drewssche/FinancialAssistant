@@ -33,8 +33,8 @@
 }
 
 .preview-cell-btn:hover {
-  border-color: rgba(78, 99, 138, 0.6);
-  background: rgba(22, 34, 56, 0.75);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
 }
 
 .preview-cell-note {
@@ -76,8 +76,8 @@
   padding: var(--space-1) calc(var(--space-2) + 0.125rem);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: #17223a;
-  color: #d8e5ff;
+  background: var(--control);
+  color: var(--text);
   font-size: 0.75rem;
   font-weight: 600;
   min-width: 0;
@@ -154,7 +154,7 @@
 }
 
 .hierarchy-child-label {
-  color: #aebdd9;
+  color: var(--muted);
   font-size: 0.8125rem;
   display: inline-flex;
   align-items: center;
@@ -191,12 +191,12 @@
 .chip-btn.active .meta-chip {
   border-color: rgba(255, 179, 71, 0.75);
   box-shadow: 0 0 0 1px rgba(255, 179, 71, 0.35);
-  color: #f0d4aa;
+  color: var(--text-warning);
 }
 
 .chip-btn-meta .meta-chip {
-  background: rgba(24, 36, 58, 0.78);
-  color: #cfdcf4;
+  background: var(--surface-2);
+  color: var(--text-secondary);
 }
 
 .category-picker-block {
@@ -207,7 +207,7 @@
 .chip-btn-create {
   border-color: rgba(255, 179, 71, 0.48);
   background: rgba(255, 179, 71, 0.14);
-  color: #ffd5a6;
+  color: var(--text-warning);
   padding: calc(var(--space-2) - 0.0625rem) var(--space-3);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -220,25 +220,25 @@
 
 .chip-btn-more .category-chip {
   border-style: dashed;
-  border-color: rgba(109, 141, 189, 0.8);
-  background: rgba(28, 42, 67, 0.7);
-  color: #d5e2fb;
+  border-color: var(--border-active);
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .chip-btn-more:hover .category-chip {
-  border-color: rgba(149, 176, 217, 0.95);
-  background: rgba(40, 59, 89, 0.82);
+  border-color: var(--border-active);
+  background: var(--surface-active);
 }
 
 .kind-pill-expense {
   background: rgba(255, 111, 125, 0.18);
-  color: #ffc0c8;
+  color: var(--text-negative);
   border: 1px solid rgba(255, 111, 125, 0.35);
 }
 
 .kind-pill-income {
   background: rgba(73, 190, 120, 0.2);
-  color: #b8efcb;
+  color: var(--text-positive);
   border: 1px solid rgba(73, 190, 120, 0.35);
 }
 
@@ -271,7 +271,7 @@
   transform: translateY(-1px);
   box-shadow:
     inset 0 0 0 1px rgba(120, 148, 192, 0.52),
-    0 8px 18px rgba(6, 12, 22, 0.16);
+    0 8px 18px var(--shadow-color);
   background: linear-gradient(90deg, rgba(109, 136, 176, 0.16) 0%, rgba(109, 136, 176, 0.03) 58%);
 }
 
@@ -290,14 +290,14 @@
 }
 
 .item-catalog-group-row td {
-  background: rgba(41, 57, 86, 0.2);
+  background: var(--surface-hover);
 }
 
 .table-hierarchy-parent-row {
   --hierarchy-accent: rgba(94, 118, 156, 0.78);
   --hierarchy-accent-soft: rgba(63, 83, 116, 0.18);
   background:
-    linear-gradient(90deg, var(--hierarchy-accent-soft) 0%, rgba(28, 41, 63, 0.12) 42%, rgba(15, 24, 38, 0.02) 100%);
+    linear-gradient(90deg, var(--hierarchy-accent-soft) 0%, var(--surface-2) 42%, var(--surface-2) 100%);
 }
 
 .table-hierarchy-parent-row td {
@@ -354,7 +354,7 @@
 
 .category-table-group-row {
   background:
-    linear-gradient(90deg, var(--category-group-accent-soft) 0%, rgba(41, 57, 86, 0.2) 32%);
+    linear-gradient(90deg, var(--category-group-accent-soft) 0%, var(--surface-hover) 32%);
 }
 
 .category-child-row {
@@ -510,7 +510,7 @@
 .item-catalog-group-chevron {
   width: 16px;
   text-align: center;
-  color: #b9c8e8;
+  color: var(--text-secondary);
 }
 
 .item-catalog-group-name {
@@ -810,9 +810,9 @@
   height: 1.25rem;
   margin: 0;
   appearance: none;
-  border: 1px solid #4b617f;
+  border: 1px solid var(--border-strong);
   border-radius: calc(var(--radius-sm) - 0.25rem);
-  background: #0d1524;
+  background: var(--field);
   display: inline-grid;
   place-content: center;
   cursor: pointer;
@@ -820,7 +820,7 @@
 }
 
 .table-checkbox:hover {
-  border-color: #6e88ad;
+  border-color: var(--border-active);
 }
 
 .table-checkbox:focus-visible {

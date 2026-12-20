@@ -168,7 +168,7 @@
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-price-cell .receipt-price-field:not(.receipt-regular-price-field) { display: flex; align-items: center; gap: 6px; width: 100%; grid-column: 1 / -1; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-price-field > input { flex: 1; min-width: 0; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-toggle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: var(--radius-sm, 10px); }
-:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-toggle.is-active { border-color: #ffaf52; background: #5e3a19; color: #ffd39b; }
+:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-toggle.is-active { border-color: #ffaf52; background: var(--surface-warning); color: var(--text-warning); }
 @media (max-width: 640px) {
  :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-toggle { flex-basis: 44px; width: 44px; min-width: 44px; height: 44px; }
  :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-money { grid-template-columns: minmax(0, 1.65fr) minmax(0, .7fr) minmax(55px, .8fr) 36px; gap: 6px; }
@@ -176,7 +176,7 @@
 
 /* Keep the details toggle anchored to the same header in both states. */
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) [data-receipt-details-toggle] {min-width:64px;flex-shrink:0;}
-:is(#createModal, #editModal).operation-editor [data-receipt-details-toggle][aria-expanded=true] {background:#233b59;border-color:#6686af;color:var(--text);}
+:is(#createModal, #editModal).operation-editor [data-receipt-details-toggle][aria-expanded=true] {background:var(--surface-active);border-color:var(--border-active);color:var(--text);}
 
 :is(#createModal, #editModal).operation-editor .receipt-item-empty .receipt-new-heading > span {display:none;}
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-empty .receipt-compact-heading {display:none;}
@@ -238,8 +238,8 @@
 .code-match-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 6px; min-width: 0; color: var(--text); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .code-match-main small, .code-match-target { color: var(--muted); font-size: 12px; }
 .code-badge { display: inline-block; max-width: 100%; border: 1px solid var(--border); border-radius: 12px; padding: 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.55; }
-.code-badge.pending { color: #ffd18a; }
-.code-badge.matched { color: #87d9bb; }
+.code-badge.pending { color: var(--text-warning); }
+.code-badge.matched { color: var(--text-positive); }
 button.receipt-code-result, .code-match-toggle { border: 0; border-radius: 5px; background: transparent; cursor: pointer; font-family: inherit; text-align: left; }
 button.receipt-code-result { padding: 3px 0; }
 button.receipt-code-result strong { text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -261,7 +261,7 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
  border-color:var(--accent);background:rgba(255,151,40,.06);
 }
 :is(#createModal, #editModal).operation-editor .receipt-category-cell.is-missing-category input::placeholder {
- color:var(--accent);opacity:1;
+ color:var(--text-warning);opacity:1;
 }
 
 :is(#createModal, #editModal).operation-editor .receipt-item-empty.is-compact .receipt-category-cell {display:none;}
@@ -308,7 +308,7 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
 
 /* Public product evidence stays inside its receipt row at every viewport width. */
 .receipt-product-preview {display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:rgba(120,160,210,.05);min-width:0;}
-.receipt-preview-photo {width:72px;height:80px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(255,255,255,.06);color:var(--muted);font-size:11px;overflow:hidden;}
+.receipt-preview-photo {width:72px;height:80px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--surface-2);color:var(--muted);font-size:11px;overflow:hidden;}
 .receipt-preview-photo img {width:100%;height:100%;object-fit:contain;}
 .receipt-preview-photo .catalog-media-thumb {width:100%;height:100%;border:0;}
 .receipt-preview-body {display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere;}
@@ -317,10 +317,10 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
 .receipt-preview-actions {display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin-top:8px;}
 .receipt-preview-actions:empty {display:none;}
 .receipt-preview-actions .btn {display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.4;height:auto;min-height:var(--control-height);white-space:normal;max-width:100%;text-decoration:none;}
-.receipt-preview-warning {color:#ffbc7b;}
-.receipt-preview-confirmed {color:#8cdbbd;}
+.receipt-preview-warning {color:var(--text-warning);}
+.receipt-preview-confirmed {color:var(--text-positive);}
 .receipt-barcode-preview .receipt-preview-body > small {margin:0;}
-.receipt-barcode-preview .receipt-preview-body a {color:#b4d2ff;text-underline-offset:3px;}
+.receipt-barcode-preview .receipt-preview-body a {color:var(--text-link);text-underline-offset:3px;}
 .receipt-barcode-preview .receipt-preview-body a + a {color:var(--muted);font-size:11px;}
 .receipt-barcode-preview .receipt-preview-actions {margin-top:2px;}
 .receipt-preview-price {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;min-width:0;}
@@ -382,7 +382,7 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
 }
 .tag-dialog-head h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; line-height: 1.25; }
 .tag-dialog-head h2:focus { outline: none; }
-.tag-hash { color: var(--accent-2); }
+.tag-hash { color: var(--text-warning); }
 .tag-dialog-body {
   display: grid;
   gap: 1.25rem;

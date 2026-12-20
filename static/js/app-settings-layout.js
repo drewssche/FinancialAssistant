@@ -1,5 +1,6 @@
 (() => {
   function bind() {
+    window.App.theme?.bind();
     const root = document.getElementById('settingsSection');
     const nav = document.getElementById('settingsViewTabs');
     const panels = [...root.querySelectorAll('[data-settings-panel]')];

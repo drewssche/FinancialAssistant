@@ -702,6 +702,15 @@
             <form id="settingsForm" class="settings-form">
               <div id="settings-general" data-settings-panel="general" class="settings-page">
               <section class="settings-block">
+                <h3>Оформление</h3>
+                <div class="segmented theme-choices" role="group" aria-label="Тема приложения">
+                  <button class="segmented-btn" type="button" data-theme-choice="light">Светлая</button>
+                  <button class="segmented-btn" type="button" data-theme-choice="dark">Тёмная</button>
+                  <button class="segmented-btn" type="button" data-theme-choice="system">Системная</button>
+                </div>
+                <p class="muted-small">Применяется сразу на этом устройстве.</p>
+              </section>
+              <section class="settings-block">
                 <h3>Регион</h3>
                 <label class="field">
                   <span>Таймзона</span>

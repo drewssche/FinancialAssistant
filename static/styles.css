@@ -1,43 +1,43 @@
-@import url("/static/css/tokens.css?v=20260720e");
-@import url("/static/css/layout-shell.css?v=20261118-payment-value");
-@import url("/static/css/layout-forms.css?v=20260818d");
-@import url("/static/css/layout-debts.css?v=20260716j");
-@import url("/static/css/layout-receipts.css?v=20261028-create-position-footer");
-@import url("/static/css/components-core.css?v=20261014-simple1");
-@import url("/static/css/components-inline-refresh.css?v=20260716j");
-@import url("/static/css/components-skeletons.css?v=20260716j");
-@import url("/static/css/components-operation-controls.css?v=20260906a");
-@import url("/static/css/components-finance-calculator.css?v=20260919a");
-@import url("/static/css/components-analytics-summary.css?v=20261119-dashboard-bank-quotes");
-@import url("/static/css/components-analytics-breakdown.css?v=20261016-no-structure-chart");
-@import url("/static/css/components-controls.css?v=20260720g");
-@import url("/static/css/components-tables.css?v=20261020-receipt-codes");
-@import url("/static/css/components-table-sort.css?v=20260907a");
+@import url("/static/css/tokens.css?v=20261221-daylight");
+@import url("/static/css/layout-shell.css?v=20261221-daylight");
+@import url("/static/css/layout-forms.css?v=20261221-daylight");
+@import url("/static/css/layout-debts.css?v=20261221-daylight");
+@import url("/static/css/layout-receipts.css?v=20261221-daylight");
+@import url("/static/css/components-core.css?v=20261221-daylight");
+@import url("/static/css/components-inline-refresh.css?v=20261221-daylight");
+@import url("/static/css/components-skeletons.css?v=20261221-daylight");
+@import url("/static/css/components-operation-controls.css?v=20261221-daylight");
+@import url("/static/css/components-finance-calculator.css?v=20261221-daylight");
+@import url("/static/css/components-analytics-summary.css?v=20261221-daylight");
+@import url("/static/css/components-analytics-breakdown.css?v=20261221-daylight");
+@import url("/static/css/components-controls.css?v=20261221-daylight");
+@import url("/static/css/components-tables.css?v=20261221-daylight");
+@import url("/static/css/components-table-sort.css?v=20261221-daylight");
 @import url("/static/css/components-table-columns.css?v=20260907a");
-@import url("/static/css/components-item-brands.css?v=20260904b");
-@import url("/static/css/components-catalog-products.css?v=20261017-scan-shared-controls");
-@import url("/static/css/components-catalog-media.css?v=20261027-merge-measurements");
-@import url("/static/css/components-overlays.css?v=20261215-scan-finish");
-@import url("/static/css/components-activity-center.css?v=20261209-card-timeline");
-@import url("/static/css/overlays.css?v=20261118-scan-plans");
+@import url("/static/css/components-item-brands.css?v=20261221-daylight");
+@import url("/static/css/components-catalog-products.css?v=20261221-daylight");
+@import url("/static/css/components-catalog-media.css?v=20261221-daylight");
+@import url("/static/css/components-overlays.css?v=20261221-daylight");
+@import url("/static/css/components-activity-center.css?v=20261221-daylight");
+@import url("/static/css/overlays.css?v=20261221-daylight");
 @import url("/static/css/responsive-lg.css?v=20261016-no-structure-chart");
-@import url("/static/css/responsive-md.css?v=20261016-no-structure-chart");
-@import url("/static/css/responsive-sm-tables.css?v=20260716j");
-@import url("/static/css/responsive-sm-core.css?v=20261016-no-structure-chart");
-@import url("/static/css/responsive-sm-modals.css?v=20261118-payment-value");
-@import url("/static/css/operation-editor.css?v=20261214-line-debts");
-@import url("/static/css/catalog-compact.css?v=20261026-catalog-debt-alignment");
-@import url("/static/css/daily-lists.css?v=20261123-journal-notes");
-@import url("/static/css/work-compact.css?v=20261016-scan-work-banks");
+@import url("/static/css/responsive-md.css?v=20261221-daylight");
+@import url("/static/css/responsive-sm-tables.css?v=20261221-daylight");
+@import url("/static/css/responsive-sm-core.css?v=20261221-daylight");
+@import url("/static/css/responsive-sm-modals.css?v=20261221-daylight");
+@import url("/static/css/operation-editor.css?v=20261221-daylight");
+@import url("/static/css/catalog-compact.css?v=20261221-daylight");
+@import url("/static/css/daily-lists.css?v=20261221-daylight");
+@import url("/static/css/work-compact.css?v=20261221-daylight");
 @import url("./css/insights-compact.css?v=20261214-personal-expenses");
 @import url("./css/directories-settings.css?v=20261027-merge-measurements");
-@import url("./css/kpi-cards.css?v=20261119-dashboard-rates");
+@import url("./css/kpi-cards.css?v=20261221-daylight");
 @import url("./css/secondary-editors.css?v=20261118-purchase-entry");
 @import url("./css/ui-final-audit.css?v=20261014-audit1");
-@import url("./css/ui-simplification.css?v=20261118-payment-value");
-@import url("/static/css/receipt-scan.css?v=20261202-code-matches");
-@import url("/static/css/ui-consistency.css?v=20261218-tag-picker");
-@import url("/static/css/receipt-debts.css?v=20261215-scan-finish");
+@import url("./css/ui-simplification.css?v=20261221-daylight");
+@import url("/static/css/receipt-scan.css?v=20261221-daylight");
+@import url("/static/css/ui-consistency.css?v=20261221-daylight");
+@import url("/static/css/receipt-debts.css?v=20261221-daylight");
 /* Work timesheet */
 .work-section-head { gap: 16px; align-items: flex-start; }
 .work-month-control { display: flex; align-items: center; gap: 10px; }
@@ -53,7 +53,7 @@
 .work-time-kpi-main, .work-time-kpi-rate { display: grid; gap: 6px; min-width: 0; }
 .work-time-kpi-main > strong { font-size: 20px; }
 .work-time-kpi-rate { border-left: 1px solid var(--border); padding-left: 14px; }
-.work-time-kpi-rate > strong { color: #8ce0c8; font-size: 18px; }
+.work-time-kpi-rate > strong { color: var(--text-positive); font-size: 18px; }
 .work-time-kpi .muted-small { overflow-wrap: anywhere; }
 @media (max-width: 400px) {
   .work-time-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -67,28 +67,28 @@
 .work-money-kpi-card { min-height: 78px; padding: 12px 14px; gap: 5px; }
 .work-money-kpi-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .work-money-kpi-values strong { font-size: 18px; white-space: nowrap; }
-.work-money-kpi-card.work-money-kpi-actual { border-color: rgba(85, 198, 169, .3); background: linear-gradient(180deg, rgba(85, 198, 169, .08), rgba(18, 27, 43, .72)); }
-.work-money-kpi-card.work-money-kpi-forecast { border-color: rgba(77, 141, 255, .3); background: linear-gradient(180deg, rgba(77, 141, 255, .08), rgba(18, 27, 43, .72)); }
+.work-money-kpi-card.work-money-kpi-actual { border-color: rgba(85, 198, 169, .3); background: linear-gradient(180deg, rgba(85, 198, 169, .08), var(--surface-2)); }
+.work-money-kpi-card.work-money-kpi-forecast { border-color: rgba(77, 141, 255, .3); background: linear-gradient(180deg, rgba(77, 141, 255, .08), var(--surface-2)); }
 .work-money-kpi-card .work-money-empty { color: var(--muted); }
-.work-salary-cycle-card { min-width: 0; display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(255, 153, 52, .32); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 153, 52, .075), rgba(18, 27, 43, .75)); }
+.work-salary-cycle-card { min-width: 0; display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(255, 153, 52, .32); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 153, 52, .075), var(--surface-2)); }
 .work-salary-cycle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .work-salary-cycle-title { display: grid; gap: 4px; }
 .work-salary-cycle-title > strong { font-size: 18px; }
 .work-salary-cycle-state { display: inline-flex; align-items: center; min-height: 23px; padding: 4px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.2; }
-.work-salary-cycle-state.is-actual { border-color: rgba(85, 198, 169, .32); background: rgba(85, 198, 169, .12); color: #8ce0c8; }
-.work-salary-cycle-state.is-forecast { border-color: rgba(77, 141, 255, .32); background: rgba(77, 141, 255, .12); color: #9ebdff; }
+.work-salary-cycle-state.is-actual { border-color: rgba(85, 198, 169, .32); background: rgba(85, 198, 169, .12); color: var(--text-positive); }
+.work-salary-cycle-state.is-forecast { border-color: rgba(77, 141, 255, .32); background: rgba(77, 141, 255, .12); color: var(--text-link); }
 .work-salary-cycle-state.is-missing { border-color: rgba(111, 132, 169, .24); background: rgba(111, 132, 169, .1); color: var(--muted); }
 .work-salary-cycle-components { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; }
-.work-salary-cycle-component { min-width: 0; display: grid; align-content: start; gap: 7px; padding: 9px 10px; border: 1px solid rgba(54, 74, 109, .62); border-radius: 10px; background: rgba(18, 27, 43, .56); }
+.work-salary-cycle-component { min-width: 0; display: grid; align-content: start; gap: 7px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .work-salary-cycle-component-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
 .work-salary-cycle-component-head > strong { min-width: 0; font-size: 12px; }
 .work-salary-cycle-component-head > span { min-width: 0; color: var(--muted); font-size: 10px; }
 .work-salary-cycle-component-values { display: flex; flex-wrap: wrap; gap: 5px; }
 .work-salary-cycle-operation-links { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; }
 .work-salary-cycle-component .work-payment-plan-link { justify-self: start; font-size: 11px; }
-.work-payment-plan-link { padding: 0; border: 0; background: transparent; color: #8fb4ff; font: inherit; text-align: right; cursor: pointer; }
-.work-payment-plan-link:hover { color: #c6d7ff; text-decoration: underline; }
-.work-payment-actual-link { padding: 4px 8px; border: 1px solid rgba(85, 198, 169, .3); border-radius: 999px; background: rgba(85, 198, 169, .1); color: #8ce0c8; font: inherit; text-align: right; cursor: pointer; }
+.work-payment-plan-link { padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; text-align: right; cursor: pointer; }
+.work-payment-plan-link:hover { color: var(--text-secondary); text-decoration: underline; }
+.work-payment-actual-link { padding: 4px 8px; border: 1px solid rgba(85, 198, 169, .3); border-radius: 999px; background: rgba(85, 198, 169, .1); color: var(--text-positive); font: inherit; text-align: right; cursor: pointer; }
 .work-payment-actual-link:hover { border-color: rgba(85, 198, 169, .65); background: rgba(85, 198, 169, .17); }
 .work-payment-context-selected { box-shadow: 0 0 0 2px rgba(77, 141, 255, .42); }
 .work-view-tabs { margin-bottom: 18px; }
@@ -99,13 +99,13 @@
 .work-statistics-progress { height: 10px; margin-top: 12px; overflow: hidden; border-radius: 999px; background: rgba(96, 118, 158, .2); }
 .work-statistics-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4d8dff, #55c6a9); transition: width .25s ease; }
 .work-statistics-months { display: grid; gap: 8px; }
-.work-statistics-month-row { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(180px, 2fr) minmax(100px, .6fr); align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: rgba(18, 27, 43, .62); }
+.work-statistics-month-row { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(180px, 2fr) minmax(100px, .6fr); align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .work-statistics-month-row > div:first-child, .work-statistics-month-values { display: grid; gap: 3px; }
 .work-statistics-month-bars { position: relative; height: 12px; overflow: hidden; border-radius: 999px; background: rgba(96, 118, 158, .12); }
 .work-statistics-month-bars i, .work-statistics-month-bars b { position: absolute; inset: 0 auto 0 0; display: block; border-radius: inherit; }
 .work-statistics-month-bars i { background: rgba(77, 141, 255, .2); }.work-statistics-month-bars b { background: linear-gradient(90deg, #4d8dff, #55c6a9); }
 .work-statistics-month-values { text-align: right; }
-.work-statistics-month-earnings { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; color: #8ce0c8; font-size: 13px; }
+.work-statistics-month-earnings { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; color: var(--text-positive); font-size: 13px; }
 .work-statistics-month-earnings > strong { white-space: nowrap; }
 #workStatisticsView[aria-busy="true"] .work-statistics-progress-card { visibility: hidden; }
 .work-calendar-weekdays, .work-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
@@ -113,17 +113,17 @@
 .work-day-cell { position: relative; min-height: 132px; padding: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
 .work-day-cell:hover { border-color: var(--accent); transform: translateY(-1px); }
 .work-day-empty { border-color: transparent; background: transparent; cursor: default; pointer-events: none; }
-.work-day-cell:focus-visible { outline: 2px solid rgba(77, 141, 255, .8); outline-offset: 2px; }
+.work-day-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .work-day-number { align-self: flex-end; color: var(--muted); font-size: 12px; }
 .work-day-status { color: var(--muted); font-size: 11px; line-height: 1.25; }
 .work-day-hours { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; }
 .work-hours-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 3px 7px; border: 1px solid transparent; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 1; white-space: nowrap; }
-.work-hours-chip-fact { border-color: rgba(85, 198, 169, .38); background: rgba(85, 198, 169, .16); color: #8ce0c8; }
-.work-hours-chip-credited { border-color: rgba(155, 124, 255, .42); background: rgba(155, 124, 255, .16); color: #c9bbff; }
-.work-hours-chip-live { border-color: rgba(255, 179, 71, .5); background: rgba(255, 179, 71, .16); color: #ffd18a; }
-.work-hours-chip-forecast { border-color: rgba(77, 141, 255, .4); background: rgba(77, 141, 255, .16); color: #9fc1ff; }
-.work-hours-chip-plan { border-color: rgba(145, 160, 190, .28); background: rgba(145, 160, 190, .1); color: #b8c4dc; }
-.work-day-note { width: 100%; display: -webkit-box; overflow: hidden; padding-left: 7px; border-left: 2px solid rgba(155, 124, 255, .72); color: #c5cee0; font-size: 10px; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.work-hours-chip-fact { border-color: rgba(85, 198, 169, .38); background: rgba(85, 198, 169, .16); color: var(--text-positive); }
+.work-hours-chip-credited { border-color: rgba(155, 124, 255, .42); background: rgba(155, 124, 255, .16); color: var(--text-purple); }
+.work-hours-chip-live { border-color: rgba(255, 179, 71, .5); background: rgba(255, 179, 71, .16); color: var(--text-warning); }
+.work-hours-chip-forecast { border-color: rgba(77, 141, 255, .4); background: rgba(77, 141, 255, .16); color: var(--text-link); }
+.work-hours-chip-plan { border-color: rgba(145, 160, 190, .28); background: rgba(145, 160, 190, .1); color: var(--text-secondary); }
+.work-day-note { width: 100%; display: -webkit-box; overflow: hidden; padding-left: 7px; border-left: 2px solid rgba(155, 124, 255, .72); color: var(--text-secondary); font-size: 10px; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .work-day-cell.status-weekend, .work-day-cell.status-holiday, .work-day-cell.status-day_off { opacity: .68; background: rgba(120, 130, 150, .07); }
 .work-day-cell.status-vacation { background: rgba(86, 138, 255, .12); }
 .work-day-cell.status-sick_paid, .work-day-cell.status-sick_unpaid { background: rgba(221, 104, 128, .12); }
@@ -133,13 +133,13 @@
 .work-day-cell.is-manual { box-shadow: inset 3px 0 0 #9b7cff; }
 .work-day-cell.has-payment { border-color: rgba(255, 153, 52, .68); }
 .work-day-cell.is-today { border-color: rgba(255, 179, 71, .9); background: linear-gradient(180deg, rgba(255, 179, 71, .18), rgba(255, 179, 71, .05)), var(--surface-2); box-shadow: 0 0 0 1px rgba(255, 179, 71, .24), 0 0 0 4px rgba(255, 179, 71, .08); }
-.work-day-today-label { display: inline-flex; padding: 2px 6px; border-radius: 999px; background: rgba(255, 179, 71, .16); color: #ffd18a; font-size: 9px; font-weight: 800; }
+.work-day-today-label { display: inline-flex; padding: 2px 6px; border-radius: 999px; background: rgba(255, 179, 71, .16); color: var(--text-warning); font-size: 9px; font-weight: 800; }
 .work-day-payments { width: 100%; display: grid; gap: 4px; margin-top: auto; }
-.work-day-payment { max-width: 100%; padding: 3px 6px; overflow: hidden; border: 1px solid transparent; border-radius: 8px; background: rgba(255, 153, 52, .16); color: #ffad58; font: inherit; font-size: 10px; line-height: 1.25; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.work-day-payment-actual { border-color: rgba(85, 198, 169, .3); background: rgba(85, 198, 169, .14); color: #8ce0c8; cursor: pointer; }
+.work-day-payment { max-width: 100%; padding: 3px 6px; overflow: hidden; border: 1px solid transparent; border-radius: 8px; background: rgba(255, 153, 52, .16); color: var(--text-warning); font: inherit; font-size: 10px; line-height: 1.25; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.work-day-payment-actual { border-color: rgba(85, 198, 169, .3); background: rgba(85, 198, 169, .14); color: var(--text-positive); cursor: pointer; }
 .work-day-payment-actual:hover { border-color: rgba(85, 198, 169, .68); background: rgba(85, 198, 169, .22); }
-.work-day-payment-deleted { color: #d8889a; }
-.work-day-manual-mark { position: absolute; top: 8px; left: 9px; color: #9b7cff; font-size: 9px; }
+.work-day-payment-deleted { color: var(--text-negative); }
+.work-day-manual-mark { position: absolute; top: 8px; left: 9px; color: var(--text-purple); font-size: 9px; }
 .work-calendar-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
 .work-calendar-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .work-legend-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
@@ -158,25 +158,25 @@
 .work-contract-card .plan-card-main, .work-contract-side { display: grid; gap: 5px; }
 .work-contract-side { justify-items: end; align-content: center; }
 .work-contract-title, .work-contract-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.work-contract-current { display: inline-flex; padding: 3px 7px; border-radius: 999px; background: rgba(85, 198, 169, .16); color: #8ce0c8; font-size: 10px; font-weight: 800; }
+.work-contract-current { display: inline-flex; padding: 3px 7px; border-radius: 999px; background: rgba(85, 198, 169, .16); color: var(--text-positive); font-size: 10px; font-weight: 800; }
 .work-contract-note { max-width: 720px; }
 .work-contracts-list { margin-top: 18px; gap: 10px; }
 .work-actual-payments-section { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--border); }
 .work-payment-history-head { align-items: center; }
-.work-payment-link-panel { margin-bottom: 16px; padding: 16px; border: 1px solid rgba(77, 141, 255, .35); border-radius: 14px; background: linear-gradient(180deg, rgba(77, 141, 255, .08), rgba(18, 27, 43, .3)), var(--surface-2); }
+.work-payment-link-panel { margin-bottom: 16px; padding: 16px; border: 1px solid rgba(77, 141, 255, .35); border-radius: 14px; background: linear-gradient(180deg, rgba(77, 141, 255, .08), var(--surface-hover)), var(--surface-2); }
 .work-payment-link-panel > .panel-head { margin-bottom: 12px; }
 .work-payment-link-role { width: max-content; max-width: 100%; margin-bottom: 13px; }
 .work-payment-candidate-controls { display: grid; grid-template-columns: minmax(145px, .75fr) minmax(145px, .75fr) minmax(220px, 1.5fr) auto; align-items: end; gap: 10px; }
 .work-payment-candidate-search { min-width: 0; }
 .work-payment-candidate-search input { width: 100%; }
 .work-payment-candidates-list { max-height: 430px; display: grid; gap: 8px; margin-top: 13px; padding-right: 3px; overflow: auto; }
-.work-payment-candidate { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px; background: rgba(11, 19, 32, .42); }
+.work-payment-candidate { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); }
 .work-payment-candidate.is-linked { border-color: rgba(85, 198, 169, .3); }
 .work-payment-candidate-main { min-width: 0; display: grid; flex: 1; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.work-payment-candidate-main:hover > .work-payment-candidate-title > strong { color: #9fc1ff; }
+.work-payment-candidate-main:hover > .work-payment-candidate-title > strong { color: var(--text-link); }
 .work-payment-candidate-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .work-payment-candidate-actions { flex: 0 0 auto; }
-.work-payment-linked-chip { display: inline-flex; padding: 5px 8px; border-radius: 999px; background: rgba(85, 198, 169, .14); color: #8ce0c8; font-size: 10px; font-weight: 800; }
+.work-payment-linked-chip { display: inline-flex; padding: 5px 8px; border-radius: 999px; background: rgba(85, 198, 169, .14); color: var(--text-positive); font-size: 10px; font-weight: 800; }
 .work-actual-payments-list { display: grid; gap: 9px; }
 .work-actual-payment-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .work-actual-payment-card.is-openable { cursor: pointer; }
@@ -188,25 +188,25 @@
 .work-actual-payment-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .work-actual-payment-main > span, .work-actual-payment-side > span { color: var(--muted); font-size: 11px; }
 .work-actual-payment-side { justify-items: end; text-align: right; }
-.work-actual-payment-side > strong { color: #8ce0c8; font-size: 17px; }
+.work-actual-payment-side > strong { color: var(--text-positive); font-size: 17px; }
 .work-payment-unlink-btn { margin-top: 2px; }
-.work-actual-payment-open:focus-visible, .work-payment-candidate-main:focus-visible { outline: 2px solid rgba(77, 141, 255, .8); outline-offset: 2px; }
+.work-actual-payment-open:focus-visible, .work-payment-candidate-main:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .work-companies-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .work-company-card { min-width: 0; display: grid; gap: 8px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
 .work-company-card:hover, .work-company-card.is-selected { border-color: rgba(77, 141, 255, .68); background: linear-gradient(180deg, rgba(77, 141, 255, .14), rgba(77, 141, 255, .04)), var(--surface-2); }
 .work-company-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .work-company-card-head .work-contract-current { font-style: normal; }
-.work-company-card > b { color: #8ce0c8; font-size: 18px; }
+.work-company-card > b { color: var(--text-positive); font-size: 18px; }
 .work-company-card > span:not(.work-company-card-head), .work-company-card > small { color: var(--muted); }
 .work-company-details { margin-top: 16px; }
-.work-company-detail-card { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: rgba(18, 27, 43, .62); }
+.work-company-detail-card { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
 .work-company-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .work-company-detail-head h3 { margin: 3px 0 0; }
-.work-company-detail-head > strong { color: #8ce0c8; font-size: 20px; text-align: right; }
+.work-company-detail-head > strong { color: var(--text-positive); font-size: 20px; text-align: right; }
 .work-company-detail-meta { display: flex; flex-wrap: wrap; gap: 8px; }
 .work-company-detail-meta > span { padding: 6px 9px; border-radius: 999px; background: rgba(111, 132, 169, .12); color: var(--muted); font-size: 11px; }
 .work-company-periods { display: grid; gap: 8px; }
-.work-company-period { display: flex; justify-content: space-between; gap: 14px; padding: 12px; border: 1px solid rgba(54, 74, 109, .65); border-radius: 10px; }
+.work-company-period { display: flex; justify-content: space-between; gap: 14px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
 .work-company-period > div { display: grid; gap: 4px; }
 .work-company-period span { color: var(--muted); font-size: 11px; }
 .work-company-calculation-note { margin: 0; }

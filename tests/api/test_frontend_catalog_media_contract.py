@@ -81,7 +81,7 @@ def test_receipt_entity_pickers_use_compact_avatars_and_portal_tooltips():
     assert 'title="${escHtml(shopName)}"' not in pickers
     assert 'title="${escHtml(brand.name)}"' not in pickers
     assert ".receipt-template-suggestion-name {" in styles
-    assert "color: #edf3ff;" in styles
+    assert "color: var(--text);" in styles.split(".receipt-template-suggestion-name {", 1)[1].split("}", 1)[0]
     assert "grid-template-columns: repeat(auto-fill, 2.75rem);" in styles
     assert ".receipt-entity-tooltip {" in styles
     assert "position: fixed;" in styles

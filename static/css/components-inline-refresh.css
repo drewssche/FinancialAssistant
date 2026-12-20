@@ -9,7 +9,7 @@
   border-radius: inherit;
   background:
     linear-gradient(90deg, rgba(108, 167, 255, 0) 0%, rgba(108, 167, 255, 0.78) 45%, rgba(255, 173, 79, 0.92) 55%, rgba(108, 167, 255, 0) 100%) top / 42% 3px no-repeat,
-    linear-gradient(180deg, rgba(12, 18, 32, 0.08) 0%, rgba(12, 18, 32, 0.16) 100%);
+    linear-gradient(180deg, color-mix(in srgb, var(--border-strong) 8%, transparent), color-mix(in srgb, var(--border-strong) 16%, transparent));
   pointer-events: none;
   animation: inlineRefreshProgress 1.15s linear infinite;
 }
@@ -22,12 +22,12 @@
   padding: 0.28rem 0.65rem;
   border: 1px solid rgba(108, 167, 255, 0.28);
   border-radius: 999px;
-  background: rgba(17, 25, 42, 0.88);
-  color: rgba(228, 237, 255, 0.94);
+  background: var(--field);
+  color: var(--text);
   font-size: 0.74rem;
   line-height: 1;
   letter-spacing: 0.01em;
-  box-shadow: 0 8px 18px rgba(4, 8, 18, 0.2);
+  box-shadow: 0 8px 18px var(--shadow-color);
   pointer-events: none;
   animation: inlineRefreshPulse 1.4s ease-in-out infinite;
 }

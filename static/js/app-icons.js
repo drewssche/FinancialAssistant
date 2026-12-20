@@ -22,6 +22,16 @@
   paths.sliders = "M4 6h6m4 0h6M4 12h12m4 0h0M4 18h2m4 0h10M10 3v6m6 0v6M6 15v6";
   paths.split = "M12 21V10M12 14 5 7m0 5V7h5m2 7 7-7m-5 0h5v5";
   paths.external = "M14 3h7v7m0-7L10 14M10 3H3v18h18v-7";
+  paths.moon = "M20.8 14.3A9 9 0 0 1 9.7 3.2a9 9 0 1 0 11.1 11.1Z";
+  paths.sun = "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5";
+  paths.dashboard = "M3 3h7v10H3Zm11 0h7v6h-7ZM3 17h7v4H3Zm11-4h7v8h-7Z";
+  paths.journal = "M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5";
+  paths.exchange = "M3 7h17l-4-4m5 14H4l4 4";
+  paths.people = "M3 20v-2c0-5 12-5 12 0v2M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM16 4a3.5 3.5 0 0 1 0 6.5M18 14q3 1 3 4v2";
+  paths.shapes = "M12 3l5 8H7ZM3 15h6v6H3Zm18 3a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z";
+  paths.box = "M12 2l9 5v10l-9 5-9-5V7Zm0 20V12l9-5M3 7l9 5M7.5 4.5l9 5";
+  paths.work = "M3 7h18v13H3Zm5 0V4h8v3M3 12q9 4 18 0M12 13v3";
+  paths.shield = "M12 2q4 3 9 3c0 10-3 14-9 17C6 19 3 15 3 5q5 0 9-3Zm-4 10 3 3 5-6";
   const svg = name => `<svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name] || paths.plus}"/></svg>`;
   function apply(button, name, label) {
     if (!button) return;

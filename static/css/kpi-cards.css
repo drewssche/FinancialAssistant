@@ -1,8 +1,9 @@
 /* KPI surfaces are meaningful grouping, including in compact layouts. */
 :is(.section-block, .modal, dialog) :is(.analytics-kpi-card, .kpi-card, .analytics-position-kpi, .work-money-kpi-card, .work-time-kpi-rate, .plans-summary-item, .currency-balance-card) {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  background: rgba(18, 27, 43, 0.72);
+  background: var(--control);
+  font-variant-numeric: tabular-nums;
   padding: var(--space-3);
   min-width: 0;
   align-content: start;

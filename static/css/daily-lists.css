@@ -36,7 +36,7 @@
 }
 .operation-comment-text { white-space: pre-line; }
 .operation-comment-link { color: inherit; text-decoration: underline; text-underline-offset: .18em; }
-.operation-comment-link:hover, .operation-comment-link:focus-visible { color: var(--accent); }
+.operation-comment-link:hover, .operation-comment-link:focus-visible { color: var(--text-warning); }
 .operation-comment-link .action-icon { display: inline-block; width: .9em; height: .9em; vertical-align: -.08em; }
 @media (min-width: 641px) {
   #operationsSection .table-wrap { container-type: inline-size; }

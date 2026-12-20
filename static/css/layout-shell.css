@@ -11,7 +11,7 @@
 
 .login-card {
   width: min(520px, 100%);
-  background: linear-gradient(180deg, rgba(19, 26, 42, 0.96) 0%, rgba(13, 19, 32, 0.98) 100%);
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   padding: calc(var(--space-8) + var(--space-2));
@@ -173,9 +173,9 @@
 
 .login-alert {
   margin-top: var(--space-3);
-  border: 1px solid #7a3948;
-  background: rgba(69, 28, 39, 0.45);
-  color: #ffc4cf;
+  border: 1px solid var(--border-negative);
+  background: var(--surface-negative);
+  color: var(--text-negative);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-3);
   font-size: 0.875rem;
@@ -184,15 +184,15 @@
 }
 
 .login-alert.is-success {
-  border-color: #2f6c54;
-  background: rgba(27, 66, 51, 0.42);
-  color: #bff0d4;
+  border-color: var(--border-positive);
+  background: var(--surface-positive);
+  color: var(--text-positive);
 }
 
 .login-alert.is-info {
-  border-color: #2f4c7d;
-  background: rgba(28, 43, 70, 0.45);
-  color: #c6d7ff;
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
 }
 
 .app-shell {
@@ -204,7 +204,7 @@
 
 .sidebar {
   border-right: 1px solid var(--border);
-  background: rgba(11, 15, 24, 0.88);
+  background: var(--bg-soft);
   backdrop-filter: blur(10px);
   padding: var(--space-5) var(--space-4);
   display: flex;
@@ -236,7 +236,7 @@
 .mobile-nav-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(4, 8, 15, 0.62);
+  background: var(--shade);
   backdrop-filter: blur(4px);
   z-index: 70;
 }
@@ -254,8 +254,8 @@
   flex-shrink: 0;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: rgba(17, 28, 45, 0.9);
-  color: #f0f6ff;
+  background: var(--control);
+  color: var(--text);
   place-items: center;
   cursor: pointer;
   padding: 0;
@@ -273,15 +273,15 @@
   justify-content: center;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: rgba(17, 28, 45, 0.9);
-  color: #f0f6ff;
+  background: var(--control);
+  color: var(--text);
   cursor: pointer;
   font-size: 1.375rem;
   line-height: 1;
 }
 
 .section-back-btn:hover {
-  background: rgba(31, 45, 70, 0.95);
+  background: var(--surface-hover);
 }
 
 .section-back-btn-icon {
@@ -292,8 +292,8 @@
 .sidebar-today {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(18, 27, 43, 0.7);
-  padding: var(--space-3) var(--space-3);
+  background: var(--control);
+  padding: var(--space-2) var(--space-3);
 }
 
 .main {
@@ -490,10 +490,10 @@
 
 .fx-policy-card {
   display: grid;
-  border: 1px solid rgba(56, 73, 103, 0.72);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: var(--space-3);
-  background: linear-gradient(180deg, rgba(24, 35, 55, 0.72), rgba(14, 22, 36, 0.68));
+  background: var(--surface-2);
   gap: var(--space-3);
 }
 
@@ -556,9 +556,9 @@
   gap: 0.1rem;
   min-width: 0;
   padding: 0.55rem 0.6rem;
-  border: 1px solid rgba(56, 73, 103, 0.72);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: rgba(15, 24, 39, 0.68);
+  background: var(--surface-2);
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -566,13 +566,13 @@
 
 .fx-policy-option:hover,
 .fx-policy-option:focus-visible {
-  border-color: rgba(92, 128, 190, 0.82);
-  background: rgba(35, 52, 82, 0.74);
+  border-color: var(--border-active);
+  background: var(--surface-hover);
 }
 
 .fx-policy-option.active {
   border-color: rgba(77, 141, 255, 0.82);
-  background: rgba(45, 78, 132, 0.42);
+  background: var(--surface-active);
   box-shadow: 0 0 0 1px rgba(77, 141, 255, 0.18);
 }
 
@@ -589,7 +589,7 @@
 }
 
 .fx-policy-option[data-stale="true"] span {
-  color: #d4a866;
+  color: var(--text-warning);
 }
 
 .fx-policy-rate-input {
@@ -605,9 +605,9 @@
 }
 
 .fx-policy-rate-input input[readonly] {
-  color: #c9d6ee;
+  color: var(--text-secondary);
   border-color: rgba(77, 141, 255, 0.34);
-  background: rgba(20, 32, 52, 0.7);
+  background: var(--surface-2);
 }
 
 .fx-policy-rate-meta {
@@ -626,8 +626,8 @@
   padding: 0.55rem 0.7rem;
   border: 1px solid rgba(77, 141, 255, 0.26);
   border-radius: var(--radius-sm);
-  background: rgba(38, 67, 112, 0.2);
-  color: #dce7fa;
+  background: var(--surface-hover);
+  color: var(--text);
   font-size: 0.8rem;
 }
 
@@ -741,5 +741,3 @@
 .between {
   justify-content: space-between;
 }
-
-.toolbar {

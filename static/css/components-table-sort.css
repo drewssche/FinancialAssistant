@@ -17,5 +17,5 @@ th[data-sort-key] { cursor: pointer; }
 .table-sort-button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .table-sort-arrow { flex: none; opacity: .45; }
 .table-sort-button:hover, th[aria-sort="ascending"] .table-sort-button, th[aria-sort="descending"] .table-sort-button { color: var(--text); }
-th[aria-sort="ascending"] .table-sort-arrow, th[aria-sort="descending"] .table-sort-arrow { opacity: 1; color: var(--accent); }
-.table-sort-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+th[aria-sort="ascending"] .table-sort-arrow, th[aria-sort="descending"] .table-sort-arrow { opacity: 1; color: var(--text-warning); }
+.table-sort-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }

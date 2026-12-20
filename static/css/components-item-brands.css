@@ -82,7 +82,7 @@
   padding: 0.15rem 0.5rem;
   border: 1px solid rgba(245, 158, 11, 0.42);
   border-radius: 999px;
-  color: #fbbf24;
+  color: var(--text-warning);
   background: rgba(245, 158, 11, 0.1);
   font-size: 0.72rem;
   font-weight: 700;
@@ -221,7 +221,7 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(8, 14, 26, 0.32);
+  background: var(--surface-hover);
 }
 
 .item-brand-detail-actions {
@@ -249,7 +249,7 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(20, 31, 50, 0.54);
+  background: var(--surface-2);
 }
 
 .analytics-brand-coverage-card strong {

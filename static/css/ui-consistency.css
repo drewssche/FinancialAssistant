@@ -21,7 +21,7 @@
   display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer;
 }
 :is(#appShell, .modal, dialog) input[type="checkbox"]:focus-visible {
-  outline: 2px solid #a6caff; outline-offset: 4px;
+  outline: 2px solid var(--focus); outline-offset: 4px;
 }
 /* Multi-selection is expressed as chips, rather than a bank of on/off switches. */
 :is(#trackedCurrenciesWrap, #bankRateBanksWrap, #workWeekdayPicker) { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -38,12 +38,12 @@
   color: var(--muted); background: var(--surface-2); pointer-events: none;
 }
 :is(#trackedCurrenciesWrap, #bankRateBanksWrap, #workWeekdayPicker) input:checked + span {
-  color: var(--text); background: #223653; border-color: #7192c0;
+  color: var(--text); background: var(--surface-hover); border-color: var(--border-active);
 }
 :is(#trackedCurrenciesWrap, #bankRateBanksWrap) input + span::before { content: ''; width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; }
 :is(#trackedCurrenciesWrap, #bankRateBanksWrap) input:checked + span::before { width: 6px; height: 10px; border-width: 0 2px 2px 0; border-radius: 0; transform: rotate(45deg); margin-right: 2px; }
 :is(#trackedCurrenciesWrap, #bankRateBanksWrap, #workWeekdayPicker) input:focus-visible + span {
-  outline: 2px solid #a6caff; outline-offset: 3px;
+  outline: 2px solid var(--focus); outline-offset: 3px;
 }
 :is(#trackedCurrenciesWrap, #bankRateBanksWrap, #workWeekdayPicker) input:disabled + span { opacity: .45; }
 /* Selections and explicit confirmation retain checkbox semantics. */
@@ -58,7 +58,7 @@
 .watch-search-card > button { grid-column: 2; grid-row: 1 / span 3; }
 [data-watch-result] > .btn-cta { display: flex; margin: 12px 0 0 auto; }
 [data-watch-more] { display: flex; justify-content: center; margin-top: 8px; }
-:is(.modal, #appShell) .btn-icon:focus-visible { outline: 2px solid #a6caff; outline-offset: 3px; }
+:is(.modal, #appShell) .btn-icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 :is(.modal, #appShell) .btn-icon .action-icon { width: 20px; height: 20px; flex: 0 0 20px; }
 @media (prefers-reduced-motion: reduce) {
   :is(#appShell, .modal, dialog) input[type="checkbox"][role="switch"],
@@ -143,7 +143,7 @@
   #dashboardProductWatches .watch-view-tabs .segmented-btn { min-height: 44px; }
 }
 
-:is(#createModal, #editModal, #receiptScanDialog) .receipt-code-line input[aria-invalid="true"] { border-color: #ee7f8b; box-shadow: 0 0 0 1px #ee7f8b; outline: 2px solid #ee7f8b; outline-offset: 2px; }
+:is(#createModal, #editModal, #receiptScanDialog) .receipt-code-line input[aria-invalid="true"] { border-color: #ee7f8b; box-shadow: 0 0 0 1px #ee7f8b; outline: 2px solid var(--focus); outline-offset: 2px; }
 :is(#createModal, #editModal, #receiptScanDialog) .receipt-codes .receipt-code-error { color: var(--danger); margin: 0; font-size: 12px; line-height: 1.45; }
 :is(#createModal, #editModal).operation-editor .receipt-codes { margin-top: 0; padding-top: 8px; border-top: 1px solid var(--border); }
 

@@ -83,7 +83,8 @@ def test_compact_bank_quotes_above_plans_and_plan_grid(static_server_url, page_w
             box=card.bounding_box()
             assert box['x']>=0 and box['x']+box['width']<=width+1
             if width>=1440: assert box['width']<750
-            for child in card.locator('button, .plan-card-amount, .plan-card-date, .plan-card-top-meta').all():
+            # The optional activity counter stays hidden until the first timeline entry.
+            for child in card.locator('button:not(.timeline-count.hidden), .plan-card-amount, .plan-card-date, .plan-card-top-meta').all():
                 b=child.bounding_box()
                 assert b['x']>=box['x']-1 and b['x']+b['width']<=box['x']+box['width']+1
             assert card.evaluate('n=>n.scrollWidth<=n.clientWidth+1')

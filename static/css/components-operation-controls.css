@@ -7,10 +7,9 @@
 }
 
 .control-section {
-  border: 1px solid rgba(56, 77, 111, 0.58);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background:
-    linear-gradient(180deg, rgba(24, 35, 55, 0.72), rgba(14, 22, 36, 0.68));
+  background: var(--surface-2);
   padding: 12px;
   min-width: 0;
   display: grid;
@@ -23,7 +22,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 0;
-  color: #dbe6fb;
+  color: var(--text);
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.2;
@@ -39,9 +38,9 @@
   align-items: stretch;
   width: min(100%, 24rem);
   min-height: 2.625rem;
-  border: 1px solid rgba(56, 77, 111, 0.74);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(10, 18, 32, 0.64);
+  background: var(--surface-2);
   padding: 4px;
   gap: 4px;
 }
@@ -51,7 +50,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: #dbe6fb;
+  color: var(--text);
   min-width: 0;
 }
 
@@ -77,14 +76,14 @@
 
 .period-current-label {
   font-size: 0.6875rem;
-  color: #9fb0d0;
+  color: var(--muted);
   line-height: 1;
 }
 
 .period-current-btn strong {
   min-width: 0;
   max-width: 100%;
-  color: #edf3ff;
+  color: var(--text);
   font-size: 0.875rem;
   line-height: 1.2;
   overflow: hidden;
@@ -92,12 +91,18 @@
   white-space: nowrap;
 }
 
+@media (max-width: 380px) {
+  .period-control { grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem; }
+  .period-current-btn { padding-inline: 1px; }
+  .period-current-btn strong { font-size: .79rem; white-space: normal; }
+}
+
 .period-step-btn:hover,
 .period-current-btn:hover,
 .period-step-btn:focus-visible,
 .period-current-btn:focus-visible {
-  border-color: rgba(92, 128, 190, 0.72);
-  background: rgba(35, 52, 82, 0.78);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .operations-controls-grid {

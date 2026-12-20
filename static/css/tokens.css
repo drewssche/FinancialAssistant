@@ -35,6 +35,33 @@
   --accent: #ff7a18;
   --accent-2: #ffb347;
   --danger: #ff6f7d;
+  color-scheme: dark;
+  --panel: linear-gradient(180deg, #141d2d, #0e1522);
+  --field: #101727;
+  --control: #152239;
+  --surface-hover: #1c2c46;
+  --surface-active: #223653;
+  --border-strong: #455d83;
+  --border-active: #7192c0;
+  --text-secondary: #cad6ed;
+  --text-positive: #86e6b7;
+  --text-negative: #ffadba;
+  --text-warning: #ffd18a;
+  --text-link: #9ec5ff;
+  --text-purple: #c9bbff;
+  --surface-positive: #16352f;
+  --surface-negative: #351e2b;
+  --surface-warning: #412b19;
+  --border-negative: #884658;
+  --border-positive: #367864;
+  --border-warning: #ad713f;
+  --track: #2a3952;
+  --shade: rgba(4, 8, 15, .72);
+  --shadow-color: rgba(3, 8, 16, .38);
+  --focus: #a6caff;
+  --chart-axis: rgba(207, 219, 245, .36);
+  --chart-point: #e8edf8;
+  --chart-plot: #111d30;
   --shadow: 0 24px 42px rgba(0, 0, 0, 0.42);
   --scrollbar-size: 0.75rem;
   --scrollbar-track: rgba(11, 16, 27, 0.92);
@@ -43,6 +70,58 @@
   --scrollbar-thumb-hover: linear-gradient(180deg, rgba(255, 145, 52, 0.95) 0%, rgba(255, 194, 112, 0.95) 100%);
   --money-font-family: "nbrb", "Noto Sans", "DejaVu Sans", "Segoe UI Symbol", "Segoe UI", Tahoma, sans-serif;
   --ui-font-family: "nbrb", "Segoe UI", Tahoma, "Noto Sans", "DejaVu Sans", sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6fa;
+  --bg-soft: #edf1f7;
+  --surface: #fff;
+  --surface-2: #f5f8fc;
+  --panel: #fff;
+  --field: #f7f9fc;
+  --control: #fff;
+  --surface-hover: #eaf1fb;
+  --surface-active: #deebff;
+  --text: #19263c;
+  --text-secondary: #334a69;
+  --muted: #52647e;
+  --border: #d7e0ec;
+  --border-strong: #bccde2;
+  --border-active: #84a6d8;
+  --accent: #ff922c;
+  --accent-2: #ffab53;
+  --danger: #bd3048;
+  --text-positive: #087552;
+  --text-negative: #ba3048;
+  --text-warning: #935009;
+  --text-link: #2459a9;
+  --text-purple: #6940af;
+  --surface-positive: #e7f7ef;
+  --surface-negative: #fff0f2;
+  --surface-warning: #fff2dd;
+  --border-negative: #edb8c2;
+  --border-positive: #9dd4bf;
+  --border-warning: #e1b87f;
+  --track: #e1e8f2;
+  --shade: rgba(24, 38, 61, .36);
+  --shadow-color: rgba(25, 48, 82, .12);
+  --shadow: 0 16px 44px var(--shadow-color);
+  --focus: #2b61b6;
+  --chart-axis: #b3c2d7;
+  --chart-point: #31517d;
+  --chart-plot: #fff;
+  --scrollbar-track: #f4f6fa;
+  --scrollbar-track-border: #e5ebf3;
+  --scrollbar-thumb: #acbed7;
+  --scrollbar-thumb-solid: #acbed7;
+  --scrollbar-thumb-hover: #7d93b1;
+  --ui-font-family: "nbrb", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif;
+  --money-font-family: "nbrb", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Segoe UI Symbol", sans-serif;
+}
+
+:root[data-theme="light"] body {
+  background: var(--bg);
 }
 
 .nbrb-icon {
@@ -109,13 +188,11 @@ body {
   background-attachment: fixed;
   min-height: 100dvh;
   overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 145, 52, 0.88) rgba(11, 16, 27, 0.92);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 145, 52, 0.88) rgba(11, 16, 27, 0.92);
+  scrollbar-color: var(--scrollbar-thumb-solid, #ff9134) var(--scrollbar-track);
 }
 
 *::-webkit-scrollbar {
@@ -132,7 +209,7 @@ body {
 *::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: 999px;
-  border: 2px solid rgba(10, 16, 26, 0.96);
+  border: 2px solid var(--scrollbar-track);
   box-shadow: inset 0 0 0 1px rgba(255, 214, 165, 0.12);
 }
 
@@ -141,7 +218,7 @@ body {
 }
 
 *::-webkit-scrollbar-corner {
-  background: rgba(11, 16, 27, 0.96);
+  background: var(--scrollbar-track);
 }
 
 h1,

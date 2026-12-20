@@ -11,7 +11,11 @@
           <div class="sidebar-head">
             <div class="brand" aria-label="ФинАсист">
               <img src="/static/favicon.svg?v=2" alt="" width="40" height="40" />
+              <span>ФинАсист</span>
             </div>
+            <button id="themeToggle" class="theme-toggle" type="button" aria-label="Сменить тему">
+              ${window.App.icons.svg("moon")}${window.App.icons.svg("sun")}
+            </button>
             <button id="mobileNavCloseBtn" class="mobile-nav-close" type="button" aria-label="Закрыть меню">×</button>
           </div>
           <div class="sidebar-today">
@@ -21,20 +25,21 @@
 
           <nav class="nav" id="mainNav">
             <div class="nav-group-title">Обзор</div>
-            <button class="nav-btn active" data-section="dashboard">Дашборд</button>
-            <button class="nav-btn" data-section="analytics">Аналитика</button>
-            <div class="nav-group-title">Учет</div>
-            <button class="nav-btn" data-section="operations">Операции</button>
-            <button class="nav-btn" data-section="currency">Валюта</button>
-            <button class="nav-btn" data-section="plans">Планы</button>
-            <button class="nav-btn" data-section="debts">Долги</button>
-            <button class="nav-btn" data-section="categories">Категории</button>
-            <button class="nav-btn" data-section="item_catalog">Каталог</button>
+            <button class="nav-btn active" data-section="dashboard">${window.App.icons.svg("dashboard")}Дашборд</button>
+            <button class="nav-btn" data-section="operations">${window.App.icons.svg("journal")}Операции</button>
+            <button class="nav-btn" data-section="analytics">${window.App.icons.svg("chart")}Аналитика</button>
+            <div class="nav-group-title">Учёт</div>
+            <button class="nav-btn" data-section="plans">${window.App.icons.svg("calendar")}Планы</button>
+            <button class="nav-btn" data-section="debts">${window.App.icons.svg("people")}Долги</button>
+            <button class="nav-btn" data-section="currency">${window.App.icons.svg("exchange")}Валюта</button>
+            <div class="nav-group-title">Справочники</div>
+            <button class="nav-btn" data-section="item_catalog">${window.App.icons.svg("box")}Каталог</button>
+            <button class="nav-btn" data-section="categories">${window.App.icons.svg("shapes")}Категории</button>
             <div class="nav-group-title hidden" data-admin-only>Работа</div>
-            <button class="nav-btn hidden" data-admin-only data-section="work">Табель и зарплата</button>
+            <button class="nav-btn hidden" data-admin-only data-section="work">${window.App.icons.svg("work")}Табель и зарплата</button>
             <div class="nav-group-title">Система</div>
-            <button id="adminNavBtn" class="nav-btn hidden" data-admin-only data-section="admin">Админ</button>
-            <button class="nav-btn" data-section="settings">Настройки</button>
+            <button id="adminNavBtn" class="nav-btn hidden" data-admin-only data-section="admin">${window.App.icons.svg("shield")}Админ</button>
+            <button class="nav-btn" data-section="settings">${window.App.icons.svg("sliders")}Настройки</button>
           </nav>
         </div>
 

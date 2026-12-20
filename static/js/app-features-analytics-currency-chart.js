@@ -14,9 +14,9 @@
       const color = escapeHtml(series.color || "#6ea8ff");
       if (series.markerShape === "diamond") {
         const side = size * 1.75;
-        return `<rect x="${x - side / 2}" y="${y - side / 2}" width="${side}" height="${side}" rx="0.7" fill="rgba(17,29,48,0.96)" stroke="${color}" stroke-width="2" transform="rotate(45 ${x} ${y})"></rect>`;
+        return `<rect x="${x - side / 2}" y="${y - side / 2}" width="${side}" height="${side}" rx="0.7" fill="var(--chart-plot)" stroke="${color}" stroke-width="2" transform="rotate(45 ${x} ${y})"></rect>`;
       }
-      const fill = series.markerFill === "hollow" ? "rgba(17,29,48,0.96)" : color;
+      const fill = series.markerFill === "hollow" ? "var(--chart-plot)" : color;
       return `<circle cx="${x}" cy="${y}" r="${size}" fill="${fill}" stroke="${series.markerFill === "hollow" ? color : "rgba(255,255,255,0.9)"}" stroke-width="${series.markerFill === "hollow" ? "2" : "1.5"}"></circle>`;
     }
 
@@ -405,12 +405,12 @@
       const xTickIndexes = [0, Math.floor(orderedDates.length / 2), orderedDates.length - 1]
         .filter((value, index, items) => items.indexOf(value) === index);
       const xTicks = xTickIndexes.map((index) => `
-        <line x1="${toX(index)}" y1="${height - padY}" x2="${toX(index)}" y2="${height - padY + 6}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
+        <line x1="${toX(index)}" y1="${height - padY}" x2="${toX(index)}" y2="${height - padY + 6}" stroke="var(--chart-axis)" stroke-width="1"></line>
         <text x="${toX(index)}" y="${height - 8}" text-anchor="${index === 0 ? "start" : index === orderedDates.length - 1 ? "end" : "middle"}" class="analytics-chart-empty">${core.formatDateRu(orderedDates[index])}</text>
       `).join("");
       const midRate = minRate + yRange / 2;
       const yMarks = [minRate, midRate, maxRate].map((value) => `
-        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
+        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="var(--chart-axis)" stroke-width="1"></line>
         <text x="${width - padX}" y="${Math.max(padY + 10, toY(value) - 8)}" text-anchor="end" class="analytics-chart-empty">${formatRate(value)}</text>
       `).join("");
       const hitboxes = orderedDates.map((rateDate, index) => `
@@ -423,7 +423,7 @@
         <line x1="${padX}" y1="${padY}" x2="${padX}" y2="${height - padY}" class="analytics-axis-line"></line>
         ${seriesMarkup}${xTicks}${yMarks}${hitboxes}
         <g class="currency-chart-hover hidden">
-          <line class="currency-chart-hover-y" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" stroke-width="1"></line>
+          <line class="currency-chart-hover-y" x1="0" y1="0" x2="0" y2="0" stroke="var(--chart-axis)" stroke-dasharray="4 4" stroke-width="1"></line>
           <g class="currency-chart-hover-dots"></g>
           <text class="analytics-chart-empty currency-chart-hover-x-label" x="0" y="0" text-anchor="middle"></text>
         </g>
@@ -495,12 +495,12 @@
       const xTickIndexes = [0, Math.floor(orderedDates.length / 2), orderedDates.length - 1]
         .filter((value, index, items) => items.indexOf(value) === index);
       const xTicks = xTickIndexes.map((index) => `
-        <line x1="${toX(index)}" y1="${height - padY}" x2="${toX(index)}" y2="${height - padY + 6}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
+        <line x1="${toX(index)}" y1="${height - padY}" x2="${toX(index)}" y2="${height - padY + 6}" stroke="var(--chart-axis)" stroke-width="1"></line>
         <text x="${toX(index)}" y="${height - 8}" text-anchor="${orderedDates.length === 1 ? "middle" : index === 0 ? "start" : index === orderedDates.length - 1 ? "end" : "middle"}" class="analytics-chart-empty">${core.formatDateRu(orderedDates[index])}</text>
       `).join("");
       const midRate = minRate + yRange / 2;
       const yMarks = [minRate, midRate, maxRate].map((value) => `
-        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
+        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="var(--chart-axis)" stroke-width="1"></line>
         <text x="${width - padX}" y="${Math.max(padY + 10, toY(value) - 8)}" text-anchor="end" class="analytics-chart-empty">${formatRate(value)}</text>
       `).join("");
       const hitboxes = orderedDates.map((rateDate, index) => `
@@ -513,7 +513,7 @@
         <line x1="${padX}" y1="${padY}" x2="${padX}" y2="${height - padY}" class="analytics-axis-line"></line>
         ${seriesMarkup}${xTicks}${yMarks}${hitboxes}
         <g class="currency-chart-hover hidden">
-          <line class="currency-chart-hover-y" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" stroke-width="1"></line>
+          <line class="currency-chart-hover-y" x1="0" y1="0" x2="0" y2="0" stroke="var(--chart-axis)" stroke-dasharray="4 4" stroke-width="1"></line>
           <g class="currency-chart-hover-dots"></g>
           <text class="analytics-chart-empty currency-chart-hover-x-label" x="0" y="0" text-anchor="middle"></text>
         </g>
@@ -553,14 +553,14 @@
       const bucketWidth = points.length > 1 ? xStep : width - padX * 2;
       const polyline = points.map((item, index) => `${toX(index)},${toY(Number(item.rate || 0))}`).join(" ");
       const pointDots = points.map((item, index) => `
-        <circle cx="${toX(index)}" cy="${toY(Number(item.rate || 0))}" r="2.8" fill="rgba(255,255,255,0.82)"></circle>
+        <circle cx="${toX(index)}" cy="${toY(Number(item.rate || 0))}" r="2.8" fill="var(--chart-point)"></circle>
       `).join("");
       const xTicks = [0, Math.floor(points.length / 2), points.length - 1]
         .filter((value, index, items) => items.indexOf(value) === index)
-        .map((index) => `<line x1="${toX(index)}" y1="${height - padY}" x2="${toX(index)}" y2="${height - padY + 6}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>`)
+        .map((index) => `<line x1="${toX(index)}" y1="${height - padY}" x2="${toX(index)}" y2="${height - padY + 6}" stroke="var(--chart-axis)" stroke-width="1"></line>`)
         .join("");
       const yTicks = [minRate, midRate, maxRate].map((value) => `
-        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="rgba(207, 219, 245, 0.28)" stroke-width="1"></line>
+        <line x1="${width - padX - 8}" y1="${toY(value)}" x2="${width - padX}" y2="${toY(value)}" stroke="var(--chart-axis)" stroke-width="1"></line>
       `).join("");
       const hitboxes = points.map((item, index) => `
         <g class="trend-bucket" data-analytics-bucket-index="${index}">
@@ -575,8 +575,8 @@
         <circle cx="${toX(points.length - 1)}" cy="${toY(Number(last.rate || 0))}" r="5" fill="var(--accent, #6ea8ff)"></circle>
         ${xTicks}${yTicks}${hitboxes}
         <g class="currency-chart-hover hidden">
-          <line class="currency-chart-hover-x" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" stroke-width="1"></line>
-          <line class="currency-chart-hover-y" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" stroke-width="1"></line>
+          <line class="currency-chart-hover-x" x1="0" y1="0" x2="0" y2="0" stroke="var(--chart-axis)" stroke-dasharray="4 4" stroke-width="1"></line>
+          <line class="currency-chart-hover-y" x1="0" y1="0" x2="0" y2="0" stroke="var(--chart-axis)" stroke-dasharray="4 4" stroke-width="1"></line>
           <circle class="currency-chart-hover-dot" cx="0" cy="0" r="5.5" fill="var(--accent, #6ea8ff)" stroke="#fff" stroke-width="2"></circle>
           <text class="analytics-chart-empty currency-chart-hover-x-label" x="0" y="0" text-anchor="middle">${core.formatDateRu(last.rate_date)}</text>
           <text class="analytics-chart-empty currency-chart-hover-y-label" x="0" y="0" text-anchor="end">${formatRate(last.rate || 0)}</text>

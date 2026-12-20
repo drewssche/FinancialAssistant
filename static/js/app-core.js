@@ -475,6 +475,7 @@
 
   window.App = {
     icons: window.App.icons,
+    theme: window.App.theme,
     state,
     el,
     core: {

@@ -53,6 +53,10 @@ def test_section_headers_and_shared_controls_fit(directory_page, width):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     # This layout fixture predates the currency/work API; supply valid empty sections.
+    page.route('**/api/v1/currency/rate-options?*', lambda r: r.fulfill(json={
+        'base_currency': 'BYN', 'currency': 'USD', 'display_scale': 1,
+        'providers': [], 'bank_rates': [], 'nbrb_rate': None,
+    }))
     page.route('**/api/v1/currency/overview?*', lambda r: r.fulfill(json={
         'base_currency': 'BYN', 'tracked_currencies': ['USD', 'EUR'],
         'positions': [], 'current_rates': [], 'recent_trades': [],

@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   z-index: 115;
-  background: rgba(3, 7, 14, 0.56);
+  background: var(--shade);
   backdrop-filter: blur(3px);
 }
 
@@ -29,9 +29,9 @@ body.finance-calculator-open {
     max(var(--space-4), env(safe-area-inset-right))
     max(var(--space-5), env(safe-area-inset-bottom))
     var(--space-4);
-  border-left: 1px solid rgba(72, 88, 123, 0.72);
-  background: #0f1726;
-  box-shadow: -24px 0 54px rgba(0, 0, 0, 0.42);
+  border-left: 1px solid var(--border);
+  background: var(--field);
+  box-shadow: -24px 0 54px var(--shadow-color);
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -43,9 +43,9 @@ body.finance-calculator-open {
   width: min(360px, calc(100vw - 24px));
   height: var(--finance-calculator-modal-height, min(720px, calc(100dvh - 40px)));
   max-height: calc(100dvh - 24px);
-  border: 1px solid rgba(72, 88, 123, 0.8);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.46);
+  box-shadow: 0 24px 56px var(--shadow-color);
 }
 
 .finance-calculator-head {
@@ -120,9 +120,9 @@ body.finance-calculator-open {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);
-  border: 1px solid rgba(72, 88, 123, 0.7);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(20, 31, 53, 0.82);
+  background: var(--surface-2);
 }
 
 .finance-calculator-result-row {
@@ -154,7 +154,7 @@ body.finance-calculator-open {
     max-height: min(88dvh, 720px);
     height: auto;
     border-left: none;
-    border-top: 1px solid rgba(72, 88, 123, 0.72);
+    border-top: 1px solid var(--border);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     padding:
       var(--space-4)

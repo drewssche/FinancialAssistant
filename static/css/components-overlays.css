@@ -22,7 +22,7 @@
   padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #101727;
+  background: var(--field);
   cursor: pointer;
 }
 
@@ -32,7 +32,7 @@
   padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #101727;
+  background: var(--field);
   cursor: pointer;
 }
 
@@ -98,13 +98,13 @@
   width: min(max(100%, 22rem), calc(100vw - 2rem));
   max-width: min(34rem, calc(100vw - 2rem));
   max-height: min(46dvh, 360px);
-  border: 1px solid rgba(54, 74, 109, 0.96);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  background: #0d1627;
-  background-color: #0d1627;
+  background: var(--field);
+  background-color: var(--field);
   background-image: none;
   box-shadow:
-    0 1.1rem 2.2rem rgba(3, 8, 16, 0.62),
+    0 1.1rem 2.2rem var(--shadow-color),
     0 0 0 1px rgba(255, 255, 255, 0.02) inset;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -121,7 +121,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #0d1627;
+  background: var(--field);
   background-image: none;
   z-index: -1;
 }
@@ -141,7 +141,7 @@
 
 .settings-picker-option.active {
   border-color: rgba(255, 179, 71, 0.46);
-  background: rgba(36, 52, 80, 0.95);
+  background: var(--surface-hover);
   box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.18);
 }
 
@@ -181,7 +181,7 @@
   height: 2.625rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #142038;
+  background: var(--control);
   color: var(--text);
   cursor: pointer;
   font-size: 1.25rem;
@@ -196,7 +196,7 @@
 .icon-option-empty {
   font-size: 0.875rem;
   font-weight: 700;
-  color: #a9b8d4;
+  color: var(--muted);
 }
 
 .row-actions {
@@ -301,9 +301,9 @@
   min-height: 2rem;
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(85, 106, 145, 0.7);
-  background: rgba(20, 31, 50, 0.85);
-  color: #d5e2fb;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
@@ -315,12 +315,12 @@
 .meta-chip-btn:hover,
 .meta-chip-btn:focus-visible {
   border-color: rgba(116, 155, 215, 0.88);
-  background: rgba(30, 47, 74, 0.94);
+  background: var(--surface-hover);
   transform: translateY(-1px);
 }
 
 .meta-chip-btn-neutral {
-  color: #d5e2fb;
+  color: var(--text);
 }
 
 .operation-receipt-chip-cell {
@@ -363,7 +363,7 @@
 }
 
 .amount-expense {
-  color: #ffb2bc;
+  color: var(--text-negative);
   font-weight: 700;
   font-family: var(--money-font-family);
   font-variant-numeric: tabular-nums lining-nums;
@@ -373,7 +373,7 @@
 }
 
 .amount-income {
-  color: #9ee8bc;
+  color: var(--text-positive);
   font-weight: 700;
   font-family: var(--money-font-family);
   font-variant-numeric: tabular-nums lining-nums;
@@ -588,9 +588,9 @@
 
 .status-box {
   margin-top: var(--space-3);
-  background: #0a101d;
-  border: 1px solid #1a2741;
-  color: #c8d7fa;
+  background: var(--field);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
   border-radius: var(--radius-sm);
   padding: var(--space-3);
   font-size: 0.75rem;
@@ -609,9 +609,9 @@
 }
 
 .repayment-card {
-  border: 1px solid rgba(61, 83, 122, 0.8);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(12, 20, 35, 0.92);
+  background: var(--field);
   padding: var(--space-3);
   display: grid;
   gap: var(--space-3);
@@ -629,14 +629,14 @@
 }
 
 .repayment-outstanding strong {
-  color: #f3d2b3;
+  color: var(--text-warning);
   font-size: 1.25rem;
 }
 
 .repayment-progress {
   height: var(--space-2);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--track);
   overflow: hidden;
 }
 
@@ -654,16 +654,16 @@
 }
 
 .repayment-delta-box {
-  border: 1px solid rgba(61, 83, 122, 0.75);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: rgba(15, 25, 42, 0.7);
+  background: var(--surface-2);
   padding: var(--space-2) var(--space-3);
   display: grid;
   gap: var(--space-1);
 }
 
 #repaymentCarryValue {
-  color: #f3c887;
+  color: var(--text-warning);
 }
 
 .search-highlight {
@@ -685,7 +685,7 @@
   position: relative;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: rgba(12, 18, 30, 0.62);
+  background: var(--surface-2);
   padding: var(--space-3);
   display: grid;
   gap: var(--space-2);
@@ -701,7 +701,7 @@
 .activity-event-interactive:focus-visible,
 .activity-event-interactive:focus-within {
   border-color: rgba(255, 159, 67, 0.56);
-  background: rgba(29, 39, 60, 0.82);
+  background: var(--surface-hover);
   outline: none;
   transform: translateY(-1px);
 }
@@ -761,7 +761,7 @@
   min-width: 0;
   display: grid;
   gap: 3px;
-  color: #aebddd;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
@@ -803,13 +803,13 @@
 }
 
 .usage-event:focus-visible {
-  outline: 2px solid #5a8dff;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .usage-event.is-context-selected {
   border-color: rgba(90, 141, 255, 0.72);
-  background: rgba(35, 54, 88, 0.82);
+  background: var(--surface-active);
   box-shadow: inset 3px 0 0 rgba(90, 141, 255, 0.9);
 }
 
@@ -876,8 +876,8 @@
 .modal-head-actions .modal-session-action {
   margin-left: 7px;
   border-color: rgba(94, 201, 168, 0.48);
-  background: rgba(37, 91, 79, 0.32);
-  color: #9ee1ca;
+  background: var(--surface-positive);
+  color: var(--text-positive);
 }
 
 .modal-head-actions .modal-session-action::before {
@@ -887,14 +887,14 @@
   bottom: 5px;
   left: -8px;
   width: 1px;
-  background: rgba(74, 94, 132, 0.72);
+  background: var(--border-strong);
 }
 
 .modal-head-actions .modal-session-action:hover,
 .modal-head-actions .modal-session-action:focus-visible {
   border-color: rgba(94, 201, 168, 0.78);
-  background: rgba(37, 91, 79, 0.52);
-  color: #c7f5e5;
+  background: var(--surface-positive);
+  color: var(--text-positive);
 }
 
 .btn.session-renew-btn {
@@ -914,7 +914,7 @@
   width: 17px;
   height: 17px;
   display: block;
-  color: #b9d4ff;
+  color: var(--text-link);
 }
 
 .item-template-modal-card .panel-head {
@@ -1019,7 +1019,7 @@
   box-sizing:border-box; max-height:calc(100dvh - 28px); overflow:hidden;
 }
 #receiptShares[open] { display:flex; flex-direction:column; }
-#receiptShares::backdrop { background:#060b16cf; }
+#receiptShares::backdrop { background:var(--shade); }
 #receiptShares :is(header,footer,.rs-line,form,.rs-people,.rs-quantity) {
   display:flex; justify-content:space-between; gap:10px; align-items:center;
 }
@@ -1034,8 +1034,8 @@
 #receiptShares .rs-people:empty { margin-block:16px 0; }
 #receiptShares .rs-line > div small { display:block; margin-top:4px; }
 #receiptShares .rs-people button { min-height:44px; max-width:100%; overflow-wrap:anywhere; height:auto; white-space:normal; }
-#receiptShares [aria-pressed=true] { background:#20375a; color:#e3eeff; border-color:#77b4ff; }
-#receiptShares [role=alert]:not(:empty) { color:#ffb4b4; margin:8px 0; }
+#receiptShares [aria-pressed=true] { background:var(--surface-active); color:var(--text); border-color:#77b4ff; }
+#receiptShares [role=alert]:not(:empty) { color:var(--text-negative); margin:8px 0; }
 #receiptShares .rs-line { padding:10px 0; overflow-wrap:anywhere; }
 #receiptShares [data-line], #receiptShares section { border-top:1px solid var(--border); }
 #receiptShares .rs-line > :last-child:not(:only-child) { flex:none; }

@@ -1,7 +1,3 @@
-  color: #f3bcc3;
-  line-height: 1.45;
-}
-
 .danger-zone-actions {
   margin-top: 4px;
   display: grid;
@@ -11,12 +7,12 @@
 }
 
 .danger-zone-actions input {
-  background: rgba(34, 13, 20, 0.72);
-  border-color: rgba(182, 85, 101, 0.72);
+  background: var(--surface-negative);
+  border-color: var(--border-negative);
 }
 
 .danger-zone-actions input::placeholder {
-  color: #c59098;
+  color: var(--text-negative);
 }
 
 .danger-zone-actions .btn {
@@ -68,7 +64,7 @@
 .debt-cards-compact .debt-card-compact {
   padding: calc(var(--space-3) + 0.125rem);
   background:
-    linear-gradient(180deg, rgba(20, 29, 45, 0.96) 0%, rgba(14, 21, 34, 0.98) 100%);
+    var(--panel);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
 }
 
@@ -91,7 +87,7 @@
 
 .debt-card-compact-main .subtitle {
   margin-top: calc(var(--space-1) + 0.125rem);
-  color: #9eb0d0;
+  color: var(--muted);
 }
 
 .debt-card-compact-rows {
@@ -152,9 +148,9 @@
 }
 
 .dashboard-debt-row {
-  border: 1px solid rgba(56, 77, 111, 0.45);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: rgba(14, 22, 36, 0.58);
+  background: var(--surface-2);
   padding: calc(var(--space-2) + 0.125rem);
   display: grid;
   grid-template-columns: minmax(110px, 0.58fr) minmax(180px, 0.9fr) minmax(200px, 0.88fr);
@@ -202,28 +198,28 @@
 
 .dashboard-debts-summary .kpi-card {
   padding: var(--space-3);
-  background: rgba(18, 27, 43, 0.72);
+  background: var(--surface-2);
   min-height: 0;
-  border-color: rgba(60, 78, 109, 0.62);
+  border-color: var(--border);
   transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .dashboard-debts-summary .dashboard-debt-kpi.is-positive {
   border-color: rgba(92, 199, 165, 0.5);
-  background: rgba(32, 91, 76, 0.2);
+  background: var(--surface-positive);
 }
 
 .dashboard-debts-summary .dashboard-debt-kpi.is-negative {
   border-color: rgba(255, 111, 125, 0.5);
-  background: rgba(112, 42, 55, 0.2);
+  background: var(--surface-negative);
 }
 
 .dashboard-debts-summary .dashboard-debt-kpi.is-positive p {
-  color: #76ddb9;
+  color: var(--text-positive);
 }
 
 .dashboard-debts-summary .dashboard-debt-kpi.is-negative p {
-  color: #ff8e99;
+  color: var(--text-negative);
 }
 
 .dashboard-debts-summary .kpi-card h3 {
@@ -245,7 +241,7 @@
 .debt-mobile-card-head {
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-2);
-  border-bottom: 1px solid rgba(58, 77, 108, 0.38);
+  border-bottom: 1px solid var(--border);
 }
 
 .debt-mobile-card-title-block {
@@ -260,9 +256,9 @@
 }
 
 .debt-mobile-entry {
-  border: 1px solid rgba(56, 77, 111, 0.45);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(14, 22, 36, 0.58);
+  background: var(--surface-2);
   padding: calc(var(--space-2) + 0.125rem);
   padding-right: calc(2.25rem + var(--space-3));
   display: grid;
@@ -316,7 +312,7 @@
 .debt-card .row.between {
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-2);
-  border-bottom: 1px solid rgba(58, 77, 108, 0.38);
+  border-bottom: 1px solid var(--border);
 }
 
 
@@ -330,15 +326,15 @@
 }
 
 .debt-status-active {
-  color: #ffe0bf;
-  border-color: #6c4d2a;
-  background: rgba(95, 58, 21, 0.35);
+  color: var(--text-warning);
+  border-color: var(--border-warning);
+  background: var(--surface-warning);
 }
 
 .debt-status-closed {
-  color: #c9d3eb;
-  border-color: #42506b;
-  background: rgba(32, 40, 58, 0.45);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .debt-meta-chips {
@@ -355,29 +351,29 @@
 
 .debt-meta-chip-repaid {
   border-color: rgba(62, 174, 124, 0.35);
-  background: rgba(26, 78, 57, 0.34);
-  color: #bff0d4;
+  background: var(--surface-positive);
+  color: var(--text-positive);
 }
 
 .debt-meta-chip-forgiven {
   border-color: rgba(228, 171, 93, 0.38);
-  background: rgba(94, 62, 20, 0.34);
-  color: #ffdca8;
+  background: var(--surface-warning);
+  color: var(--text-warning);
 }
 
 .debt-meta-chip-start,
 .debt-meta-chip-neutral {
   border-color: rgba(120, 140, 170, 0.35);
-  background: rgba(33, 44, 62, 0.82);
+  background: var(--surface-hover);
   color: var(--muted);
 }
 
 .debt-row-overdue {
-  background: rgba(109, 40, 55, 0.24);
+  background: var(--surface-negative);
 }
 
 .debt-row-soon {
-  background: rgba(109, 76, 26, 0.2);
+  background: var(--surface-warning);
 }
 
 .debt-row-lend {
@@ -424,19 +420,19 @@
 }
 
 .debt-direction-pill-lend {
-  color: #b7f3dd;
-  border-color: rgba(69, 173, 145, 0.62);
-  background: rgba(28, 97, 80, 0.45);
+  color: var(--text-positive);
+  border-color: var(--border-positive);
+  background: var(--surface-positive);
 }
 
 .debt-direction-pill-borrow {
-  color: #ffd8b8;
+  color: var(--text-warning);
   border-color: rgba(209, 131, 72, 0.62);
-  background: rgba(112, 63, 30, 0.45);
+  background: var(--surface-warning);
 }
 
 .debt-amount-principal {
-  color: #c9d5ef;
+  color: var(--text-secondary);
   font-weight: 700;
   font-family: var(--money-font-family);
   font-variant-numeric: tabular-nums lining-nums;
@@ -446,11 +442,11 @@
 }
 
 .debt-amount-principal-lend {
-  color: #8de8cb;
+  color: var(--text-positive);
 }
 
 .debt-amount-principal-borrow {
-  color: #ffc896;
+  color: var(--text-warning);
 }
 
 .debt-amount-repaid {
@@ -463,23 +459,23 @@
 }
 
 .debt-amount-repaid-lend {
-  color: #89ddb4;
+  color: var(--text-positive);
 }
 
 .debt-amount-repaid-borrow-zero {
-  color: #ff9eab;
+  color: var(--text-negative);
 }
 
 .debt-amount-repaid-borrow-partial {
-  color: #f3c887;
+  color: var(--text-warning);
 }
 
 .debt-amount-repaid-borrow-closed {
-  color: #92e3bf;
+  color: var(--text-positive);
 }
 
 .debt-amount-outstanding {
-  color: #f0d1b6;
+  color: var(--text-warning);
   font-weight: 700;
   font-family: var(--money-font-family);
   font-variant-numeric: tabular-nums lining-nums;
@@ -489,11 +485,11 @@
 }
 
 .debt-amount-outstanding-lend {
-  color: #9be9cf;
+  color: var(--text-positive);
 }
 
 .debt-amount-outstanding-borrow {
-  color: #ffc08a;
+  color: var(--text-warning);
 }
 
 .debt-repay-progress {
@@ -563,33 +559,33 @@
 }
 
 .debt-due-days-badge-none {
-  color: #c9d3eb;
-  border-color: #42506b;
-  background: rgba(32, 40, 58, 0.45);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .debt-due-days-badge-future {
-  color: #d7e3ff;
-  border-color: rgba(69, 118, 185, 0.55);
-  background: rgba(31, 55, 90, 0.35);
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-active);
 }
 
 .debt-due-days-badge-soon {
-  color: #ffdfb2;
-  border-color: rgba(184, 128, 63, 0.62);
-  background: rgba(106, 67, 28, 0.38);
+  color: var(--text-warning);
+  border-color: var(--border-warning);
+  background: var(--surface-warning);
 }
 
 .debt-due-days-badge-overdue {
-  color: #ffd4dc;
-  border-color: rgba(188, 91, 113, 0.7);
-  background: rgba(108, 41, 58, 0.45);
+  color: var(--text-negative);
+  border-color: var(--border-negative);
+  background: var(--surface-negative);
 }
 
 .debt-due-days-badge-closed {
-  color: #c9d3eb;
-  border-color: #42506b;
-  background: rgba(32, 40, 58, 0.45);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .debt-due-progress-track {
@@ -659,27 +655,27 @@
 }
 
 .dashboard-debt-due-label-none {
-  color: #c9d3eb;
-  border-color: #42506b;
-  background: rgba(32, 40, 58, 0.45);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .dashboard-debt-due-label-future {
-  color: #d7e3ff;
-  border-color: rgba(69, 118, 185, 0.55);
-  background: rgba(31, 55, 90, 0.35);
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-active);
 }
 
 .dashboard-debt-due-label-soon {
-  color: #ffdfb2;
-  border-color: rgba(184, 128, 63, 0.62);
-  background: rgba(106, 67, 28, 0.38);
+  color: var(--text-warning);
+  border-color: var(--border-warning);
+  background: var(--surface-warning);
 }
 
 .dashboard-debt-due-label-overdue {
-  color: #ffd4dc;
-  border-color: rgba(188, 91, 113, 0.7);
-  background: rgba(108, 41, 58, 0.45);
+  color: var(--text-negative);
+  border-color: var(--border-negative);
+  background: var(--surface-negative);
 }
 
 .debt-history-head {
@@ -687,7 +683,7 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(20, 31, 52, 0.65);
+  background: var(--surface-2);
 }
 
 .debt-history-list {
@@ -705,7 +701,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: var(--space-3);
-  background: rgba(17, 25, 39, 0.75);
+  background: var(--surface-2);
 }
 
 .debt-history-event-issuance {
@@ -717,3 +713,6 @@
 }
 
 .debt-history-event-start {
+  border-color: var(--border-warning);
+  background: var(--surface-warning);
+}

@@ -1,3 +1,6 @@
+.currency-icon-wrap {
+  display: inline-flex;
+  align-items: baseline;
   position: relative;
   vertical-align: baseline;
 }
@@ -36,7 +39,7 @@ select,
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 0 var(--space-3);
-  background: #101727;
+  background: var(--field);
   color: var(--text);
   font-family: var(--ui-font-family);
   font-size: 0.875rem;
@@ -65,7 +68,7 @@ select {
 }
 
 input::placeholder {
-  color: #7083a7;
+  color: var(--muted);
 }
 
 textarea {
@@ -103,22 +106,22 @@ textarea {
 }
 
 .btn-secondary {
-  background: #141f35;
-  color: #d3ddf3;
+  background: var(--control);
+  color: var(--text);
 }
 
 .btn-secondary:hover {
-  background: #1b2a46;
+  background: var(--surface-hover);
 }
 
 .btn-danger {
-  background: #2a1e2a;
-  border-color: #6a3a4d;
-  color: #ffc4c4;
+  background: var(--surface-negative);
+  border-color: var(--border-negative);
+  color: var(--text-negative);
 }
 
 .btn-danger:hover {
-  background: #362137;
+  background: color-mix(in srgb, var(--text-negative) 10%, var(--surface-negative));
 }
 
 .btn-repay {
@@ -153,9 +156,9 @@ textarea {
   min-width: 260px;
   height: var(--control-height-lg);
   border-radius: calc(var(--radius-md) + 0.0625rem);
-  border: 1px solid #57452f;
-  background: #2a2116;
-  color: #f4d2a8;
+  border: 1px solid var(--border-warning);
+  background: var(--surface-warning);
+  color: var(--text-warning);
   font-weight: 700;
 }
 
@@ -170,7 +173,7 @@ textarea {
 .today-weekday {
   font-size: 1.375rem;
   font-weight: 800;
-  color: #f4f7ff;
+  color: var(--text);
   line-height: 1.05;
 }
 
@@ -230,7 +233,7 @@ textarea {
 
 .settings-picker-btn::after {
   content: "▾";
-  color: #c6d4ef;
+  color: var(--text-secondary);
   font-size: 0.875rem;
   flex: 0 0 auto;
   align-self: center;
@@ -249,7 +252,7 @@ textarea {
 .segmented {
   display: inline-flex;
   width: max-content;
-  background: #0f1729;
+  background: var(--field);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: var(--space-1);
@@ -268,8 +271,39 @@ textarea {
 }
 
 .segmented-btn.active {
-  background: #22324f;
-  border-color: #31476b;
-  color: #e7edf8;
-  box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.22);
+  background: var(--surface-active);
+  border-color: var(--border-active);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.segmented.theme-choices {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.theme-choices .segmented-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+:root[data-theme="light"] :is(.btn-primary, .btn-cta, .btn-repay) {
+  background: var(--accent);
+  box-shadow: none;
+  animation: none;
+  color: #301700;
+}
+
+:root[data-theme="light"] :is(.btn-primary, .btn-cta, .btn-repay):hover:not(:disabled) {
+  background: #ff9e42;
+  transform: none;
+}
+
+:root[data-theme="light"] :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+  border-color: var(--border-strong);
+}
+
+:root[data-theme="light"] :is(button, a, select, input, textarea, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

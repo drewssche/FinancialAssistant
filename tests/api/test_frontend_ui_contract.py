@@ -15,7 +15,7 @@ def test_mobile_table_styles_live_in_dedicated_responsive_module():
     tables = (REPO_ROOT / "static" / "css" / "components-tables.css").read_text(encoding="utf-8")
     responsive_tables = (REPO_ROOT / "static" / "css" / "responsive-sm-tables.css").read_text(encoding="utf-8")
 
-    assert '@import url("/static/css/responsive-sm-tables.css?v=20260716j");' in styles
+    assert '@import url("/static/css/responsive-sm-tables.css?v=20261221-daylight");' in styles
     assert styles.index("responsive-sm-tables.css") < styles.index("responsive-sm-core.css")
     assert "@media (max-width: 640px)" not in tables
     assert ".mobile-card-table thead" in responsive_tables
@@ -166,7 +166,7 @@ def test_finance_calculator_drawer_is_registered_and_safe_for_mobile():
     assert 'data-calculator-mode="discount"' in shell
     assert 'data-calculator-mode="split"' in shell
     assert '"/static/js/app-finance-calculator.js"' in manifest
-    assert '@import url("/static/css/components-finance-calculator.css?v=20260919a");' in styles
+    assert '@import url("/static/css/components-finance-calculator.css?v=20261221-daylight");' in styles
     assert "registerRuntimeModule?.(\"finance-calculator\"" in calculator_js
     assert "calculateDiscount" in calculator_js
     assert "calculateChange" in calculator_js
@@ -183,8 +183,8 @@ def test_finance_calculator_drawer_is_registered_and_safe_for_mobile():
     assert "max-height: min(88dvh, 720px)" in calculator_css
     version = re.search(r'const assetVersion = "([^"]+)"', (REPO_ROOT / "static/js/app-bootstrap.js").read_text()).group(1)
     assert f'/static/styles.css?v={version}' in index_html
-    assert '/static/css/components-core.css?v=20261014-simple1' in styles
-    assert '/static/css/layout-debts.css?v=20260716j' in styles
+    assert '/static/css/components-core.css?v=20261221-daylight' in styles
+    assert '/static/css/layout-debts.css?v=20261221-daylight' in styles
     assert re.search(r'/static/css/components-analytics-summary\.css\?v=[\w-]+', styles)
     assert re.search(r'/static/css/responsive-sm-core\.css\?v=[\w-]+', styles)
 
@@ -218,7 +218,7 @@ def test_analytics_calendar_money_tooltip_uses_app_font_not_native_title():
     assert "function bindCalendarTooltipUi()" in analytics_calendar
     assert 'data-analytics-calendar-tooltip="${escapeHtml(dayTooltip)}"' in analytics_calendar
     assert 'title="${escapeHtml(dayTitle)}"' not in analytics_calendar
-    assert ".analytics-day-meta {\n  color: #9db0d4;\n  font-family: var(--money-font-family);" in analytics_css
+    assert ".analytics-day-meta {\n  color: var(--muted);\n  font-family: var(--money-font-family);" in analytics_css
 
 
 def test_analytics_calendar_picker_popover_uses_content_width():
@@ -370,7 +370,7 @@ def test_operations_section_is_money_flow_first_without_bulk_select():
     assert "gap: 10px;" in operations_css
     assert ".period-control {" in operations_css
     assert "grid-template-columns: 2.25rem minmax(10rem, 1fr) 2.25rem;" in operations_css
-    assert '@import url("/static/css/components-operation-controls.css?v=20260906a");' in styles
+    assert '@import url("/static/css/components-operation-controls.css?v=20261221-daylight");' in styles
     assert styles.index("components-operation-controls.css") < styles.index("components-analytics-summary.css")
     assert ".period-control {" not in analytics_css
     assert ".operations-controls-grid {" not in analytics_css

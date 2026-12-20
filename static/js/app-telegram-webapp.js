@@ -48,6 +48,17 @@
     document.body.classList.toggle("tg-webapp", Boolean(webApp));
   }
 
+  function applyTheme() {
+    const webApp = getWebApp();
+    if (!canUseThemeColorApi(webApp)) return;
+    const light = document.documentElement.dataset.theme === "light";
+    try {
+      webApp.setHeaderColor(isVersionAtLeast(webApp, 6, 9)
+        ? (light ? "#ffffff" : "#0a0f18") : "bg_color");
+      webApp.setBackgroundColor(light ? "#f4f6fa" : "#080b12");
+    } catch {}
+  }
+
   function init() {
     const webApp = getWebApp();
     if (!webApp || window.App.state?.telegramWebAppReady) {
@@ -60,10 +71,7 @@
     try {
       webApp.ready();
       webApp.expand();
-      if (canUseThemeColorApi(webApp)) {
-        webApp.setHeaderColor("#0a0f18");
-        webApp.setBackgroundColor("#080b12");
-      }
+      applyTheme();
     } catch {}
     webApp.onEvent?.("viewportChanged", () => {
       setViewportVars(webApp);
@@ -77,6 +85,7 @@
 
   window.App.telegramWebApp = {
     init,
+    applyTheme,
     setViewportVars,
   };
 })();

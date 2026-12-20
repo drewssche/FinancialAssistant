@@ -97,7 +97,7 @@
 }
 
 body:has(#workDayModal:not(.hidden)) { overflow: hidden; }
-#workDayModal .work-day-editor { background: linear-gradient(180deg, rgba(20, 29, 45, .96), rgba(14, 21, 34, .98)); }
+#workDayModal .work-day-editor { background: var(--panel); }
 #workDayModal .work-day-editor .panel-head { margin-bottom: 18px; }
 #workDayModal .work-day-editor h3 { line-height: 1.4; }
 #workDayModal .work-day-editor > .field { margin-top: 14px; }
