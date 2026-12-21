@@ -11,6 +11,8 @@ class CatalogVariant(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
     product_id: Mapped[int] = mapped_column(ForeignKey('catalog_products.id', ondelete='CASCADE'), index=True)
+    # A serving belongs to its source. Ordinary packaged goods keep a global GTIN.
+    source_id: Mapped[int | None] = mapped_column(ForeignKey('item_sources.id', ondelete='SET NULL'))
     name: Mapped[str] = mapped_column(String(160))
     sale_unit: Mapped[str | None] = mapped_column(String(8))
     package_quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))

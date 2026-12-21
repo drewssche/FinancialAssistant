@@ -458,7 +458,9 @@ class CatalogProductService:
         evidence = [current]
         for offer in offers:
             if offer.product_id == product.id and not offer.is_archived:
-                evidence.append(measurement_snapshot(measurements.get(int(offer.id), current)))
+                size = measurements.get(int(offer.id), current)
+                if not size.get("source_serving"):
+                    evidence.append(measurement_snapshot(size))
         return self._combine_merge_measurements(evidence)
 
     def _merge_price_tracking(self, *, user_id: int, target_product_id: int, source_ids: list[int]):

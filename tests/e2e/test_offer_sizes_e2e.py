@@ -53,7 +53,8 @@ def test_scan_is_visible_before_choosing_receipt_mode(static_server_url,page_wit
     button=p.locator('#openReceiptScan')
     expect(button).to_be_visible();expect(button).to_contain_text('Сканировать чек')
     expect(p.locator('#opOperationMode')).to_have_value('common')
-    assert button.bounding_box()['y'] > p.locator('#opAmount').bounding_box()['y']
+    expect(p.locator('#createModal .operation-item-actions #openReceiptScan')).to_be_visible()
+    assert button.bounding_box()['y'] < p.locator('#opAmount').bounding_box()['y']
     p.screenshot(path=f'/tmp/fa-scan-entry-{width}.png')
     button.click();expect(p.locator('#receiptScanDialog')).to_be_visible()
     p.locator('#scanClose').click();expect(p.locator('#opOperationMode')).to_have_value('common')

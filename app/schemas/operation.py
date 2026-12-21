@@ -438,6 +438,7 @@ class CatalogProductUpdate(MeasurementFields):
 
 class CatalogSearchVariant(MeasurementFields):
     id: int
+    source_id: int | None = None
     codes: list[str]
 
 

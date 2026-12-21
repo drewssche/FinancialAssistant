@@ -1,4 +1,4 @@
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, or_
 from app.core.measurement import measurement_snapshot
 from app.db.models import CatalogProduct, CatalogVariant, CatalogOfferIdentity, OperationItemTemplate
 
@@ -22,6 +22,7 @@ def offer_measurements(db, *, user_id, template_ids):
             CatalogVariant.product_id == CatalogProduct.id,
             CatalogVariant.user_id == user_id,
             CatalogVariant.is_archived.is_(False),
+            or_(CatalogVariant.source_id.is_(None), CatalogVariant.source_id == OperationItemTemplate.source_id),
         ))
         .where(OperationItemTemplate.user_id == user_id,
                OperationItemTemplate.id.in_(template_ids))
@@ -31,6 +32,7 @@ def offer_measurements(db, *, user_id, template_ids):
             **measurement_snapshot(variant or product),
             'measurement_source': 'offer' if variant else 'product',
             'variant_id': variant.id if variant else None,
+            'source_serving': bool(variant and variant.source_id),
         }
         for tid, product, variant in rows
     }

@@ -413,7 +413,9 @@
     const unit = window.App.measurements.units[row.sale_unit];
     const discount = row.discount > 0 ? ` · скидка ${moneyFormat.format(row.discount / 100)} ${currency}` : '';
     const weighted = window.App.measurements.weightDiscountSummary(row, row.price / 100, gross / 100, row.discount / 100, currency);
-    summary.querySelector('.scan-row-quantity').textContent = weighted || `${quantity}${unit ? ' ' + unit : ''} × ${price}${discount}`;
+    const serving = row.catalog?.source_serving && row.package_quantity && row.package_unit
+      ? ' · ' + window.App.measurements.summary({...row, source_serving:true}) : '';
+    summary.querySelector('.scan-row-quantity').textContent = weighted || `${quantity}${unit ? ' ' + unit : ''} × ${price}${discount}${serving}`;
     summary.querySelector('.scan-row-warning').textContent = reason ? 'Требует проверки' : '';
     if (reason && !rowsWithIssues.has(row)) el.open = true;
     if (reason) rowsWithIssues.add(row); else rowsWithIssues.delete(row);
@@ -521,7 +523,7 @@
           refreshUnits();node('scanConfirmed').checked=false;validate();
         });return input;
       });
-      const measurementEditor=window.App.measurements.mount(unitHost,measurementControls,{unitDataset:'scanUnit'});
+      const measurementEditor=window.App.measurements.mount(unitHost,measurementControls,{unitDataset:'scanUnit',isServing:()=>row.catalog?.source_serving});
       function refreshReference(){
         const host=el.querySelector('.scan-catalog-reference');host.replaceChildren();
         const reference=row.catalog?.catalog_price;
@@ -638,7 +640,11 @@
         el.querySelector('.scan-discount-type').hidden=!row.discount;node('scanConfirmed').checked=false;validate();
       });
       el.querySelector('.scan-row-actions > button:last-child').onclick=()=>{draft.rows.splice(index,1);node('scanConfirmed').checked=false;renderRows();validate();};
-      el.unlinkCatalog=unlink;node('scanRows').append(el);el.refreshCatalog();
+      el.unlinkForShopChange=()=>{
+        if(row.catalog?.source_serving)row.measurement_user_edited=false;
+        unlink();
+      };
+      node('scanRows').append(el);el.refreshCatalog();
       el.refreshCodes=()=>{
         const key=codeLookupKey(row);
         const auto=!row.catalog_new&&!row.catalog&&row.code_auto_attempted!==key;row.code_auto_attempted=key;
@@ -791,7 +797,7 @@
   function metaChanged(id){
     node('scanConfirmed').checked=false;
     if(id==='scanShop'&&draft?.shop!==node('scanShop').value){
-      node('scanRows').querySelectorAll('.scan-row').forEach(el=>{el.unlinkCatalog();el.refreshCodes?.();});refreshCatalog();
+      node('scanRows').querySelectorAll('.scan-row').forEach(el=>{el.unlinkForShopChange();el.refreshCodes?.();});refreshCatalog();
     }
     validate();
   }

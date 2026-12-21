@@ -44,10 +44,11 @@ class CatalogMatchService:
     @staticmethod
     def _context(offer, product, identity, variants, code_rows, source_provider):
         if identity and identity.variant_id:
-            variants = [v for v in variants if v.id == identity.variant_id]
+            variants = [v for v in variants if v.id == identity.variant_id and v.source_id in (None, offer.source_id)]
         else:
-            variants = [v for v in variants if (v.sale_unit, v.package_quantity, v.package_unit) ==
+            variants = [v for v in variants if not v.source_id and (v.sale_unit, v.package_quantity, v.package_unit) ==
                         (product.sale_unit, product.package_quantity, product.package_unit)]
+        size = variants[0] if len(variants) == 1 else product
         variant_ids = {v.id for v in variants}
         codes = [code for variant_id, code in code_rows if variant_id in variant_ids]
         context = {'product_id': product.id, 'source_id': offer.source_id,
@@ -55,7 +56,7 @@ class CatalogMatchService:
                    'barcode_queries': sorted(set(c for c in codes if barcodes([c]))),
                    'article': (identity.retailer_code or '').strip() if identity else '',
                    'variant_ids': sorted(v.id for v in variants),
-                   'size': [str(product.package_quantity), product.package_unit, product.sale_unit],
+                   'size': [str(size.package_quantity), size.package_unit, size.sale_unit],
                    'saved_url': identity.product_url if identity else None}
         fingerprint = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
         return context, fingerprint

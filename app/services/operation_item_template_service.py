@@ -14,8 +14,8 @@ from app.core.cache import (
     invalidate_plans_cache,
     set_json,
 )
-from app.core.measurement import normalize_measurement
-from app.db.models import CatalogProduct, Category, OperationReceiptItem, PlanReceiptItem
+from app.core.measurement import measurement_snapshot, normalize_measurement
+from app.db.models import CatalogOfferIdentity, CatalogProduct, Category, OperationReceiptItem, PlanReceiptItem
 from app.repositories.catalog_code_search import page_identifiers
 from app.repositories.catalog_price_reference_repo import last_purchase_prices, offer_price_references
 from app.repositories.catalog_product_repo import CatalogProductRepository
@@ -308,6 +308,12 @@ class OperationItemTemplateService:
                 brand_id=resolved_brand_id,
                 product_id=int(product.id),
             )
+            # Adding a location from the catalog has no receipt from which to
+            # learn the volume. Start with a blank portion for this source.
+            from app.services.catalog_identity_service import set_source_serving, uses_source_servings
+            if item.source_id and uses_source_servings(self.db, product, measurement_snapshot(product)):
+                portion = set_source_serving(self.db, product, item, {"sale_unit": "piece"})
+                self.db.add(CatalogOfferIdentity(user_id=user_id, template_id=item.id, variant_id=portion.id))
             self.activity.record_created(
                 user_id=user_id,
                 actor_user_id=user_id,
@@ -711,11 +717,13 @@ class OperationItemTemplateService:
                 template=template,
             )
             from app.services.receipt_catalog_edit_service import ReceiptCatalogEditService
-            ReceiptCatalogEditService(self.db).apply(user_id=user_id, product=product, template=template, item=item)
+            ReceiptCatalogEditService(self.db).apply(
+                user_id=user_id, product=product, template=template, item=item, new_offer=template in created_templates,
+            )
             if item.get("catalog_codes") or item.get("code_transfers"):
                 from app.services.receipt_code_service import ReceiptCodeService
                 ReceiptCodeService(self.db).attach(user_id=user_id, product=product, template=template, item=item, item_index=receipt_index)
-            self._resolve_receipt_variant(user_id=user_id, product_id=int(product.id), item=item)
+            self._resolve_receipt_variant(user_id=user_id, product_id=int(product.id), item=item, source_id=template.source_id)
             if item.get("site_selection"):
                 from app.services.receipt_site_service import ReceiptSiteService
                 ReceiptSiteService(self.db).attach(user_id=user_id, template=template, item=item)
@@ -887,11 +895,13 @@ class OperationItemTemplateService:
                 template=template,
             )
             from app.services.receipt_catalog_edit_service import ReceiptCatalogEditService
-            ReceiptCatalogEditService(self.db).apply(user_id=user_id, product=product, template=template, item=item)
+            ReceiptCatalogEditService(self.db).apply(
+                user_id=user_id, product=product, template=template, item=item, new_offer=template in created_templates,
+            )
             if item.get("catalog_codes"):
                 from app.services.receipt_code_service import ReceiptCodeService
                 ReceiptCodeService(self.db).attach(user_id=user_id, product=product, template=template, item=item, item_index=receipt_index)
-            self._resolve_receipt_variant(user_id=user_id, product_id=int(product.id), item=item)
+            self._resolve_receipt_variant(user_id=user_id, product_id=int(product.id), item=item, source_id=template.source_id)
             if item.get("site_selection"):
                 from app.services.receipt_site_service import ReceiptSiteService
                 ReceiptSiteService(self.db).attach(user_id=user_id, template=template, item=item)
@@ -940,17 +950,16 @@ class OperationItemTemplateService:
             self.db.flush()
         return resolved_items
 
-    def _resolve_receipt_variant(self, *, user_id: int, product_id: int, item: dict) -> None:
+    def _resolve_receipt_variant(self, *, user_id: int, product_id: int, item: dict, source_id=None) -> None:
         # Historical snapshots are copied verbatim. Only explicit new selections consult the registry.
         variant_id = item.get("variant_id")
         if variant_id is None:
             return
         from app.db.models.catalog_identity import CatalogVariant, CatalogVariantCode
-        from app.core.measurement import measurement_snapshot, normalize_measurement
         variant = self.db.scalar(select(CatalogVariant).where(
             CatalogVariant.id == variant_id, CatalogVariant.user_id == user_id,
             CatalogVariant.product_id == product_id, CatalogVariant.is_archived.is_(False)))
-        if variant is None:
+        if variant is None or variant.source_id not in (None, source_id):
             raise ValueError("Фасовка недоступна для выбранного товара. Выберите её заново.")
         if normalize_measurement(item) != normalize_measurement(measurement_snapshot(variant)):
             raise ValueError("Фасовка изменилась в каталоге. Выберите её заново перед сохранением.")

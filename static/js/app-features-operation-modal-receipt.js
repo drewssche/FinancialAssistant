@@ -219,6 +219,7 @@
         category_id: seed.category_id ? Number(seed.category_id) : null,
         category_touched: Boolean(seed.category_touched),
         catalog_editable: Boolean(seed.catalog_editable),
+        source_serving: Boolean(seed.source_serving),
         catalog_name_touched: Boolean(seed.catalog_name_touched),
         catalog_measurement_touched: Boolean(seed.catalog_measurement_touched),
         catalog_edit_variant_id: seed.catalog_edit_variant_id || null,
@@ -254,13 +255,15 @@
       item.code_match_label="";item.code_errors=[];
       item.code_entries=(item.code_entries||[]).filter(e=>!e.from_catalog||e.from_receipt).map(e=>e.from_receipt?{...e,from_catalog:false}:e);item.codes_loaded_entity=null;
       item.template_id = null;
+      if (item.source_serving && options.preserveProduct) item.measurement_touched = false;
+      item.source_serving = false;
+      item.variant_id = null;
+      item.variant_snapshot = null;
+      item.variant_options = null;
+      item.variant_status = "";
       if (!options.preserveProduct) {
         if (!item.tags_touched) item.tags_input = null;
         item.product_id = null;
-        item.variant_id = null;
-        item.variant_snapshot = null;
-        item.variant_options = null;
-        item.variant_status = "";
         item.product_name = "";
         item.product_image_id = null;
         item.item_image_id = null;
@@ -296,6 +299,21 @@
         (sourceId && Number(offer.source_id || 0) === sourceId)
         || (shopCi && normalizeReceiptName(offer.source_name || offer.shop_name || "").toLowerCase() === shopCi)
       )) || null;
+    }
+
+    function applyShopOffer(item, mode) {
+      const offer = resolveReceiptProductOffer(item);
+      item.template_id = Number(offer?.template_id || offer?.id || 0) || null;
+      item.name = normalizeReceiptName(offer?.name || item.product_name || item.name || "");
+      item.item_image_id = item.product_image_id || offer?.image_id || null;
+      item.source_serving = Boolean(offer?.source_serving);
+      const product = (state.receiptProductHints || []).find(p => Number(p.id) === Number(item.product_id));
+      if (item.source_serving || product?.offers?.some(o => o.source_serving) || !item.measurement_touched) {
+        Object.assign(item, window.App.measurements.snapshot(offer?.measurement_source ? offer : product));
+        item.variant_id = offer?.variant_id || null;
+        item.measurement_touched = false;
+      }
+      applyOfferPrice(item, offer, mode);
     }
 
     function applySavedTemplateToReceiptDrafts(template) {
@@ -390,7 +408,7 @@
       if (window.App.measurements.fields.includes(key)) {
         item[key] = value || null;
         item.measurement_touched = true;
-        if(item.catalog_editable && item.product_id){item.catalog_edit_variant_id ||= item.variant_id||item.variant_snapshot?.variant_id||null;item.catalog_measurement_touched=true;item.site_selection=null;}
+        if((item.catalog_editable || item.source_serving) && item.product_id){item.catalog_edit_variant_id ||= item.variant_id||item.variant_snapshot?.variant_id||null;item.catalog_measurement_touched=true;item.site_selection=null;}
         item.variant_id = null;
         item.variant_snapshot = null;
         item.variant_status = "";
@@ -447,13 +465,7 @@
           if (unlinkReceiptTemplateIdentity(item, { preserveProduct: keepProduct })) {
             syncReceiptBrandField(item, mode);
           }
-          if (keepProduct) {
-            const offer = resolveReceiptProductOffer(item);
-            item.template_id = Number(offer?.template_id || offer?.id || 0) || null;
-            item.name = normalizeReceiptName(offer?.name || item.product_name || item.name || "");
-            item.item_image_id = item.product_image_id || offer?.image_id || null;
-            applyOfferPrice(item, offer, mode);
-          }
+          if (keepProduct) applyShopOffer(item, mode);
         }
       } else if (key === "name") {
         const nextName = normalizeReceiptName(value);
@@ -550,11 +562,7 @@
             if (unlinkReceiptTemplateIdentity(item, { preserveProduct: Boolean(item.product_id) })) {
               syncReceiptBrandField(item, mode);
             }
-            const offer = resolveReceiptProductOffer(item);
-            item.template_id = Number(offer?.template_id || offer?.id || 0) || null;
-            item.name = normalizeReceiptName(offer?.name || item.product_name || item.name || "");
-            item.item_image_id = item.product_image_id || offer?.image_id || null;
-            applyOfferPrice(item, offer, mode);
+            applyShopOffer(item, mode);
             changed = true;
           }
           item.shop_name_inherited = true;
@@ -802,7 +810,9 @@
         core.setCategoryInputIcon(input, state.categories.find(category => Number(category.id) === Number(input.dataset.receiptEffectiveCategoryId)));
       });
       ctx.listNode.querySelectorAll('.receipt-measurements .form-grid').forEach(grid => {
-        window.App.measurements.mount(grid, window.App.measurements.fields.map(key => grid.querySelector(`[data-receipt-field="${key}"]`)));
+        const id = Number(grid.closest('[data-receipt-item-id]').dataset.receiptItemId);
+        window.App.measurements.mount(grid, window.App.measurements.fields.map(key => grid.querySelector(`[data-receipt-field="${key}"]`)),
+          {isServing: () => getReceiptItemByDraftId(id, mode)?.source_serving});
       });
       ctx.listNode.querySelectorAll('textarea[data-receipt-field="name"]').forEach(resizeReceiptNameTextarea);
       ctx.listNode.querySelectorAll('.receipt-item-row').forEach(row => {

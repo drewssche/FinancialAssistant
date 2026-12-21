@@ -13,23 +13,29 @@
   function selection(id){
     const own=sourceSize(id),size=own||measurement();
     const mapped=data?.offers?.find(o=>Number(o.template_id)===id);
-    const linked=!sizes.has(id)&&own?data?.variants?.find(v=>Number(v.id)===Number(mapped?.variant_id)):null;
-    const matches=linked?[linked]:(data?.variants||[]).filter(v=>!v.is_archived&&sizeKey(v)===sizeKey(size));
+    const saved=own&&data?.variants?.find(v=>Number(v.id)===Number(mapped?.variant_id));
+    // Changing a local portion edits that one source even if another serves the same volume.
+    const linked=!sizes.has(id)||saved?.source_id?saved:null;
+    const local=Boolean(saved?.source_id||(!mapped?.variant_id&&data?.variants?.some(v=>v.source_id&&!v.is_archived)));
+    const matches=linked?[linked]:local?[]:(data?.variants||[]).filter(v=>!v.is_archived&&!v.source_id&&sizeKey(v)===sizeKey(size));
     const choice=choices.get(id);
     const variant=matches.length===1?matches[0]:matches.find(v=>String(v.id)===choice);
-    return {matches,variant,size,own,key:variant?String(variant.id):matches.length?'':'new:'+sizeKey(size)};
+    return {matches,variant,size,own,local,key:variant?String(variant.id):matches.length?'':local?'new:source:'+id:'new:'+sizeKey(size)};
   }
   function sizeFields(host,id,current){
     const section=document.createElement('div');section.className='offer-source-size';
     const label=document.createElement('label');label.className='offer-size-toggle';
     const toggle=document.createElement('input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.dataset.offerOwnSize='';toggle.checked=Boolean(current.own);toggle.disabled=!data;
-    label.append(toggle,document.createTextNode('Другой размер'));section.append(label);
+    if(current.local&&current.variant)label.textContent='Размер порции в этом источнике';
+    else label.append(toggle,document.createTextNode(current.local?'Указать размер порции':'Другой размер'));
+    section.append(label);
     const note=document.createElement('small');note.className='muted-small';note.textContent=current.own?'':'Из товара: '+window.App.measurements.summary(measurement());if(note.textContent)section.append(note);
     toggle.onchange=()=>{sizes.set(id,toggle.checked?{...measurement(),sale_unit:measurement().sale_unit||'piece'}:null);choices.delete(id);render();};
     if(current.own){
       const grid=document.createElement('div');grid.className='offer-size-fields';
       for(const [field,title] of [['sale_unit','Единица продажи'],['package_quantity','Размер одной штуки / упаковки'],['package_unit','Единица размера']]){
-        const wrap=document.createElement('label');wrap.className='field';const text=document.createElement('span');text.textContent=title;
+        const wrap=document.createElement('label');wrap.className='field';const text=document.createElement('span');
+        text.textContent=current.local&&field==='package_quantity'?'Объём порции':title;
         const input=document.createElement(field==='package_quantity'?'input':'select');input.dataset.offerSizeField=field;input.setAttribute('form','catalogProductForm');
         if(field==='package_quantity'){input.type='number';input.min='0.001';input.step='0.001';input.placeholder='Например, 200';}else input.innerHTML=window.App.measurements.options(current.size[field],field==='package_unit');
         input.value=field==='package_quantity'?window.App.measurements.packageSize(current.size[field]):current.size[field]||'';input.disabled=!data||(field!=='sale_unit'&&!['piece','pack'].includes(current.size.sale_unit));
@@ -61,7 +67,7 @@
       sizeFields(host,id,selected);
       const barcode=inputField(host,'barcode','Штрихкод',480);
       barcode.value=(barcodes.get(key)||variant?.codes||[]).join(', ');barcode.placeholder='Цифры под штрихкодом';
-      barcode.disabled=!data||!key||Boolean(variant?.is_archived);
+      barcode.disabled=!data||!key||Boolean(variant?.is_archived)||(selected.local&&!selected.own);
       barcode.oninput=()=>{barcodes.set(key,barcode.value.split(/[\s,;]+/).filter(Boolean));syncBarcode(key,barcode.value,barcode);};
       const sku=inputField(host,'sku','Артикул магазина',160);
       sku.value=retailers.get(id)??data?.offers?.find(o=>Number(o.template_id)===id)?.retailer_code??'';sku.placeholder='Например, 000-42';sku.disabled=!data;

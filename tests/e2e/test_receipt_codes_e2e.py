@@ -73,7 +73,8 @@ def test_receipt_compact_codes_selection_registration_and_cancel(static_server_u
     expect(row.locator('[data-receipt-field=quantity]')).to_have_value('2')
     # Add an unknown SKU explicitly; no catalog write occurs until the receipt is saved.
     writes=[]
-    p.on('request',lambda r:writes.append(r.url) if r.method in ['PUT','PATCH','DELETE'] or (r.method=='POST' and not r.url.endswith('/lookup-codes')) else None)
+    # Both lookups are read-only POST endpoints.
+    p.on('request',lambda r:writes.append(r.url) if r.method in ['PUT','PATCH','DELETE'] or (r.method=='POST' and not r.url.endswith(('/lookup-codes','/operations/entry-history'))) else None)
     row.get_by_role('button',name='Ещё код',exact=True).click()
     row.get_by_role('textbox',name='Код товара',exact=True).last.fill('000-42')
     row.get_by_role('combobox',name='Тип кода').last.select_option('retailer')
@@ -242,7 +243,9 @@ def test_save_conflict_highlights_exact_code_and_selects_owner_without_changing_
     expect(fields.first).to_have_attribute('aria-invalid','true')
     expect(fields.last).to_have_attribute('aria-invalid','false')
     expect(fields.first).to_be_focused()
-    expect(fields.first).to_have_css('outline-color','rgb(238, 127, 139)')
+    # The outline tracks keyboard focus, the border identifies the invalid field.
+    expect(fields.first).to_have_css('border-top-color','rgb(238, 127, 139)')
+    expect(fields.first).to_have_css('outline-style','solid')
     expect(modal).to_be_visible()
     expect(row.locator('.receipt-code-result')).to_be_visible()
     assert row.evaluate('n=>n.scrollWidth<=n.clientWidth+1')

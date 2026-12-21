@@ -2,7 +2,7 @@ import re
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from app.core.measurement import normalize_measurement, measurement_snapshot
-from app.db.models import CatalogProduct, CatalogVariant, CatalogVariantCode, CatalogOfferIdentity, OperationItemTemplate
+from app.db.models import CatalogProduct, CatalogVariant, CatalogVariantCode, CatalogOfferIdentity, Category, OperationItemTemplate
 from app.services.activity_service import ActivityService
 from app.services.catalog_product_service import CatalogProductService
 
@@ -18,6 +18,36 @@ def normalize_codes(codes):
             raise ValueError('Неверная контрольная цифра GTIN/EAN')
         result.setdefault(code.zfill(14), code)
     return result
+
+
+def uses_source_servings(db, product, size):
+    """Opt in by personal category, never by guessing from a name or a volume."""
+    if (not product.category_id or size['sale_unit'] not in (None, 'piece')
+            or size['package_unit'] not in (None, 'ml', 'l')):
+        return False
+    category = db.get(Category, product.category_id)
+    return bool(category and category.user_id == product.user_id and category.source_servings)
+
+
+def set_source_serving(db, product, offer, size, variant=None):
+    """Update only the serving at this location, keeping its own identifier.
+
+    A portion size is an attribute of the menu entry. Previous receipts already
+    carry their own quantity/unit and variant snapshot.
+    """
+    if not offer.source_id or offer.product_id != product.id or offer.user_id != product.user_id:
+        raise ValueError('Выберите источник для размера порции')
+    if variant is None:
+        variant = CatalogVariant(user_id=product.user_id, product_id=product.id, source_id=offer.source_id,
+                                 name=f'{product.name} · {offer.shop_name}'[:160])
+        db.add(variant)
+    elif (variant.source_id != offer.source_id or variant.product_id != product.id
+          or variant.user_id != product.user_id or variant.is_archived):
+        raise ValueError('Размер относится к другому источнику')
+    for key, value in normalize_measurement(size).items():
+        setattr(variant, key, value)
+    db.flush()
+    return variant
 
 
 class CatalogIdentityService:
@@ -39,7 +69,7 @@ class CatalogIdentityService:
             for row in self.db.scalars(select(CatalogVariantCode).where(CatalogVariantCode.user_id == user_id, CatalogVariantCode.variant_id.in_([v.id for v in variants])).order_by(CatalogVariantCode.id)):
                 codes.setdefault(row.variant_id, []).append(row.code)
         mappings = self.db.scalars(select(CatalogOfferIdentity).join(OperationItemTemplate, OperationItemTemplate.id == CatalogOfferIdentity.template_id).where(CatalogOfferIdentity.user_id == user_id, OperationItemTemplate.user_id == user_id, OperationItemTemplate.product_id == product_id))
-        return {'variants': [dict(id=v.id, name=v.name, is_archived=v.is_archived, **measurement_snapshot(v, json_safe=True), codes=codes.get(v.id, [])) for v in variants],
+        return {'variants': [dict(id=v.id, name=v.name, source_id=v.source_id, is_archived=v.is_archived, **measurement_snapshot(v, json_safe=True), codes=codes.get(v.id, [])) for v in variants],
                 'offers': [dict(template_id=m.template_id, variant_id=m.variant_id, retailer_code=m.retailer_code, internal_codes=m.internal_codes or [], external_name=m.external_name, product_url=m.product_url) for m in mappings]}
 
     def save_variant(self, *, user_id, product_id, data, variant_id=None, commit=True):
@@ -81,7 +111,7 @@ class CatalogIdentityService:
         return self.get(user_id=user_id, product_id=product_id)
 
     def save_offer(self, *, user_id, product_id, template_id, data, commit=True):
-        self.product(user_id, product_id)
+        self.product(user_id, product_id, lock=True)
         offer = self.db.scalar(select(OperationItemTemplate).where(OperationItemTemplate.id == template_id, OperationItemTemplate.product_id == product_id, OperationItemTemplate.user_id == user_id))
         if offer is None:
             raise LookupError('Предложение не найдено')
@@ -90,7 +120,7 @@ class CatalogIdentityService:
             raise LookupError('Предложение не найдено')
         if data['variant_id']:
             variant = self.db.scalar(select(CatalogVariant).where(CatalogVariant.id == data['variant_id'], CatalogVariant.product_id == product_id, CatalogVariant.user_id == user_id))
-            if variant is None or (variant.is_archived and (row is None or row.variant_id != variant.id)):
+            if variant is None or variant.source_id not in (None, offer.source_id) or (variant.is_archived and (row is None or row.variant_id != variant.id)):
                 raise ValueError('Выберите действующую фасовку этого товара')
         if row is None:
             row = CatalogOfferIdentity(template_id=template_id, user_id=user_id)
@@ -121,7 +151,7 @@ class CatalogIdentityService:
                 if variant is None:
                     raise ValueError('Выберите действующую фасовку этого товара')
             else:
-                matches = [v for v in self.db.scalars(select(CatalogVariant).where(CatalogVariant.user_id == user_id, CatalogVariant.product_id == product_id, CatalogVariant.is_archived.is_(False))) if measurement_snapshot(v) == measurement_snapshot(product)]
+                matches = [v for v in self.db.scalars(select(CatalogVariant).where(CatalogVariant.user_id == user_id, CatalogVariant.product_id == product_id, CatalogVariant.source_id.is_(None), CatalogVariant.is_archived.is_(False))) if measurement_snapshot(v) == measurement_snapshot(product)]
                 if len(matches) > 1:
                     raise ValueError('Выберите фасовку для штрихкода')
                 variant = matches[0] if matches else None
@@ -171,14 +201,24 @@ class CatalogIdentityService:
                 size = normalize_measurement(edit)
                 if not size['sale_unit']:
                     raise ValueError('Укажите единицу продажи для размера источника')
-                matches = [v for v in self.db.scalars(select(CatalogVariant).where(CatalogVariant.user_id == user_id, CatalogVariant.product_id == product_id, CatalogVariant.is_archived.is_(False))) if measurement_snapshot(v) == size]
+                variants = list(self.db.scalars(select(CatalogVariant).where(
+                    CatalogVariant.user_id == user_id, CatalogVariant.product_id == product_id,
+                    CatalogVariant.is_archived.is_(False))))
+                current = next((v for v in variants if mapping and v.id == mapping.variant_id), None)
                 selected_id = edit.get('variant_id') or (mapping.variant_id if mapping else None)
-                linked = next((v for v in matches if v.id == selected_id), None)
-                if edit.get('variant_id') and linked is None:
-                    raise ValueError('Выбранная фасовка не соответствует размеру источника')
-                if len(matches) > 1 and not linked:
-                    raise ValueError('У этого размера несколько записей. Сначала уточните фасовку источника.')
-                variant = linked or (matches[0] if matches else None)
+                if (current and current.source_id) or (not current and (
+                        any(v.source_id for v in variants) or uses_source_servings(self.db, product, size))):
+                    if selected_id and (not current or selected_id != current.id):
+                        raise ValueError('Проверьте размер выбранного источника')
+                    variant = set_source_serving(self.db, product, offer, size, current)
+                else:
+                    matches = [v for v in variants if v.source_id is None and measurement_snapshot(v) == size]
+                    linked = next((v for v in matches if v.id == selected_id), None)
+                    if edit.get('variant_id') and linked is None:
+                        raise ValueError('Выбранная фасовка не соответствует размеру источника')
+                    if len(matches) > 1 and not linked:
+                        raise ValueError('У этого размера несколько записей. Сначала уточните фасовку источника.')
+                    variant = linked or (matches[0] if matches else None)
                 # Never rewrite measurements/codes of the previous package.
                 if variant is None:
                     variant = CatalogVariant(user_id=user_id, product_id=product_id, name=product.name[:160], is_archived=False, **size)

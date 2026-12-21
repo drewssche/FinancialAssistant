@@ -98,6 +98,7 @@
       const list=entries(row),kept=list.filter(e=>!e.from_catalog||e.from_receipt).map(e=>e.from_receipt?{...e,from_catalog:false}:e);list.splice(0,list.length,...kept);row.codes_loaded_entity=null;
     }
     row.catalog_name_touched=false;row.catalog_measurement_touched=false;row.catalog_edit_variant_id=null;
+    row.source_serving=Boolean(found.source_serving);
     row.site_selection=null;row.site_name='';row.site_preview=null;
     row.code_errors=[];row.variant_id=null;row.variant_snapshot=null;row.variant_options=null;row.variant_status='';row.brand_touched=false;
     for(const key of ['product_id','product_name','name','template_id','source_id','brand_id']) row[key]=found[key]??null;
@@ -466,7 +467,7 @@
     }
     function matchLine(container,entry,owner,found,error){
       const selected=found&&matchesSelection(found);
-      const staged=Boolean(entry.transfer), only=entry.receipt_only||(!owner?.archived&&entry.archive_only&&!staged);
+      const staged=Boolean(entry.transfer), only=entry.receipt_only||(!owner?.archived&&!owner?.other_source&&entry.archive_only&&!staged);
       const editable=!entry.from_catalog||entry.from_receipt;
       const canTransfer=allowTransfer&&editable&&row.name?.trim()&&owner?.product_id
         &&(owner.kind==='barcode'?owner.variant_id:owner.template_id)&&!selected;
@@ -485,8 +486,9 @@
         const detail=document.createElement('small');detail.textContent=label;main.append(detail);
       }
       if(owner?.archived)main.append(badge('Архив'));
+      if(owner?.other_source)main.append(badge('Другой источник'));
       if(staged)main.append(badge('К переносу','pending'));
-      else if(only||owner?.archived)main.append(badge('Только в чеке'));
+      else if(only||owner?.archived||owner?.other_source)main.append(badge('Только в чеке'));
       else if(found&&conflict(row,found))main.append(badge('Другая фасовка','pending'));
       else if(error)main.append(badge('Другой товар','pending'));
       else if(selected)main.append(badge('Совпадает','matched'));
@@ -529,7 +531,7 @@
             &&(!o.template_id||o.template_id===found.template_id));
           matchLine(slot,entry,owner,found,error);
         }
-        for(const owner of owners.filter(o=>o.archived))matchLine(slot,entry,owner,null,error);
+        for(const owner of owners.filter(o=>o.archived||o.other_source))matchLine(slot,entry,owner,null,error);
         if(!slot.childNodes.length){
           if(entry.receipt_only||entry.archive_only||entry.transfer||error)matchLine(slot,entry,error,null,error);
           else if(matchData?.unmatched?.includes(entry.code)&&!entry.from_catalog&&!validationError([entry],shop()))
@@ -570,7 +572,8 @@
         const autoSelect=allowAuto&&sameSelection&&data.auto_match&&items.length===1&&!conflict(row,items[0])&&!list.some(e=>e.receipt_only||e.transfer);
         for(const entry of list){
           const claims=owners.filter(o=>o.code===entry.code&&o.kind===entry.kind);
-          if(claims.some(o=>o.archived)&&!items.some(i=>i.matched_codes.includes(entry.code)&&i.matched_by.includes(entry.kind)))entry.archive_only=true;
+          if(claims.some(o=>o.archived||o.other_source)&&!items.some(i=>i.matched_codes.includes(entry.code)&&i.matched_by.includes(entry.kind)))entry.archive_only=true;
+          else if(claims.length)delete entry.archive_only;
         }
         const previous=row.code_errors?.length;
         updateConflicts(autoSelect);refreshCodes();

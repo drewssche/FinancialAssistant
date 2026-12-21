@@ -18,7 +18,7 @@
   function summary(value) {
     const sale = units[value.sale_unit] || "Размер не указан";
     return value.package_quantity && units[value.package_unit]
-      ? `${packageSize(value.package_quantity).replace('.', ',')} ${units[value.package_unit]} в упаковке` : sale;
+      ? `${packageSize(value.package_quantity).replace('.', ',')} ${units[value.package_unit]}${value.source_serving ? '' : ' в упаковке'}` : sale;
   }
   function priceLabel(value, discounted = false) {
     const unit = units[value.sale_unit] || 'ед.';
@@ -44,7 +44,7 @@
   }
   // One visible editor, backed by the existing three persisted fields.
   // Mounting is read-only: legacy units and frozen receipt snapshots are preserved.
-  function mount(container, controls, {unitDataset = 'saleUnit'} = {}) {
+  function mount(container, controls, {unitDataset = 'saleUnit', isServing = () => false} = {}) {
     if (!container || controls.some(control => !control)) return;
     container.querySelector('.measurement-editor')?.remove();
     controls.forEach(control => { control.closest('label').hidden = true; });
@@ -76,6 +76,9 @@
     window.App.icons.apply(clear,'close','Не указывать размер');
     clear.addEventListener('click',()=>{write({package_quantity:'',package_unit:''});sync();});size.append(clear);
     function sync() {
+      const label = isServing() ? 'Объём порции' : 'Размер одной упаковки';
+      size.querySelector('label span').textContent = label;
+      input.setAttribute('aria-label', label);
       const packed=['piece','pack'].includes(sale.value);
       size.hidden=!packed;
       input.disabled=!packed;

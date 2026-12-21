@@ -340,6 +340,7 @@
       for (const variant of variants) {
         if (!variant.codes.some(code => window.App.search.codeRank(code, query, true) < 2)) continue;
         const compatible = offers.filter(offer => (offer.barcodes || []).some(code => variant.codes.includes(code)));
+        if (variant.source_id && !compatible.some(o => Number(o.source_id) === Number(variant.source_id))) continue;
         for (const offer of compatible.length ? compatible : [null]) add(offer, variant, variant.codes, true);
       }
       for (const offer of offers) {
@@ -735,7 +736,7 @@
 
     function receiptProductSourcesLabel(item) {
       const sources = new Map();
-      const offers = item.matched_code && item.selected_offer ? [item.selected_offer] : item.product_id ? (item.offers || []) : [item];
+      const offers = (item.matched_code || item.selected_offer?.source_serving) && item.selected_offer ? [item.selected_offer] : item.product_id ? (item.offers || []) : [item];
       for (const offer of offers) {
         const name = normalizeReceiptName(offer.source_name || offer.shop_name || "");
         if (!name) continue;
@@ -758,6 +759,7 @@
             <span class="receipt-template-suggestion-name">${core.highlightText?.(item.name, query) || escHtml(item.name)}</span>
             <span class="receipt-template-suggestion-meta">
               ${item.brand_name ? `<span class="receipt-template-suggestion-brand">${renderReceiptBrandChip(item)}</span>` : ""}
+              ${item.selected_offer?.source_serving && item.selected_offer.package_quantity ? `<span>${escHtml(window.App.measurements.summary(item.selected_offer))}</span>` : ""}
               ${showPrices && price?.currency && Number(price.amount) > 0 ? `<span>${core.formatMoney(price.amount, {currency: price.currency})}</span>` : ""}
               <span class="receipt-template-suggestion-sources">${escHtml(receiptProductSourcesLabel(item))}</span>
               ${item.matched_code ? `<span>${core.highlightText?.(item.matched_code, query) || escHtml(item.matched_code)}</span>` : ""}

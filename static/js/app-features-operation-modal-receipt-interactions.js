@@ -99,6 +99,7 @@
       if (!rowItem.tags_touched && (Number(rowItem.product_id) !== Number(productId) || rowItem.tags_input == null)) rowItem.tags_input = product?.tags?.join(", ") ?? null;
       const offer = template.matched_code ? template.selected_offer
         : product ? (template.selected_offer || resolveOffer(product, rowItem)) : template;
+      rowItem.source_serving = Boolean(offer?.source_serving);
       if (Number(rowItem.product_id) !== Number(productId)) {
         rowItem.variant_id = null;
         rowItem.variant_snapshot = null;
@@ -501,7 +502,8 @@
       try {
         const data = await core.requestJson(`/api/v1/operations/catalog-products/${productId}/identity`, {headers: core.authHeaders()});
         if (!stillCurrent()) return;
-        item.variant_options = (data.variants || []).filter((v) => !v.is_archived);
+        item.variant_options = (data.variants || []).filter(v => !v.is_archived &&
+          (!v.source_id || Number(v.source_id) === Number(item.source_id)));
         // Refreshing choices must never silently replace an existing historical snapshot.
         item.variant_status = item.variant_options.length ? "" : "Других размеров нет — укажите размер ниже.";
       } catch (error) {
@@ -776,7 +778,7 @@
           const item = {shop_name: shop, price_touched: true, measurement_touched: false};
           applyReceiptTemplateToItem(item, template);
           const keys = ['name', 'template_id', 'product_id', 'product_name', 'product_image_id', 'item_image_id', 'source_id', 'source_image_id', 'brand_id', 'brand_name', 'brand_accent_color', 'brand_image_id', 'category_id', 'catalog_price', 'shop_name'];
-          return {...Object.fromEntries(keys.map(key => [key, item[key] ?? null])), ...window.App.measurements.snapshot(item), variant_id:item.variant_id||null};
+          return {...Object.fromEntries(keys.map(key => [key, item[key] ?? null])), ...window.App.measurements.snapshot(item), variant_id:item.variant_id||null, source_serving:item.source_serving};
         },
       },
       loadReceiptTemplateHints,

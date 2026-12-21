@@ -153,7 +153,9 @@ def _barcode_offers(user_id, q):
         .outerjoin(identity, and_(identity.template_id == offer.id, identity.user_id == user_id))
         .where(
             offer.user_id == user_id,
-            or_(identity.variant_id == variant.c.id, and_(identity.variant_id.is_(None), default_size)),
+            or_(variant.c.source_id.is_(None), variant.c.source_id == offer.source_id),
+            or_(identity.variant_id == variant.c.id, and_(
+                identity.variant_id.is_(None), variant.c.source_id.is_(None), default_size)),
         )
     )
 
@@ -202,7 +204,7 @@ def page_identifiers(db, *, user_id, products, offers):
         for variant, code in db.execute(stmt):
             if variant.id not in variants[variant.product_id]:
                 variants[variant.product_id][variant.id] = {
-                    "id": variant.id, **measurement_snapshot(variant), "codes": [],
+                    "id": variant.id, "source_id": variant.source_id, **measurement_snapshot(variant), "codes": [],
                 }
             variants[variant.product_id][variant.id]["codes"].append(code)
     mappings = {}
@@ -222,11 +224,11 @@ def page_identifiers(db, *, user_id, products, offers):
             sizes = [options[mapping.variant_id]] if mapping.variant_id in options else []
         elif product:
             size = measurement_snapshot(product)
-            sizes = [v for v in options.values() if all(v[k] == value for k, value in size.items())]
+            sizes = [v for v in options.values() if not v["source_id"] and all(v[k] == value for k, value in size.items())]
         else:
             sizes = []
         offer_codes[offer.id] = {
             "store_codes": [code for code in store_codes if code],
-            "barcodes": [code for v in sizes for code in v["codes"]],
+            "barcodes": [code for v in sizes if v["source_id"] in (None, offer.source_id) for code in v["codes"]],
         }
     return {pid: list(rows.values()) for pid, rows in variants.items()}, offer_codes

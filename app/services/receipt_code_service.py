@@ -61,7 +61,8 @@ class ReceiptCodeService:
         claims = []
         for mapping, offer, product in rows:
             variant = self.db.get(CatalogVariant, mapping.variant_id) if mapping.variant_id else None
-            if mapping.variant_id and (not variant or variant.user_id != user_id or variant.product_id != product.id):
+            if mapping.variant_id and (not variant or variant.user_id != user_id or variant.product_id != product.id
+                                       or variant.source_id not in (None, offer.source_id)):
                 continue
             claims.append((variant, offer, product))
         return claims
@@ -72,6 +73,7 @@ class ReceiptCodeService:
 
     def _owner(self, code, kind, variant, offer, product):
         return dict(code=code, kind=kind, product_id=product.id, product_name=product.name,
+                    source_id=variant.source_id if variant else None,
                     variant_id=variant.id if variant else None, variant_name=variant.name if variant else None,
                     template_id=offer.id if offer else None, archived=self._archived(variant, offer, product),
                     **measurement_snapshot(variant or product, json_safe=True))
@@ -112,11 +114,19 @@ class ReceiptCodeService:
                     if owner['archived']:
                         reserved.add(index)
                         continue
-                    if method == 'barcode' and source:
+                    if (variant and variant.source_id and (source_id or shop_name)
+                            and (not source or source.id != variant.source_id)):
+                        # Show the existing owner for explicit resolution, never
+                        # auto-select another location's serving on a receipt.
+                        owner['other_source'] = True
+                        reserved.add(index)
+                        continue
+                    if method == 'barcode' and (source or variant.source_id):
+                        offer_source_id = source.id if source else variant.source_id
                         offers = self.db.scalars(select(OperationItemTemplate).outerjoin(
                             CatalogOfferIdentity, CatalogOfferIdentity.template_id == OperationItemTemplate.id).where(
                             OperationItemTemplate.user_id == user_id, OperationItemTemplate.product_id == product.id,
-                            OperationItemTemplate.source_id == source.id, OperationItemTemplate.is_archived.is_(False),
+                            OperationItemTemplate.source_id == offer_source_id, OperationItemTemplate.is_archived.is_(False),
                             or_(CatalogOfferIdentity.variant_id.is_(None), CatalogOfferIdentity.variant_id == variant.id))).all()
                         pairs.extend((variant, match, product, method) for match in (offers or [None]))
                     else:
@@ -126,7 +136,8 @@ class ReceiptCodeService:
                 if key not in results:
                     variant_codes = list(self.db.scalars(select(CatalogVariantCode.code).where(CatalogVariantCode.user_id == user_id, CatalogVariantCode.variant_id == variant.id))) if variant else []
                     results[key] = dict(product_id=product.id, product_name=product.name, name=offer.name if offer else product.name,
-                        template_id=offer.id if offer else None, source_id=source.id if source else None,
+                        template_id=offer.id if offer else None, source_id=source.id if source else (offer.source_id if offer else None),
+                        source_serving=bool(variant and variant.source_id),
                         category_id=product.category_id, brand_id=product.brand_id, product_image_id=product.image_id,
                         variant_id=variant.id if variant else None,
                         variant_snapshot=dict(variant_id=variant.id, name=variant.name, codes=variant_codes) if variant else None,
@@ -262,14 +273,16 @@ class ReceiptCodeService:
         variant_id = item.get('variant_id') or (item.get('variant_snapshot') or {}).get('variant_id')
         if variant_id:
             variant = self.db.scalar(select(CatalogVariant).where(CatalogVariant.id == variant_id, CatalogVariant.product_id == product.id, CatalogVariant.user_id == user_id, CatalogVariant.is_archived.is_(False)))
-            if variant is None: raise ValueError('Выберите действующую фасовку перед добавлением кода')
+            if variant is None or variant.source_id not in (None, template.source_id):
+                raise ValueError('Выберите действующую фасовку этого источника перед добавлением кода')
         if codes:
             existing = self.db.scalars(select(CatalogVariantCode).where(CatalogVariantCode.user_id == user_id, CatalogVariantCode.gtin14.in_(codes))).all()
             ids = {c.variant_id for c in existing}
             incompatible = []
             for code in existing:
                 owner = self.db.scalar(select(CatalogVariant).where(CatalogVariant.id == code.variant_id, CatalogVariant.user_id == user_id))
-                if owner is None or owner.product_id != product.id or owner.is_archived or (variant and owner.id != variant.id):
+                if (owner is None or owner.product_id != product.id or owner.is_archived
+                        or owner.source_id not in (None, template.source_id) or (variant and owner.id != variant.id)):
                     incompatible.append(code)
             if incompatible or len(ids) > 1:
                 self._barcode_conflict(user_id=user_id, message='Штрихкод закреплён за другим товаром или фасовкой', codes=codes, existing=incompatible or existing)
@@ -281,7 +294,12 @@ class ReceiptCodeService:
                 self._barcode_conflict(user_id=user_id, message='Штрихкод относится к другой фасовке. Выберите найденный вариант.', codes=codes, existing=existing)
             if variant is None:
                 variants = self.db.scalars(select(CatalogVariant).where(CatalogVariant.user_id == user_id, CatalogVariant.product_id == product.id, CatalogVariant.is_archived.is_(False))).all()
-                matches = [v for v in variants if normalize_measurement(measurement_snapshot(v)) == measurement]
+                matches = [v for v in variants if v.source_id in (None, template.source_id)
+                           and normalize_measurement(v) == measurement]
+                mapping = self.db.get(CatalogOfferIdentity, template.id)
+                linked = next((v for v in matches if mapping and v.id == mapping.variant_id), None)
+                if linked:
+                    matches = [linked]
                 if len(matches) > 1: raise ValueError('У товара несколько одинаковых фасовок. Выберите нужную для штрихкода.')
                 variant = matches[0] if matches else CatalogVariant(user_id=user_id,product_id=product.id,name=product.name[:160],**measurement)
                 if not matches: self.db.add(variant); self.db.flush()
