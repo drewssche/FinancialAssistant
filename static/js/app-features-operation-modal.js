@@ -627,6 +627,7 @@
     window.App.getRuntimeModule?.("debt-movement-editor")?.reset();
     await ensureCategoryCatalogReady("edit");
     state.editOperationId = item.id;
+    document.getElementById("editOperationNumber").innerHTML = core.renderOperationNumber(item.id);
     state.editReceiptCurrency = item.receipt_currency || "";
     window.App.receiptLineDebts.rememberSplit(item);
     window.App.getRuntimeModule?.("receipt-scan")?.editOperation?.(item);
@@ -696,6 +697,7 @@
     window.App.getRuntimeModule?.("debt-movement-editor")?.reset();
     window.App.getRuntimeModule?.("finance-calculator")?.closeIfAttachedToModal?.(el.editModal);
     state.editOperationId = null;
+    document.getElementById("editOperationNumber").replaceChildren();
     state.editReceiptCurrency = "";
     setEditModalActivity(null, null);
     if (el.editModalReceiptBtn) {

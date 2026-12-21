@@ -17,13 +17,72 @@
 #operationsSection .receipt-search-preview { white-space: normal; overflow-wrap: anywhere; }
 #operationsSection button[data-search-all-dates] { margin-block: 4px; }
 @media (pointer: coarse) {
-  #operationsSection tr[data-receipt-search] button[data-receipt-view-id] { min-height: 44px; }
+  #operationsSection tr[data-receipt-search] button[data-receipt-view-id] { min-height: 46px; }
 }
 #operationsSection > .panel > .panel-head:has(#operationsActiveFilters.hidden) { display: none; }
 .record-icon-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
 #operationsSection .record-icon-actions { min-width: 138px; }
 #operationsSection .table-kebab-cell { width: auto; }
 #operationsSection .operations-table td { vertical-align: middle; }
+.operation-date-number {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 26px;
+  white-space: nowrap;
+}
+button.operation-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: .8125rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.operation-date-number .operation-number { margin-inline-start: -4px; }
+.operation-number .action-icon { width: 14px; height: 14px; }
+.operation-number-value { user-select: text; -webkit-user-select: text; }
+button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); background: var(--surface-active); }
+.operation-edit-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.operation-edit-heading #editTitle { flex: 0 1 auto; margin: 0; }
+#editOperationNumber:empty { display: none; }
+#editOperationNumber .operation-number, #operationReceiptMeta .operation-number {
+  min-height: 30px;
+  padding-inline: 8px;
+  font-weight: 600;
+  color: var(--text-link);
+  background: var(--surface-active);
+}
+#operationReceiptMeta .operation-number { margin-inline-end: 8px; }
+#operationReceiptModal .panel-head.row.between {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: space-between;
+}
+#operationReceiptModal .panel-head h3 { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  #operationsSection .operations-table td[data-label]:not(.select-col, .mobile-actions-cell, .mobile-note-cell) {
+    grid-template-columns: minmax(64px, .8fr) minmax(min(155px, 66%), 1fr);
+  }
+  #operationsSection .operations-table td:has(> .operation-date-number) { align-items: center; }
+  .operation-date-number { flex-flow: row wrap; align-items: center; gap: 0 6px; }
+  .operation-date-number .operation-number { min-height: 32px; margin: 0; }
+  .operation-edit-heading { gap: 6px; }
+}
 #operationsSection .operations-table th:last-child { min-width: 146px; }
 #operationsSection .operations-table .category-chip-list { max-width: 100%; }
 #operationsSection .operations-table .category-chip-text { white-space: normal; }

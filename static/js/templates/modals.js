@@ -370,7 +370,10 @@
     <div id="editModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
       <div class="modal-card operation-modal-card">
         <div class="panel-head row between">
-          <h3 id="editTitle">Редактировать операцию</h3>
+          <div class="operation-edit-heading">
+            <h3 id="editTitle">Редактировать операцию</h3>
+            <span id="editOperationNumber"></span>
+          </div>
           <div class="modal-head-actions">
             <button id="editModalReceiptBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Позиции" aria-label="Открыть позиции чека">
               <svg class="modal-action-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

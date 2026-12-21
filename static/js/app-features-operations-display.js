@@ -71,7 +71,8 @@
           : item.currency && item.base_currency && item.currency !== item.base_currency
           ? `${core.formatMoney(item.original_amount || item.amount, { currency: item.currency })} · ≈ ${core.formatMoney(item.amount, { currency: item.base_currency })}`
           : core.formatMoney(item.amount, { currency: item.base_currency || item.currency || undefined });
-        el.operationReceiptMeta.innerHTML = core.highlightText(`${core.formatDateRu(item.operation_date)} · ${money}${commonShop ? ` · ${commonShop}` : ""}${note}`, query);
+        const number = core.renderOperationNumber(options.operationId ?? item.id);
+        el.operationReceiptMeta.innerHTML = number + core.highlightText(`${core.formatDateRu(item.operation_date)} · ${money}${commonShop ? ` · ${commonShop}` : ""}${note}`, query);
       }
       el.operationReceiptItems.innerHTML = item.receipt_items.map((row) => {
         const qty = Number(row.quantity || 0);

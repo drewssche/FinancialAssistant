@@ -47,6 +47,28 @@
   function bindOperationsFeatureHandlers(getOperationsObserver, setOperationsObserver) {
     let filterDebounceId = null;
 
+    async function copyOperationNumber(event) {
+      const button = event.target.closest("button[data-copy-operation-id]");
+      if (!button) return;
+      const id = button.dataset.copyOperationId;
+      try {
+        await navigator.clipboard.writeText(id);
+        core.notify(`Номер операции №${id} скопирован`, { type: "success", durationMs: 1600 });
+      } catch {
+        // WebViews can deny clipboard access. Leave the digits ready for manual copying.
+        if (!button.isConnected) return;
+        const range = document.createRange();
+        range.selectNodeContents(button.querySelector(".operation-number-value"));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        core.notify(`Скопируйте выделенный номер операции №${id}`, { type: "info" });
+      }
+    }
+    for (const container of [el.operationsBody, el.editModal, el.operationReceiptMeta]) {
+      container?.addEventListener("click", copyOperationNumber);
+    }
+
     function editOperation(operationId, item) {
       // List rows omit debt shares. Fetch the receipt with its current edit version.
       if (item?.id && !item.receipt_items?.length) {

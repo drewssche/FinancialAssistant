@@ -530,6 +530,7 @@ def test_debt_movement_opens_and_saves_in_operations_even_when_debt_is_hidden(
     page.click("#closeEditModalBtn")
     # The direct edit action must use the same movement editor, not the whole debt.
     issuance = page.locator('#operationsBody [data-money-flow-row-id="debt-issuance:9101"]')
+    expect(issuance.locator("[data-copy-operation-id]")).to_have_count(0)
     page.locator('button[data-open-source-kind="debt"][data-money-flow-id="debt-issuance:9101"]').click()
     expect(page.locator("#editDebtMovementContext")).to_have_text("Я дал в долг · Иван")
     expect(page.locator("#editAmount")).to_have_value("100.00")
@@ -541,6 +542,67 @@ def test_debt_movement_opens_and_saves_in_operations_even_when_debt_is_hidden(
     expect(page.locator("#editCurrency")).to_be_enabled()
     expect(page.locator("#editOperationModeSwitch")).to_be_visible()
     expect(page.locator("#editAmount")).to_have_value("70.00")
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("page_with_money_flow_api_mock", ["desktop", "phone"], indirect=True)
+def test_operation_number_in_journal_receipt_and_editor(static_server_url, page_with_money_flow_api_mock):
+    page = page_with_money_flow_api_mock
+    expect = sync_api.expect
+    page.add_init_script("""
+        window.copies = [];
+        Object.defineProperty(navigator, 'clipboard', {value: {
+          writeText: async id => { window.copies.push(id); }
+        }});
+    """)
+    _open_app(page, static_server_url)
+    page.evaluate("window.App.actions.switchSection('operations')")
+    row = page.locator('#operationsBody [data-money-flow-row-id="operation:1"]')
+    number = row.locator('[data-copy-operation-id]')
+    expect(number).to_have_text("№1")
+    expect(page.locator('#operationsBody [data-money-flow-source]:not([data-money-flow-source="operation"]) [data-copy-operation-id]')).to_have_count(0)
+    number.locator("svg").click()
+    expect(page.locator("#editModal")).to_be_hidden()
+    expect(page.locator("#operationReceiptModal")).to_be_hidden()
+    assert page.evaluate("window.copies") == ["1"]
+    row.locator('[data-receipt-view-id="1"]').click()
+    receipt_number = page.locator('#operationReceiptMeta [data-copy-operation-id="1"]')
+    expect(receipt_number).to_be_visible()
+    receipt_number.press("Enter")
+    page.locator("#closeOperationReceiptModalBtn").click()
+    row.locator('[data-open-source-kind="operation"]').click()
+    edit_number = page.locator('#editModal [data-copy-operation-id="1"]')
+    expect(edit_number).to_be_visible()
+    edit_number.click()
+    assert page.evaluate("window.copies") == ["1", "1", "1"]
+    expect(page.locator("#editModal")).to_be_visible()
+    assert page.locator("#editModal .panel-head").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.locator("#closeEditModalBtn").click()
+    page.locator('#operationsBody [data-money-flow-row-id="debt-repayment:9102"]').click()
+    expect(page.locator("#editDebtMovementContext")).to_be_visible()
+    expect(page.locator("#editModal [data-copy-operation-id]")).to_have_count(0)
+
+
+@pytest.mark.e2e
+def test_denied_clipboard_selects_only_the_operation_id(static_server_url, page_with_money_flow_api_mock):
+    page = page_with_money_flow_api_mock
+    _open_app(page, static_server_url)
+    page.evaluate("window.App.actions.switchSection('operations')")
+    page.wait_for_selector('#operationsBody [data-money-flow-source="operation"]')
+    page.evaluate("""() => {
+        Object.defineProperty(navigator, 'clipboard', {value: {
+          writeText: async () => { throw new Error('denied'); }
+        }});
+        const item = {id: 3591, operation_date: "2026-12-15", kind: "expense", amount: 15.08};
+        const core = window.App.core;
+        document.querySelector('#operationsBody').replaceChildren(
+          core.createOperationRow(item), core.createOperationRow(item, {preview: true}));
+    }""")
+    button = page.locator("#operationsBody [data-copy-operation-id]")
+    sync_api.expect(button).to_have_count(1)
+    button.click()
+    page.wait_for_function("getSelection().toString() === '3591'")
+    sync_api.expect(page.locator("#editModal")).to_be_hidden()
 
 
 @pytest.mark.e2e
@@ -1056,7 +1118,8 @@ def test_compact_debt_movement_date_is_readable_and_controls_fit(static_server_u
     page.evaluate("window.App.getRuntimeModule('debt-movement-editor').open(9001,'debt-repayment:9102')")
     sync_api.expect(page.locator('#editModal')).to_be_visible()
     page.locator('#editDate').fill('2026-10-25')
-    date=page.locator('#editDate');date_box=date.bounding_box()
+    date = page.locator('#editDate')
+    date_box = date.bounding_box()
     assert date.evaluate('''n=>{
       const s=getComputedStyle(n),c=document.createElement('canvas').getContext('2d');c.font=s.font;
       return n.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)>=c.measureText('25.10.2026').width+12;
@@ -1064,7 +1127,8 @@ def test_compact_debt_movement_date_is_readable_and_controls_fit(static_server_u
     amount=page.locator('#editAmountCompound').bounding_box()
     assert amount['y']>=date_box['y']+date_box['height']+4
     for button in page.locator('#editDateField button').all():
-        if not button.is_visible():continue
+        if not button.is_visible():
+            continue
         b=button.bounding_box()
         assert b['x']>=date_box['x']+4 and b['x']+b['width']<=date_box['x']+date_box['width']-4
         assert b['y']>=date_box['y']+3 and b['y']+b['height']<=date_box['y']+date_box['height']-3

@@ -404,6 +404,21 @@
     return `<div class="operation-comment">${[note, thread, tags, receiptPreview].filter(Boolean).join(" ")}</div>`;
   }
 
+  function renderOperationNumber(id) {
+    const number = Number(id);
+    if (!Number.isSafeInteger(number) || number <= 0) return "";
+    return `<button type="button" class="operation-number" data-copy-operation-id="${number}"
+      title="Скопировать номер операции" aria-label="Скопировать номер операции №${number}">
+      <span>№<span class="operation-number-value">${number}</span></span>${window.App.icons.svg("copy")}
+    </button>`;
+  }
+
+  function renderOperationDate(date, id) {
+    const dateText = core.formatDateRu(date);
+    const number = renderOperationNumber(id);
+    return number ? `<span class="operation-date-number"><span>${dateText}</span>${number}</span>` : dateText;
+  }
+
   function createOperationRow(item, options = {}) {
     const preview = options.preview === true;
     const compact = options.compact === true;
@@ -433,7 +448,7 @@
         : "";
       row.innerHTML = `
         ${selectCell}
-        <td data-label="Дата">${core.formatDateRu(item.operation_date)}</td>
+        <td data-label="Дата">${renderOperationDate(item.operation_date, item.id)}</td>
         <td data-label="Тип"><span class="kind-pill kind-pill-${kindClass}">${highlightText(kindText, searchQuery)}</span></td>
         <td data-label="Категория">${categoryCellHtml}</td>
         <td data-label="Сумма">${formatOperationAmountHtml(item, kindClass)}</td>
@@ -478,7 +493,7 @@
     `;
     row.innerHTML = `
       ${selectCell}
-      <td data-label="Дата">${core.formatDateRu(item.operation_date)}</td>
+      <td data-label="Дата">${renderOperationDate(item.operation_date, item.id)}</td>
       <td data-label="Тип"><span class="kind-pill kind-pill-${kindClass}">${highlightText(kindText, searchQuery)}</span></td>
       <td data-label="Категория">${contextChipsHtml ? `<div class="operation-category-stack">${categoryHtml}${contextChipsHtml}</div>` : categoryHtml}</td>
       <td data-label="Чек" class="operation-receipt-chip-cell">${receiptCellHtml}</td>
@@ -611,7 +626,7 @@
       row.classList.add(`money-flow-row-fx-${String(item?.trade_side || "buy") === "sell" ? "sell" : "buy"}`);
     }
     row.innerHTML = `
-      <td data-label="Дата">${core.formatDateRu(item.event_date)}</td>
+      <td data-label="Дата">${renderOperationDate(item.event_date, sourceKind === "operation" ? item.source_id : null)}</td>
       <td data-label="Тип"><span class="kind-pill kind-pill-${kindClass}">${highlightText(directionLabel, searchQuery)}</span></td>
       <td data-label="Контекст">${categoryCellHtml}</td>
       <td data-label="Источник">${sourceCellHtml}</td>
@@ -680,6 +695,7 @@
     getReceiptDiscountSummary,
     renderMetaChip,
     renderInlineKebabMenu,
+    renderOperationNumber,
     createOperationRow,
     createMoneyFlowRow,
     debtUi: {
