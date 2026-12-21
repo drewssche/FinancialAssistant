@@ -14,7 +14,9 @@
 #debtHistoryCounterparty { min-width: 0; overflow-wrap: anywhere; }
 @media (min-width: 1181px) {
   #createDebtFields #debtStartDateField,
-  #createDebtFields #debtDueField { grid-column: span 4; }
+  #createDebtFields #createDebtDirectionSwitch,
+  #createDebtFields #debtPrincipalCompound,
+  #createDebtFields #debtDueField { grid-column: span 6; }
 }
 @media (max-width: 640px) {
   :is(#appShell, .modal) button.btn.btn-icon:not([hidden]) {

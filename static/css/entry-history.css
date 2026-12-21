@@ -1,0 +1,94 @@
+.op-source-marks {
+  display: inline-flex; align-items: center; flex: 0 0 auto; isolation: isolate;
+  vertical-align: middle; max-width: 100%; --mark-size: 30px;
+}
+.op-source-marks .op-source-mark {
+  width: var(--mark-size); height: var(--mark-size); min-width: var(--mark-size); flex: none;
+  display: inline-grid; place-items: center; border-radius: 50%; background: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface); overflow: hidden;
+  font-size: .72rem; font-weight: 750; letter-spacing: -.04em; color: white;
+}
+.op-source-mark + .op-source-mark { margin-inline-start: calc(var(--mark-size) * -.18); }
+.op-source-mark:not(:last-child) { padding-inline-end: 3px; }
+.op-source-mark:has(svg, img) { padding: 0; }
+.op-source-mark > svg { width: 100%; height: 100%; }
+.op-source-marks .op-source-mark.catalog-media-thumb {
+  background: #fff; color: #445571; border: 1px solid #93a5c044;
+}
+.op-source-mark.catalog-media-thumb:only-child { border-radius: 32%; }
+.op-source-mark.catalog-media-thumb img { padding: 2px; border-radius: inherit; }
+.op-source-marks .op-mark-default, .op-source-marks .op-mark-more { color: var(--text); background: var(--surface-2); border: 1px solid var(--border); }
+.op-source-marks .op-mark-steam { background: linear-gradient(#101b30, #12395a 58%, #148dc0); }
+.op-source-marks .op-mark-openai { background: #10211f; }
+.op-source-marks .op-mark-ggsel { background: #6544d5; }
+.op-source-marks .op-mark-wb { background: linear-gradient(135deg,#c218a5,#6f24d3); }
+.op-source-marks .op-mark-ozon { background: #075cff; }
+.op-source-marks .op-mark-green { background: #08764a; }
+.op-source-marks .op-mark-vek { background: #cd146c; }
+.op-source-marks .op-mark-korona { background: #bb1a2e; }
+.op-source-marks .op-mark-euroopt { background: #437e14; }
+.op-source-marks .op-mark-mayak { background: #005288; }
+.op-source-marks .op-mark-wine { background: #861c46; }
+.op-source-heading { display: flex; flex: none; align-items: center; }
+.op-source-heading[hidden], .entry-history[hidden] { display: none !important; }
+.op-source-heading .op-source-marks { --mark-size: 37px; }
+.op-source-heading .op-source-mark { font-size: .9rem; }
+.op-source-heading:not([hidden]) + h3 { margin-inline-end: auto; min-width: 0; overflow-wrap: anywhere; }
+.operation-editor .panel-head:has(.op-source-heading:not([hidden])) { flex-wrap: nowrap; }
+.entry-history {
+  container-type: inline-size;
+  --past-tint: color-mix(in srgb, #4089ff 6%, var(--surface));
+  --past-edge: color-mix(in srgb, #4089ff 12%, var(--border));
+  --past-fg: color-mix(in srgb, #4089ff 45%, var(--text));
+  grid-column: 1 / -1; min-width: 0; max-width: 100%; align-self: start;
+  border: 1px solid var(--past-edge); background: var(--past-tint); border-radius: 11px;
+  color: var(--text); font-size: .81rem; line-height: 1.45; overflow-wrap: anywhere;
+}
+.entry-history button[data-past] {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; width: 100%;
+  margin: 0; min-width: 0; height: auto; min-height: 40px; padding: 8px 12px; border: 0;
+  background: transparent; color: inherit; font: inherit; text-align: start;
+  white-space: normal; cursor: pointer; border-radius: 9px; box-shadow: none;
+}
+.entry-history button[data-past]:hover { color: var(--past-fg); background: color-mix(in srgb, var(--past-fg) 6%, transparent); }
+.entry-history button[data-past]:focus-visible { outline: 2px solid var(--past-fg); outline-offset: -2px; }
+.entry-history button.entry-history-toggle { min-height: 44px; flex-wrap: nowrap; color: var(--past-fg); }
+.entry-history-toggle > svg { height: 17px; width: 17px; flex: none; }
+.entry-history button[data-past] > span { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 0 10px; flex-wrap: wrap; }
+.entry-history small, .entry-history-event > button span { color: var(--muted); font-size: .78rem; }
+.entry-history strong { color: var(--text); font-weight: 650; max-width: 45%; text-align: end; }
+.entry-history i { display: inline-block; width: 6px; height: 6px; flex: none; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg); margin-inline-end: 2px; }
+.entry-history [aria-expanded="true"] > i { transform: rotate(225deg); }
+.entry-history-event { border-top: 1px solid var(--past-edge); }
+.entry-history-event b { max-width: 48%; }
+.entry-history-info { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; padding: 0 12px 12px; }
+.entry-history-info:not(:has(> *)) { display: none; }
+.entry-history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.entry-history-info > .entry-history-actions:not(:first-child) { margin-top: 4px; }
+.entry-history > .entry-history-actions { justify-content: space-between; padding: 0 12px 10px; }
+.entry-history button.entry-history-action {
+  width: auto; min-height: 36px; padding: 6px 10px; gap: 6px; justify-content: center;
+  border: 1px solid var(--past-edge); background: var(--surface);
+  font-weight: 600; color: var(--past-fg); font-size: .78rem; text-align: center;
+}
+.entry-history-action svg { width: 16px; height: 16px; }
+.entry-history button.entry-history-action:hover { border-color: var(--past-fg); }
+@container (max-width: 385px) {
+  .entry-history button[data-past] { padding-inline: 10px; gap: 6px; }
+  .entry-history-toggle > span { flex-direction: column; }
+  .entry-history-info { padding: 0 10px 10px; }
+  .entry-history button.entry-history-action { padding-inline: 7px; font-size: .75rem; }
+  .entry-history-action svg { display: none; }
+  .entry-history-info .entry-history-action { flex: 1 1 auto; }
+}
+@media (max-width: 580px) {
+  :is(#createModal, #editModal).operation-editor .panel-head.row:has(.op-source-heading:not([hidden])) { flex-wrap: wrap; gap: 6px; }
+  .op-source-heading .op-source-marks { --mark-size: 30px; }
+  .op-source-heading:not([hidden]) + h3 { flex: 1 1 100px; }
+  .op-source-heading:not([hidden]) ~ .modal-head-actions { margin-inline-start: auto; }
+  .entry-history button[data-past] { min-height: 44px; }
+  .entry-history button.entry-history-action { min-height: 42px; }
+}
+@media (max-width: 380px) {
+  .entry-history-toggle > svg { display: none; }
+}

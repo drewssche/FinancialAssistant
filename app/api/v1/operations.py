@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_id
 from app.db.session import get_db
+from app.schemas.entry_history import EntryHistoryQuery, EntryHistoryRow
+from app.services.entry_history import recent_entries
 from app.schemas.operation import (
     CatalogImageFraming,
     CatalogProductCreate,
@@ -163,6 +165,17 @@ def list_operations(
 
     CardTimeline(db, user_id).add_counts("operation", items)
     return OperationListOut(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.post("/entry-history", response_model=list[EntryHistoryRow])
+def entry_history(
+    payload: EntryHistoryQuery,
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return recent_entries(db, user_id, payload)
 
 
 @router.get("/money-flow", response_model=MoneyFlowListOut)

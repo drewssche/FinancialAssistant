@@ -221,6 +221,7 @@
     }
     modal.classList.toggle('has-entry-format', regular);
     view.simpleForm(simple, regular, view, reset);
+    window.App.entryHistory.editor(mode);
   }
   desktop.addEventListener('change', () => {
     for (const mode of layouts.keys()) {

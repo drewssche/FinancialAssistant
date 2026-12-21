@@ -33,6 +33,8 @@
     "/static/js/app-inline-refresh-state.js",
     "/static/js/app-loading-skeletons.js",
     "/static/js/app-renderers.js",
+    "/static/js/app-operation-sources.js",
+    "/static/js/app-entry-history.js",
     "/static/js/app-finance-calculator.js",
     "/static/js/app-picker-utils.js",
     "/static/js/app-tag-picker.js",

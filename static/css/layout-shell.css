@@ -521,6 +521,7 @@
 .fx-policy-field,
 .fx-policy-bank-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
   min-width: 0;
 }
@@ -528,6 +529,11 @@
 .fx-policy-bank-fields {
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--space-3);
+}
+
+/* The single-amount editor stays narrow even on a desktop. */
+.is-simple-operation .fx-policy-bank-fields {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .fx-policy-segmented,

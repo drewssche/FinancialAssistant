@@ -218,6 +218,7 @@
     }
 
     function updateCreatePreview() {
+      window.App.entryHistory.editor("create");
       el.createPreviewBody.innerHTML = "";
       if (el.createPlanPreviewCard) {
         el.createPlanPreviewCard.classList.add("hidden");
@@ -396,6 +397,7 @@
     }
 
     function updateEditPreview() {
+      window.App.entryHistory.editor("edit");
       if (state.editDebtMovement) return;
       if (!el.editPreviewBody) {
         return;

@@ -1,5 +1,5 @@
 @import url("/static/css/tokens.css?v=20261221-daylight");
-@import url("/static/css/layout-shell.css?v=20261221-daylight");
+@import url("/static/css/layout-shell.css?v=20261221-history");
 @import url("/static/css/layout-forms.css?v=20261221-daylight");
 @import url("/static/css/layout-debts.css?v=20261221-daylight");
 @import url("/static/css/layout-receipts.css?v=20261221-daylight");
@@ -25,7 +25,7 @@
 @import url("/static/css/responsive-sm-tables.css?v=20261221-daylight");
 @import url("/static/css/responsive-sm-core.css?v=20261221-daylight");
 @import url("/static/css/responsive-sm-modals.css?v=20261221-daylight");
-@import url("/static/css/operation-editor.css?v=20261221-daylight");
+@import url("/static/css/operation-editor.css?v=20261221-history");
 @import url("/static/css/catalog-compact.css?v=20261221-daylight");
 @import url("/static/css/daily-lists.css?v=20261221-daylight");
 @import url("/static/css/work-compact.css?v=20261221-daylight");
@@ -33,11 +33,12 @@
 @import url("./css/directories-settings.css?v=20261027-merge-measurements");
 @import url("./css/kpi-cards.css?v=20261221-daylight");
 @import url("./css/secondary-editors.css?v=20261118-purchase-entry");
-@import url("./css/ui-final-audit.css?v=20261014-audit1");
+@import url("./css/ui-final-audit.css?v=20261221-history");
 @import url("./css/ui-simplification.css?v=20261221-daylight");
 @import url("/static/css/receipt-scan.css?v=20261221-daylight");
 @import url("/static/css/ui-consistency.css?v=20261221-daylight");
 @import url("/static/css/receipt-debts.css?v=20261221-daylight");
+@import url("/static/css/entry-history.css?v=20261221-history");
 /* Work timesheet */
 .work-section-head { gap: 16px; align-items: flex-start; }
 .work-month-control { display: flex; align-items: center; gap: 10px; }

@@ -418,7 +418,8 @@
     const categories = Array.isArray(options.categories) && options.categories.length
       ? options.categories
       : (category?.name ? [category] : []);
-    const categoryHtml = renderCategoryChipList(categories, searchQuery, preview ? {} : { maxVisible: 3 });
+    const sourceMarks = window.App.operationSources?.render(item.receipt_items, categories[0]) || "";
+    const categoryHtml = sourceMarks + renderCategoryChipList(categories, searchQuery, preview ? {} : { maxVisible: 3 });
     const contextChipsHtml = renderOperationContextChips(item);
     const categoryCellHtml = contextChipsHtml
       ? `<div class="operation-category-stack">${categoryHtml}${contextChipsHtml}</div>`
@@ -574,6 +575,7 @@
         : `<div class="money-flow-context">${contextTitleHtml}${contextSubtitleHtml}</div>`;
     const sourceCellHtml = `
       <div class="operation-category-stack money-flow-source-stack">
+        ${sourceKind === "operation" ? window.App.operationSources?.render(item.receipt_items, categoryMeta) || "" : ""}
         ${eventChips.join("")}
       </div>
     `;

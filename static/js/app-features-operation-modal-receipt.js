@@ -649,6 +649,9 @@
         .replaceAll("'", "&#39;");
       ctx.listNode.innerHTML = rows.map((item, idx) => {
         const total = receiptLineTotal(item);
+        const nameHint = /^ggsell?$/i.test(item.shop_name || "")
+          ? "Пополнение Steam · продавец"
+          : "Название, штрихкод или артикул";
         const foreignPrice = referenceHint(item, mode);
         const isLast = idx === rows.length - 1;
         const removeHidden = isLast && isReceiptRowEmpty(item);
@@ -727,7 +730,7 @@
               <div class="receipt-name-cell ${namePickerOpen ? "has-open-popover" : ""}">
                 <div class="receipt-name-field-wrap">
                   ${item.product_id ? `<button class="receipt-linked-thumb" type="button" data-open-receipt-product-card="${Number(item.product_id)}" title="Открыть карточку товара" aria-label="Открыть карточку ${esc(item.name || "товара")}">${linkedItemThumb}</button>` : (item.template_id ? `<button class="receipt-linked-thumb" type="button" data-open-receipt-template-card="${Number(item.template_id)}" title="Открыть карточку позиции" aria-label="Открыть карточку ${esc(item.name || "позиции")}">${linkedItemThumb}</button>` : "")}
-                  <textarea class="receipt-name-input" rows="1" data-receipt-field="name" placeholder="Название, штрихкод или артикул" title="${esc(item.name || "Позиция")}" aria-label="Название позиции">${esc(item.name)}</textarea>
+                  <textarea class="receipt-name-input" rows="1" data-receipt-field="name" placeholder="${nameHint}" title="${esc(item.name || "Позиция")}" aria-label="Название позиции">${esc(item.name)}</textarea>
                   ${item.product_id ? `<button class="receipt-template-card-btn" type="button" data-open-receipt-product-card="${Number(item.product_id)}" title="Открыть карточку товара" aria-label="Открыть карточку товара">↗</button>` : (item.template_id ? `<button class="receipt-template-card-btn" type="button" data-open-receipt-template-card="${Number(item.template_id)}" title="Открыть карточку позиции" aria-label="Открыть карточку позиции">↗</button>` : "")}
                 </div>
                 <span class="receipt-new-badge ${item.name && !item.template_id ? "" : "hidden"}">${item.product_id ? "Новое предложение" : "Новая позиция"}</span>
@@ -818,6 +821,7 @@
       if (store && document.activeElement !== store) store.value = rows[0]?.shop_name || '';
       refreshDebtButtons(mode, ctx, getReceiptCurrency(mode), getReceiptTotal(mode));
       priceHints?.refresh(mode);
+      window.App.entryHistory.editor(mode);
     }
 
     document.addEventListener('change', event => {
@@ -904,6 +908,7 @@
 
     function renderReceiptSummary(mode = "create", options = {}) {
       priceHints?.refresh(mode);
+      window.App.entryHistory.editor(mode);
       const resolvedMode = mode === "edit" ? "edit" : "create";
       const ctx = getReceiptContext(resolvedMode);
       if (!ctx.totalNode || !ctx.diffNode) {

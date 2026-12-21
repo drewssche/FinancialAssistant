@@ -456,6 +456,7 @@
       el.ontoggle = () => {
         if (!el.isConnected) return;
         expandedRows.set(row, el.open);
+        window.App.entryHistory.scan(el, row, context);
         if (el.open) el.querySelector('.scan-codes-host').resumeBarcodePreview?.();
       };
       const name=el.querySelector('[data-scan-field=name]'), list=el.querySelector('.scan-catalog-list'), match=el.querySelector('.scan-match');
@@ -745,6 +746,7 @@
       const row=draft.rows[index],calculation=el.querySelector('.scan-row-calculation');
       const gross=parser.rowSubtotal(row);
       updateRowSummary(el, row, index, currency, messages.length, gross);
+      if (el.open) window.App.entryHistory.scan(el, row, context);
       const applyPrice=el.querySelector('.scan-apply-catalog-price');
       if(applyPrice){
         applyPrice.disabled=Boolean(applyPrice.dataset.catalogCurrency&&applyPrice.dataset.catalogCurrency!==node('scanCurrency').value);
