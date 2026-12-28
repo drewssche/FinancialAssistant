@@ -137,12 +137,8 @@ class ReceiptSplitService:
                 return candidates[0]
         raise SplitConflict("Нельзя однозначно сопоставить старые доли с позициями чека")
 
-    @classmethod
-    def personal_lines(
-        cls, db: Session, user_id: int, receipts: dict[int, list[OperationReceiptItem]],
-    ) -> dict[int, list[tuple[OperationReceiptItem | None, Decimal]]]:
-        """Personal amounts in receipt currency for shared receipts, including settled ones."""
-        ids = [key for key, rows in receipts.items() if rows]
+    @staticmethod
+    def _shares_by_receipt(db: Session, user_id: int, ids: list[int]):
         if not ids:
             return {}
         links = defaultdict(list)
@@ -152,7 +148,28 @@ class ReceiptSplitService:
             .where(Debt.user_id == user_id, DebtIssuance.receipt_operation_id.in_(ids))
         ):
             links[link.receipt_operation_id].append(link)
+        return links
 
+    @classmethod
+    def personal_lines(
+        cls, db: Session, user_id: int, receipts: dict[int, list[OperationReceiptItem]],
+    ) -> dict[int, list[tuple[OperationReceiptItem | None, Decimal]]]:
+        """Personal amounts in receipt currency for shared receipts, including settled ones."""
+        ids = [key for key, rows in receipts.items() if rows]
+        return cls._personal_lines(receipts, cls._shares_by_receipt(db, user_id, ids))
+
+    @classmethod
+    def shared_expenses(cls, db: Session, user_id: int, operation_ids: list[int]):
+        """Load only linked receipts, keeping the full line order for saved split indices."""
+        links = cls._shares_by_receipt(db, user_id, operation_ids)
+        receipts = OperationRepository(db).list_receipt_items_for_operations(
+            user_id=user_id, operation_ids=list(links),
+        )
+        paid_by_other = {key for key, shares in links.items() if any(s.direction == "borrow" for s in shares)}
+        return cls._personal_lines(receipts, links), paid_by_other
+
+    @classmethod
+    def _personal_lines(cls, receipts, links):
         result = {}
         for operation_id, shares in links.items():
             rows = receipts[operation_id]

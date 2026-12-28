@@ -1,6 +1,13 @@
 from decimal import Decimal
 
-from tests.api.test_plans_api import client
+import pytest
+
+from tests.api.test_operations_api import _client_lifecycle
+
+
+@pytest.fixture
+def client():
+    yield from _client_lifecycle()
 
 
 def test_suggestions_include_unique_personal_tags_across_sources(client):
@@ -50,7 +57,9 @@ def test_tagged_plan_confirmation_and_mixed_receipt_totals(client):
     assert plan["receipt_items"][0]["tags"] == [tag]
     assert client.get(product).json()["tags"] == []
     assert client.patch(product, json={"tags": ["новый тег"]}).status_code == 200
-    summary = lambda value: client.get(ops + "/purpose-tags/summary", params={"tag": value}).json()
+    def summary(value):
+        return client.get(ops + "/purpose-tags/summary", params={"tag": value}).json()
+
     assert Decimal(str(summary(tag)["planned"]["totals"]["BYN"])) == Decimal("26.90")
     assert Decimal(str(summary("дом")["planned"]["totals"]["BYN"])) == Decimal("61.20")
     confirmed = client.post(f"{plans}/{plan['id']}/confirm")
@@ -188,6 +197,77 @@ def test_combined_tag_balance_uses_each_operations_saved_rate(client):
     assert result["balances"] == {"BYN":{"income":35, "expense":5.61, "net":29.39}}
     partial = next(row for row in result["paid"]["entries"] if row["currency"] == "USD")
     assert partial["description"] == "Позиций по тегу · 2"
+
+
+def test_tag_personal_amounts_follow_the_selected_lines_and_not_repayments(client):
+    from app.api.deps import get_current_user_id
+    from tests.api.test_debts_api import _shared_receipt
+
+    ops = "/api/v1/operations"
+    payload = _shared_receipt()
+    payload["tags"] = ["общий"]
+    cola, sausages, bread = payload["receipt_items"]
+    cola["tags"] = ["общий", "напитки"]
+    sausages["tags"] = ["еда"]
+    bread["tags"] = ["еда"]
+    saved = client.post(ops, json=payload)
+    assert saved.status_code == 201, saved.text
+    assert client.post(ops, json={
+        "kind": "income", "amount": 10, "tags": ["общий"], "operation_date": payload["operation_date"],
+    }).is_success
+
+    def summary(tag):
+        return client.get(ops + "/purpose-tags/summary", params={"tag": tag}).json()
+
+    whole = summary("общий")
+    assert whole["balances"]["BYN"] == {
+        "expense": 21.60, "income": 10, "net": -11.60, "personal_expense": 6.46, "personal_net": 3.54,
+    }
+    assert whole["paid"]["count"] == 1
+    assert whole["paid"]["entries"][0]["personal_amount"] == 6.46
+    food = summary("еда")["paid"]
+    assert food["totals"] == {"BYN": 16.90} and food["personal_totals"] == {"BYN": 6.46}
+    drinks = summary("напитки")["paid"]
+    assert drinks["totals"] == {"BYN": 4.70} and drinks["personal_totals"] == {"BYN": 0}
+    assert drinks["entries"][0]["personal_amount"] == 0
+
+    for share in client.get(f"{ops}/{saved.json()['id']}/shares").json()["shares"]:
+        assert client.post(f"/api/v1/debts/{share['debt_id']}/repayments", json={
+            "amount": "13.00" if share["amount"] == 12.79 else "2.35", "repayment_date": payload["operation_date"],
+        }).is_success
+    assert summary("общий") == whole
+    client.app.dependency_overrides[get_current_user_id] = lambda: 2
+    assert summary("еда")["balances"] == {}
+
+
+def test_shared_tag_converts_personal_subtotals_per_receipt_even_beyond_entry_limit(client):
+    from datetime import date
+    from contextlib import contextmanager
+    from app.db.models import Operation
+    from app.db.session import get_db
+
+    ops = "/api/v1/operations"
+    response = client.post(ops, json={
+        "kind": "expense", "currency": "EUR", "fx_rate": "3.50", "operation_date": "2026-01-01",
+        "receipt_items": [
+            {"name": name, "unit_price": "1.01", "quantity": 2, "tags": ["поездка"],
+             "debt_shares": [{"counterparty": "Ира", "quantity": 1, "amount": "1.01"}]}
+            for name in ("Чай", "Кофе")
+        ] + [{"name": "Без тега", "unit_price": "10"}],
+    })
+    assert response.status_code == 201, response.text
+    with contextmanager(client.app.dependency_overrides[get_db])() as db:
+        for day in range(1, 31):
+            db.add(Operation(user_id=1, operation_date=date(2026, 3, day), kind="expense", amount=1,
+                             original_amount=1, currency="BYN", tags=["поездка"]))
+        db.commit()
+    data = client.get(ops + "/purpose-tags/summary", params={"tag": "поездка"}).json()
+    assert data["converted"] and data["paid"]["count"] == 31
+    assert len(data["paid"]["entries"]) == 30
+    assert data["paid"]["totals"] == {"EUR": 4.04, "BYN": 30}
+    assert data["paid"]["personal_totals"] == {"EUR": 2.02, "BYN": 30}
+    assert data["balances"]["BYN"]["expense"] == 44.14
+    assert data["balances"]["BYN"]["personal_expense"] == 37.07
 
 
 def test_tag_balance_totals_cover_older_entries_and_keep_incompatible_bases_separate(client):

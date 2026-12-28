@@ -1,12 +1,27 @@
-from decimal import ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP
 
 from sqlalchemy import String, case, cast, func, literal, select, union
 
 from app.core.receipt_pricing import CENT
 from app.core.tags import normalize_tags
 from app.db.models import CatalogProduct, Category, Operation, OperationReceiptItem, PlanOperation, PlanReceiptItem
+from app.services.receipt_split import ReceiptSplitService
 
 ENTRY_LIMIT = 30
+
+
+def _personal_amount(row, lines, tag: str) -> Decimal | None:
+    if row.whole or row.amount == row.receipt_total:
+        return sum((amount for _, amount in lines), Decimal(0))
+    # Legacy shares without a unique line match only tell us the whole personal amount.
+    if any(item is None for item, _ in lines):
+        return None
+    return sum((amount for item, amount in lines if tag in item.tags), Decimal(0))
+
+
+def _add_personal(totals, key, amount):
+    previous = totals.get(key, 0)
+    totals[key] = None if previous is None or amount is None else previous + amount
 
 
 def list_purchase_tags(db, user_id: int) -> list[str]:
@@ -69,24 +84,50 @@ def purchase_tag_summary(db, user_id: int, tag: str) -> dict:
         if planned:
             stmt = stmt.where(parent.status == "active")
         else:
-            stmt = stmt.add_columns(whole.label("whole"), parent.base_currency, parent.amount.label("base_amount"),
+            stmt = stmt.add_columns(whole.label("whole"), original.label("receipt_total"),
+                                    parent.base_currency, parent.amount.label("base_amount"),
                                     Operation.receipt_fx_rate.label("item_rate"))
+        rows = db.execute(stmt.order_by(day.asc() if planned else day.desc(), parent.id)).all()
+        personal_lines, paid_by_other = {}, set()
+        if not planned:
+            personal_lines, paid_by_other = ReceiptSplitService.shared_expenses(
+                db, user_id, [row.id for row in rows if row.kind == "expense"],
+            )
         groups = {kind: {"entries": [], "count": 0, "totals": {}} for kind in ("income", "expense")}
         base_totals = {}
-        for row in db.execute(stmt.order_by(day.asc() if planned else day.desc(), parent.id)):
+        if personal_lines:
+            groups["expense"]["personal_totals"] = {}
+        for row in rows:
             group = groups[row.kind]
             group["count"] += 1
             totals = group["totals"]
-            totals[row.currency] = totals.get(row.currency, 0) + row.amount
+            paid = Decimal(0) if row.id in paid_by_other else row.amount
+            totals[row.currency] = totals.get(row.currency, 0) + paid
+            shared = row.id in personal_lines
+            personal = _personal_amount(row, personal_lines[row.id], tag) if shared else paid
             if len(group["entries"]) < ENTRY_LIMIT:
-                group["entries"].append(dict(id=row.id, date=row.date, note=row.note, description=row.description,
-                                             currency=row.currency, amount=row.amount))
-            if not planned:
-                base_amount = row.base_amount if row.whole else (
-                    row.amount * row.item_rate
-                ).quantize(CENT, rounding=ROUND_HALF_UP)
-                base = base_totals.setdefault(row.base_currency, {"income": 0, "expense": 0})
+                entry = dict(id=row.id, date=row.date, note=row.note, description=row.description,
+                             currency=row.currency, amount=paid)
+                if shared:
+                    entry.update(personal_amount=personal, paid_by_other=row.id in paid_by_other)
+                group["entries"].append(entry)
+            if planned:
+                continue
+            base_amount = row.base_amount if row.whole else (
+                row.amount * row.item_rate
+            ).quantize(CENT, rounding=ROUND_HALF_UP)
+            base = base_totals.setdefault(row.base_currency, {"income": 0, "expense": 0})
+            if row.id not in paid_by_other:
                 base[row.kind] += base_amount
+            if "personal_totals" in group:
+                _add_personal(group["personal_totals"], row.currency, personal)
+                # Convert the personal subtotal once per receipt, as in category analytics.
+                personal_base = base_amount
+                if shared:
+                    personal_base = None if personal is None else (
+                        personal * row.item_rate
+                    ).quantize(CENT, rounding=ROUND_HALF_UP)
+                _add_personal(base, "personal_expense", personal_base)
         return groups, base_totals
 
     posted, historical = collect(Operation, OperationReceiptItem, OperationReceiptItem.operation_id,
@@ -101,7 +142,13 @@ def purchase_tag_summary(db, user_id: int, tag: str) -> dict:
     balances = historical if converted else {
         currency: {"income": income.get(currency, 0), "expense": expense.get(currency, 0)} for currency in currencies
     }
-    for amounts in balances.values():
+    personal_totals = posted["expense"].get("personal_totals", {})
+    for currency, amounts in balances.items():
         amounts["net"] = amounts["income"] - amounts["expense"]
+        if not converted and currency in personal_totals:
+            amounts["personal_expense"] = personal_totals[currency]
+        if "personal_expense" in amounts:
+            personal = amounts["personal_expense"]
+            amounts["personal_net"] = None if personal is None else amounts["income"] - personal
     return dict(tag=tag, balances=balances, converted=converted, paid=posted["expense"], received=posted["income"],
                 planned=future["expense"], planned_income=future["income"])

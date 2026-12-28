@@ -889,7 +889,8 @@ def test_ambiguous_old_split_keeps_personal_amount_without_guessing_category(cli
         category_id = client.post("/api/v1/categories", json={"kind": "expense", "name": category}).json()["id"]
         rows.append({"name": "Набор", "unit_price": "5.00", "quantity": 1, "category_id": category_id})
     rows[0]["debt_shares"] = [_owed("Ира", 1, "5.00")]
-    saved = client.post("/api/v1/operations", json={**_shared_receipt(), "receipt_items": rows})
+    rows[0]["tags"] = ["позиция"]
+    saved = client.post("/api/v1/operations", json={**_shared_receipt(), "receipt_items": rows, "tags": ["чек"]})
     assert saved.status_code == 201, saved.text
     sessions = app.dependency_overrides[get_db]()
     try:
@@ -902,6 +903,11 @@ def test_ambiguous_old_split_keeps_personal_amount_without_guessing_category(cli
     category, = _breakdown(client)["category_breakdown"]
     assert category["category_id"] is None
     assert category["total_amount"] == "5.00"
+    summary = "/api/v1/operations/purpose-tags/summary"
+    assert client.get(summary, params={"tag": "чек"}).json()["balances"]["BYN"]["personal_expense"] == 5
+    partial = client.get(summary, params={"tag": "позиция"}).json()
+    assert partial["balances"]["BYN"]["personal_expense"] is None
+    assert partial["paid"]["entries"][0]["personal_amount"] is None
 
 
 def test_receipt_paid_by_counterparty_has_personal_categories_and_only_repayment_moves_cash(client):
@@ -915,7 +921,9 @@ def test_receipt_paid_by_counterparty_has_personal_categories_and_only_repayment
         {"name": name, "shop_name": "Лавка", "category_id": cat, "quantity": 1, "unit_price": amount}
         for name, cat, amount in zip(("Батон", "Морковь"), categories, ("2.01", "4.00"), strict=True)
     ]
-    receipt = client.post("/api/v1/operations", json={"operation_date": day, "kind": "expense", "receipt_items": rows})
+    receipt = client.post("/api/v1/operations", json={
+        "operation_date": day, "kind": "expense", "receipt_items": rows, "tags": ["вместе"],
+    })
     assert receipt.status_code == 201, receipt.text
     oid = receipt.json()["id"]
     op = f"/api/v1/operations/{oid}"
@@ -933,6 +941,10 @@ def test_receipt_paid_by_counterparty_has_personal_categories_and_only_repayment
     assert item["receipt_payer"] == {"name": "Саша", "debt_id": did, "amount": "5.00"}
     split = client.get(op + "/shares").json()
     assert split["personal"] == 5 and split["payer"]["name"] == "Саша" and split["shares"] == []
+    summary = client.get("/api/v1/operations/purpose-tags/summary", params={"tag": "вместе"}).json()
+    assert summary["paid"]["entries"][0]["paid_by_other"] is True
+    assert summary["balances"]["BYN"]["expense"] == 0
+    assert summary["balances"]["BYN"]["personal_expense"] == 5
     data = _breakdown(client, day=day)
     assert float(data["cashflow_expense_total"]) == float(data["cashflow_income_total"]) == 0
     assert data["personal_expense_total"] == "5.00"

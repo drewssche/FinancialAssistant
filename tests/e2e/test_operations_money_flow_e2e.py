@@ -1339,6 +1339,62 @@ def test_find_old_receipt_and_open_matching_line(static_server_url, page_with_mo
     assert not detail_requests
 
 
+def _open_journal_tag(page, static_server_url, receipt_ledger, operation_id, tag):
+    def read_from_ledger(route):
+        url = urlparse(route.request.url)
+        response = receipt_ledger.get(url.path + "?" + url.query)
+        route.fulfill(status=response.status_code, content_type="application/json", body=response.content)
+
+    for path in ("money-flow*", "money-flow/summary*", "purpose-tags/summary?*"):
+        page.route("**/api/v1/operations/" + path, read_from_ledger)
+    _open_app(page, static_server_url)
+    phone = page.evaluate("navigator.maxTouchPoints > 0")
+    if phone:
+        page.locator("#mobileNavToggleBtn").tap()
+    page.locator("button[data-section='operations']").click()
+    page.get_by_role("textbox", name="Поиск по магазину, товару, комментарию, штрихкоду или артикулу").fill("#" + tag)
+    chip = page.locator(f"#operationsBody tr[data-operation-row-id='{operation_id}'] button[data-purchase-tag]").first
+    search_all = page.get_by_role("button", name="Искать за всё время")
+    chip.or_(search_all).first.wait_for()
+    if search_all.is_visible():
+        search_all.click()
+    chip.click()
+    return chip, phone, page.get_by_role("dialog", name="Сводка по тегу #" + tag)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("page_with_money_flow_api_mock", ["desktop", "phone"], indirect=True)
+def test_shared_tag_balance_from_journal(static_server_url, page_with_money_flow_api_mock, receipt_ledger, tmp_path):
+    page = page_with_money_flow_api_mock
+    tag = "совместная-поездка"
+    fields = {"kind": "expense", "operation_date": "2026-12-25", "tags": [tag]}
+    ops = "/api/v1/operations"
+    receipt = receipt_ledger.post(ops, json={
+        **fields, "currency": "RUB", "fx_rate": "0.036641", "note": "Общий обед",
+        "receipt_items": [{"name": "Обед", "quantity": 2, "unit_price": 500,
+                           "debt_shares": [{"counterparty": "Ира", "quantity": 1, "amount": 500}]}],
+    })
+    assert receipt.status_code == 201, receipt.text
+    assert receipt_ledger.post(ops, json={**fields, "note": "Такси", "amount": 25}).is_success
+    chip, phone, dialog = _open_journal_tag(page, static_server_url, receipt_ledger, receipt.json()["id"], tag)
+    expect = sync_api.expect
+    if phone:
+        page.set_viewport_size({"width": 320, "height": 640})
+    for label, value in [("Всего оплатил", "61,64"), ("Моя часть", "43,32")]:
+        metric = dialog.locator(".tag-result").filter(has_text=label)
+        expect(metric.locator(".tag-net")).to_contain_text(value)
+        expect(metric.locator("small")).to_contain_text("25,00")
+    expect(dialog.locator(".tag-entry").filter(has_text="Общий обед")).to_contain_text("Моя часть 500,00")
+    expect(dialog.locator(".tag-entry").filter(has_text="Такси")).not_to_contain_text("Моя часть")
+    expect(dialog.get_by_text("По курсам на даты операций")).to_be_visible()
+    assert dialog.evaluate("d => [...d.querySelectorAll('div,section,li')].every(n => n.scrollWidth <= n.clientWidth + 1)")
+    dialog.screenshot(path=tmp_path / ("shared-phone.png" if phone else "shared-desktop.png"))
+    page.keyboard.press("Escape")
+    assert receipt_ledger.post(ops, json={**fields, "kind": "income", "amount": 50}).is_success
+    chip.click()
+    expect(dialog.locator(".tag-shared-income")).to_contain_text("Итог по моей части · +6,68")
+
+
 @pytest.mark.e2e
 @pytest.mark.parametrize("page_with_money_flow_api_mock", ["desktop", "phone"], indirect=True)
 def test_tag_balance_from_journal(static_server_url, page_with_money_flow_api_mock, receipt_ledger, tmp_path):
@@ -1362,28 +1418,8 @@ def test_tag_balance_from_journal(static_server_url, page_with_money_flow_api_mo
         {"name":"Фотобумага", "quantity":1, "unit_price":"71.73", "tags":[tag]},
         {"name":"Кабель", "quantity":1, "unit_price":"10.00"},
     ])
-
-    def read_from_ledger(route):
-        url = urlparse(route.request.url)
-        response = receipt_ledger.get(url.path + "?" + url.query)
-        route.fulfill(status=response.status_code, content_type="application/json", body=response.content)
-
-    for path in ("money-flow*", "money-flow/summary*", "purpose-tags/summary?*"):
-        page.route("**/api/v1/operations/" + path, read_from_ledger)
-    _open_app(page, static_server_url)
-    phone = page.evaluate("navigator.maxTouchPoints > 0")
-    if phone:
-        page.locator("#mobileNavToggleBtn").tap()
-    page.locator("button[data-section='operations']").click()
-    page.get_by_role("textbox", name="Поиск по магазину, товару, комментарию, штрихкоду или артикулу").fill("#" + tag)
-    chip = page.locator(f"#operationsBody tr[data-operation-row-id='{gift_id}'] button[data-purchase-tag]").first
-    search_all = page.get_by_role("button", name="Искать за всё время")
-    chip.or_(search_all).first.wait_for()
-    if search_all.is_visible():
-        search_all.click()
-    chip.click()
+    chip, phone, dialog = _open_journal_tag(page, static_server_url, receipt_ledger, gift_id, tag)
     expect = sync_api.expect
-    dialog = page.get_by_role("dialog", name="Сводка по тегу #" + tag)
     expect(dialog.locator(".tag-net")).to_contain_text("−170,74")
     expect(dialog.get_by_role("heading", name="Итог · расход")).to_be_visible()
     expect(dialog.locator(".tag-breakdown")).to_contain_text("100,00")

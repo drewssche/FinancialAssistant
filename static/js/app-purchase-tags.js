@@ -22,6 +22,38 @@
     return sign + formatMoney(amount, { currency });
   }
 
+  function sharedBalanceCard(currency, amounts, { converted, paid }) {
+    const card = element("section", "tag-balance tag-shared");
+    for (const [label, value, totals] of [
+      ["Всего оплатил", amounts.expense, paid.totals],
+      ["Моя часть", amounts.personal_expense, paid.personal_totals],
+    ]) {
+      const metric = element("div", "tag-result");
+      metric.append(element("h3", "tag-caption", label),
+        element("strong", "tag-net", value == null ? "—" : formatMoney(value, { currency })));
+      if (converted && value != null) {
+        const original = Object.entries(totals).map(([code, sum]) => formatMoney(sum, { currency: code }));
+        metric.append(element("small", "tag-caption", original.join(" + ")));
+      }
+      card.append(metric);
+    }
+    if (amounts.income > 0) {
+      const income = element("div", "tag-shared-income");
+      income.append(element("span", "", "Доходы · " + formatMoney(amounts.income, { currency })));
+      if (amounts.personal_net != null) {
+        const net = Number(amounts.personal_net);
+        const kind = net < 0 ? "expense" : net > 0 ? "income" : "neutral";
+        income.append(element("strong", "amount-" + kind, "Итог по моей части · " + signedMoney(Math.abs(net), currency, kind)));
+      }
+      card.append(income);
+    }
+    if (converted) card.append(element("small", "tag-caption", "По курсам на даты операций"));
+    if (amounts.personal_expense == null) {
+      card.append(element("small", "tag-caption", "В старом чеке не удалось сопоставить доли с позициями по тегу."));
+    }
+    return card;
+  }
+
   function balanceCard(currency, amounts, converted, showCurrencyCode) {
     const net = Number(amounts.net);
     const kind = net < 0 ? "expense" : net > 0 ? "income" : "neutral";
@@ -72,7 +104,19 @@
       const date = element("time", "tag-caption", formatDateRu(item.date));
       date.dateTime = item.date;
       info.append(element("span", "", label), date);
-      row.append(info, element("strong", "tag-entry-amount amount-" + item.kind, signedMoney(item.amount, item.currency, item.kind)));
+      const values = element("div", "tag-entry-amount");
+      if (item.paid_by_other) {
+        values.append(element("span", "tag-caption", "Оплатили за меня"));
+      } else {
+        values.append(element("strong", "amount-" + item.kind, signedMoney(item.amount, item.currency, item.kind)));
+      }
+      if ("personal_amount" in item) {
+        const mine = item.personal_amount == null ? "неизвестна" : formatMoney(item.personal_amount, { currency: item.currency });
+        const share = element("small", "tag-caption tag-entry-share", "Моя часть ");
+        share.append(element("span", "", mine));
+        values.append(share);
+      }
+      row.append(info, values);
       list.append(row);
     }
     section.append(list);
@@ -100,7 +144,9 @@
       });
       if (!dialog.open) return;
       const balances = Object.entries(result.balances);
-      const cards = balances.map(([currency, amounts]) => balanceCard(currency, amounts, result.converted, balances.length > 1));
+      const cards = balances.map(([currency, amounts]) => "personal_expense" in amounts
+        ? sharedBalanceCard(currency, amounts, result)
+        : balanceCard(currency, amounts, result.converted, balances.length > 1));
       const sections = [...cards, activitySection(result.received, result.paid, false)];
       if (result.planned.count || result.planned_income.count) {
         sections.push(activitySection(result.planned_income, result.planned, true));
