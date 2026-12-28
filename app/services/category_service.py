@@ -131,6 +131,8 @@ class CategoryService:
         group_id: int | None = None,
         icon: str | None = None,
         include_in_statistics: bool = True,
+        *,
+        commit: bool = True,
     ):
         if kind not in {"income", "expense"}:
             raise ValueError("kind must be either 'income' or 'expense'")
@@ -156,10 +158,11 @@ class CategoryService:
             title="Категория создана",
             metadata=ActivityService.snapshot(category, self.CATEGORY_FIELDS),
         )
-        self.db.commit()
-        invalidate_dashboard_analytics_cache(user_id)
-        invalidate_categories_cache(user_id)
-        self.db.refresh(category)
+        if commit:
+            self.db.commit()
+            invalidate_dashboard_analytics_cache(user_id)
+            invalidate_categories_cache(user_id)
+            self.db.refresh(category)
         return category
 
     def delete_category(self, user_id: int, category_id: int) -> None:

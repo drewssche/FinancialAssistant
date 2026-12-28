@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin_user, get_current_user_id
+from app.core.cache import invalidate_categories_cache
 from app.db.session import get_db
 from app.schemas.work import (
     EmploymentContractIn,
@@ -295,6 +296,7 @@ def confirm_payout(payout_id: int, payload: WorkPayoutConfirm, user_id: int = De
     try:
         operation_id = service.confirm(payout_id, **payload.model_dump())
         db.commit()
+        invalidate_categories_cache(user_id)
         service.operations._invalidate_caches(user_id)
         return {"operation_id": operation_id}
     except (LookupError, ValueError) as exc:

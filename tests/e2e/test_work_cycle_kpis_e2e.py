@@ -396,6 +396,32 @@ def test_work_payment_category_keeps_catalog_icon(work_page):
 
 @pytest.mark.e2e
 @pytest.mark.parametrize("width", [390, 1366])
+def test_confirm_bonus_refreshes_income_categories(work_page, width):
+    page, _ = work_page
+    page.set_viewport_size({"width": width, "height": 840})
+    categories = page.evaluate("window.App.state.categories.slice()")
+    bonus = {"id": 1, "period": "2026-07", "kind": "bonus", "title": "Премия по КПИ · I полугодие 2026"}
+
+    def confirm(route, request):
+        assert request.post_data_json == {"amount": "3045.00", "received_date": "2026-09-07"}
+        categories.append({"id": 900, "name": "Премия", "icon": "🏆", "kind": "income"})
+        bonus.update(**request.post_data_json, operation_id=303, currency="BYN")
+        route.fulfill(json={"operation_id": 303})
+
+    page.route("**/api/v1/categories", lambda route: route.fulfill(json=categories))
+    page.route("**/api/v1/work/payouts", lambda route: route.fulfill(json={"items": [bonus], "currency": "BYN"}))
+    page.route("**/api/v1/work/payouts/1/confirm", confirm)
+    page.evaluate("window.App.getRuntimeModule('work').loadWorkSection({refresh:true})")
+    page.locator("#workPayouts [data-pay-confirm='1']").click()
+    dialog = page.locator("dialog.payout-dialog")
+    dialog.locator("[name=amount]").fill("3045")
+    dialog.locator("[type=submit]").click()
+    expect(page.locator("#workPayouts summary")).to_contain_text("История выплат (1)")
+    assert page.evaluate("window.App.state.categories.filter(c => c.id === 900).map(c => c.name)") == ["Премия"]
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("width", [390, 1366])
 def test_work_unknown_payouts_can_be_dated_and_confirmed(work_page, width):
     page, snapshot = work_page
     page.set_viewport_size({"width": width, "height": 840})

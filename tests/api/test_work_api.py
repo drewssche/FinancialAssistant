@@ -2143,7 +2143,11 @@ def test_raise_can_start_on_previous_period_end_without_resetting_employment_sta
 
 def test_unpriced_payouts_and_salary_are_separate_even_on_payday(client):
     endpoint = "/api/v1/work/payouts"
-    category = client.post("/api/v1/categories", json={"name": "Оплата труда", "kind": "income"}).json()["id"]
+    group_id = client.post("/api/v1/categories/groups", json={"name": "Доходы", "kind": "income"}).json()["id"]
+    category = client.post("/api/v1/categories", json={
+        "name": "Оплата труда", "kind": "income", "group_id": group_id,
+    }).json()["id"]
+    assert len(client.get("/api/v1/categories").json()) == 1
     salary_plan = _create_income_plan(client, note="ЗП", scheduled_date="2025-12-05", amount="1500")
     client.patch(f"/api/v1/plans/{salary_plan}", json={"category_id": category})
     assert client.put("/api/v1/work/profile", json={"salary_plan_id": salary_plan}).status_code == 200
@@ -2164,24 +2168,74 @@ def test_unpriced_payouts_and_salary_are_separate_even_on_payday(client):
     assert client.post(confirm, json=payment).json() == actual.json()
     assert client.post(confirm, json={**payment, "amount": 1}).status_code == 400
     oid = actual.json()["operation_id"]
+    bonus, = [c for c in client.get("/api/v1/categories").json() if c["name"] == "Премия"]
+    assert bonus["kind"] == "income" and bonus["group_id"] == group_id and bonus["icon"] == "🏆"
+    assert client.get(f"/api/v1/operations/{oid}").json()["category_id"] == bonus["id"]
     assert client.delete(f"{endpoint}/{bid}").status_code == 400
     assert client.post("/api/v1/work/payments/links", json={"operation_id": oid, "role": "salary"}).status_code == 400
     assert client.get("/api/v1/work/payments/candidates?date_from=2025-12-01&date_to=2025-12-31").json()["total"] == 0
     assert client.patch(f"/api/v1/operations/{oid}", json={"kind": "expense"}).status_code == 400
     after = client.get(monthly).json()["salary_cycle"]
     assert [extra["operation_id"] for extra in after["extras"]] == [oid]
+    assert after["extras"][0]["category_name"] == "Премия"
+    assert after["extras"][0]["source"] == "plan_confirmation"
+    assert after["totals"][0]["extras_amount"] == "3045.00"
     assert before["components"] == after["components"] and before["earnings_estimate"] == after["earnings_estimate"]
     july, december = client.get(endpoint).json()["items"]
     assert july["period"] == "2026-07" and july["amount"] is None
     assert december["operation_id"] == oid and float(december["amount"]) == 3045
     assert client.get("/api/v1/operations/money-flow/summary").json()["income_total"] == "3045.00"
-    assert client.post(f"{endpoint}/{july['id']}/confirm", json={"amount": 100, "received_date": "2026-07-15"}).status_code == 200
+    following = client.post(f"{endpoint}/{july['id']}/confirm", json={"amount": 100, "received_date": "2026-07-15"})
+    assert following.status_code == 200
+    assert client.get(f"/api/v1/operations/{following.json()['operation_id']}").json()["category_id"] == bonus["id"]
+    assert len(client.get("/api/v1/categories").json()) == 2
     assert client.get(endpoint).json()["items"][0]["period"] == "2026-12"
+
+
+def test_bonus_reuses_income_category_and_only_linked_payout_counts_as_earnings(client):
+    client.post("/api/v1/work/contracts", json={"company": "Офис", "effective_from": "2025-01-01"})
+    client.post("/api/v1/categories", json={"kind": "expense", "name": "Премия"})
+    bonus = client.post("/api/v1/categories", json={"kind": "income", "name": "ПРЕМИЯ", "icon": "⭐"}).json()
+    other = client.post("/api/v1/operations", json={
+        "amount": "30", "kind": "income", "category_id": bonus["id"], "operation_date": "2025-07-02",
+    })
+    assert other.status_code == 201
+    endpoint = "/api/v1/work/payouts"
+    plan = client.post(endpoint, json={"kind": "bonus", "period": "2025-07"}).json()
+    result = client.post(f"{endpoint}/{plan['id']}/confirm", json={"amount": "100", "received_date": "2025-07-02"})
+    assert result.status_code == 200, result.text
+    oid = result.json()["operation_id"]
+    assert client.get(f"/api/v1/operations/{oid}").json()["category_id"] == bonus["id"]
+    assert len(client.get("/api/v1/categories").json()) == 2
+    month = client.get("/api/v1/work/month?year=2025&month=7").json()
+    assert [p["operation_id"] for p in month["payroll_operations"]] == [oid]
+    assert [p["operation_id"] for p in month["salary_cycle"]["extras"]] == [oid]
+    earnings = client.get("/api/v1/work/statistics?period=month&anchor=2025-07-01").json()["earnings"]
+    assert earnings["operation_count"] == 1
+    company, = client.get("/api/v1/work/companies").json()
+    assert company["earnings"] == earnings["totals"] == [{"currency": "BYN", "amount": "100.00"}]
+    assert client.get("/api/v1/operations/money-flow/summary").json()["income_total"] == "130.00"
+
+
+def test_bonus_category_is_rolled_back_with_failed_confirmation(client, monkeypatch):
+    from app.services.operation_service import OperationService
+
+    def fail(*args, **kwargs):
+        raise ValueError("Ошибка записи")
+
+    monkeypatch.setattr(OperationService, "create_operation", fail)
+    endpoint = "/api/v1/work/payouts"
+    plan = client.post(endpoint, json={"kind": "bonus", "period": "2025-07"}).json()
+    result = client.post(f"{endpoint}/{plan['id']}/confirm", json={"amount": "10", "received_date": "2025-07-01"})
+    assert result.status_code == 400 and result.json()["detail"] == "Ошибка записи"
+    assert client.get("/api/v1/categories").json() == []
+    pending, = client.get(endpoint).json()["items"]
+    assert pending["operation_id"] is None
 
 
 def test_vacation_can_wait_for_dates_and_amount(client):
     endpoint = "/api/v1/work/payouts"
-    client.post("/api/v1/categories", json={"name": "Зарплата", "kind": "income"})
+    salary = client.post("/api/v1/categories", json={"name": "Зарплата", "kind": "income"}).json()
     body = {"kind": "vacation"}
     payout = client.post(endpoint, json=body).json()
     assert client.post(endpoint, json=body).status_code == 400
@@ -2196,6 +2250,7 @@ def test_vacation_can_wait_for_dates_and_amount(client):
     assert actual["received_date"] == "2025-05-30" and actual["scheduled_date"] == "2025-06-01"
     assert actual["vacation_end"] == "2025-06-19"
     operation = f"/api/v1/operations/{actual['operation_id']}"
+    assert client.get(operation).json()["category_id"] == salary["id"]
     assert client.delete(operation).status_code == 204
     assert client.get(endpoint).json()["items"][0]["operation_id"] is None
     assert client.post(operation + "/restore").status_code == 200

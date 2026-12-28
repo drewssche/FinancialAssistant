@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Category, Operation, User, WorkPayout
 from app.repositories.work_repo import WorkRepository
 from app.schemas.work import WorkPayoutPlan
+from app.services.category_service import CategoryService
 from app.services.operation_service import OperationService
 from app.services.plan_service import PlanService
 
@@ -90,20 +91,40 @@ class WorkPayoutService:
             raise ValueError("Выплата уже получена")
         self.db.delete(row)
 
-    def _category_id(self) -> int:
+    def _income_category(self, name: str) -> Category | None:
+        categories = self.db.scalars(select(Category).where(
+            Category.kind == "income",
+            (Category.user_id == self.user_id) | (Category.user_id.is_(None) & Category.is_system.is_(True)),
+        ).order_by(Category.user_id.is_(None), Category.id))
+        return next((c for c in categories if c.name.strip().casefold() == name.casefold()), None)
+
+    def _payroll_category(self) -> Category | None:
         profile = self.repo.get_profile(user_id=self.user_id)
         if profile:
             for plan_id in (profile.salary_plan_id, profile.advance_plan_id):
                 plan = self.repo.get_plan(user_id=self.user_id, plan_id=plan_id) if plan_id else None
                 if plan and plan.kind == "income" and plan.category_id:
-                    return plan.category_id
-        category_id = self.db.scalar(select(Category.id).where(
-            Category.kind == "income", Category.name == "Зарплата",
-            (Category.user_id == self.user_id) | Category.user_id.is_(None),
-        ).order_by(Category.user_id.is_(None), Category.id))
-        if not category_id:
+                    category = self.db.get(Category, plan.category_id)
+                    if category and category.kind == "income" and (category.user_id == self.user_id or category.is_system):
+                        return category
+        return self._income_category("Зарплата")
+
+    def _category_id(self, kind: str) -> int:
+        if kind == "bonus":
+            bonus = self._income_category("Премия")
+            if bonus:
+                return bonus.id
+            # The user is locked by confirm. Commit the category and income together.
+            payroll = self._payroll_category()
+            return CategoryService(self.db).create_category(
+                user_id=self.user_id, name="Премия", kind="income", icon="🏆",
+                group_id=payroll.group_id if payroll and payroll.user_id == self.user_id else None,
+                commit=False,
+            ).id
+        payroll = self._payroll_category()
+        if not payroll:
             raise ValueError("Сначала укажите план зарплаты в настройках табеля")
-        return category_id
+        return payroll.id
 
     def confirm(self, payout_id: int, *, amount: Decimal, received_date: date) -> int:
         self.db.scalar(select(User.id).where(User.id == self.user_id).with_for_update())
@@ -116,7 +137,7 @@ class WorkPayoutService:
         if received_date > PlanService(self.db)._user_today(self.user_id):
             raise ValueError("Дата получения не может быть в будущем")
         operation = self.operations.create_operation(
-            user_id=self.user_id, kind="income", amount=amount, category_id=self._category_id(),
+            user_id=self.user_id, kind="income", amount=amount, category_id=self._category_id(row.kind),
             operation_date=received_date, note=payout_title(row), commit=False,
         )
         row.operation_id = operation["id"]

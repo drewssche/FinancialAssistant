@@ -200,14 +200,7 @@ class WorkService:
             date_to=end,
             received_through=current_day,
         ):
-            operation = row.Operation
-            category = row.Category
-            payroll_operations.append(
-                self._serialize_category_payment_match(
-                    operation=operation,
-                    category_name=category.name,
-                )
-            )
+            payroll_operations.append(self._serialize_payroll_operation(row))
 
         payments = []
         for context in payment_contexts:
@@ -448,10 +441,6 @@ class WorkService:
             date_to=max(cycle_end, advance_effective),
             received_through=min(max(cycle_end, advance_effective), current_day),
         )
-        # A bonus paid on payday is still an extra, never a salary/advance match.
-        payout_ids = set(self.db.scalars(select(WorkPayout.operation_id).where(
-            WorkPayout.user_id == user_id, WorkPayout.operation_id.in_([r.Operation.id for r in category_rows]),
-        ))) if category_rows else set()
         consumed_category_operation_ids: set[int] = set()
         effective_date_counts: dict[date, int] = {}
         for _, _, _, effective, _, _ in component_specs:
@@ -471,18 +460,13 @@ class WorkService:
                     for row in category_rows:
                         operation = row.Operation
                         operation_id = int(operation.id)
-                        if operation_id in payout_ids or operation_id in consumed_category_operation_ids:
+                        if row.payout_kind or operation_id in consumed_category_operation_ids:
                             continue
                         if operation.operation_date != effective:
                             continue
                         if int(operation.category_id) != expected_category_id:
                             continue
-                        actual_operations.append(
-                            self._serialize_category_payment_match(
-                                operation=operation,
-                                category_name=row.Category.name,
-                            )
-                        )
+                        actual_operations.append(self._serialize_payroll_operation(row))
                         consumed_category_operation_ids.add(operation_id)
 
             forecast_amount = None
@@ -522,10 +506,7 @@ class WorkService:
             )
 
         extras = [
-            self._serialize_category_payment_match(
-                operation=row.Operation,
-                category_name=row.Category.name,
-            )
+            self._serialize_payroll_operation(row)
             for row in category_rows
             if int(row.Operation.id) not in consumed_category_operation_ids
             and cycle_start <= row.Operation.operation_date <= cycle_end
@@ -1070,12 +1051,7 @@ class WorkService:
             if entry["is_current"]:
                 entry["effective_to"] = None
 
-        salary_operations = [
-            operation
-            for operation, category_name in self.repo.list_income_operations_with_categories(user_id=user_id)
-            if "зарплат" in (category_name or "").casefold()
-        ]
-        for operation in salary_operations:
+        for operation in self.repo.list_company_payments(user_id=user_id):
             candidates = [
                 item
                 for item in contracts
@@ -1468,14 +1444,15 @@ class WorkService:
         return effective_date == scheduled_date
 
     @staticmethod
-    def _serialize_category_payment_match(*, operation, category_name: str) -> dict:
+    def _serialize_payroll_operation(row) -> dict:
+        operation = row.Operation
         amount = money_hours(getattr(operation, "original_amount", None) or 0)
         if amount <= 0:
             amount = money_hours(operation.amount)
         return {
             "link_id": None,
-            "source": "category_match",
-            "label": category_name,
+            "source": "plan_confirmation" if row.payout_kind else "category_match",
+            "label": row.category_name,
             "operation_id": int(operation.id),
             "source_operation_id": int(operation.id),
             "operation_date": operation.operation_date,
@@ -1486,7 +1463,7 @@ class WorkService:
                 operation.base_currency or operation.currency or "BYN"
             ).upper(),
             "note": operation.note,
-            "category_name": category_name,
+            "category_name": row.category_name,
             "is_deleted": False,
         }
 

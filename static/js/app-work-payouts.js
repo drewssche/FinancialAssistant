@@ -202,6 +202,10 @@
       window.App.getRuntimeModule("dashboard-data")?.invalidateSummaryCache?.();
       state.workPayouts = null;
       core.setStatus(cancel ? "План удалён" : confirm ? "Доход записан" : "Выплата запланирована");
+      if (confirm && bonus) {
+        core.invalidateUiRequestCache("categories");
+        await window.App.getRuntimeModule("category-actions").loadCategoryCatalog().catch(err => core.setStatus(err.message));
+      }
       if (state.activeSection === "work") {
         await window.App.getRuntimeModule("work").loadWorkSection({refresh: true}).catch(err => core.setStatus(err.message));
       } else await load();

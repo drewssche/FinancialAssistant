@@ -125,6 +125,15 @@ class WorkRepository:
         )
         return rows, total
 
+    @staticmethod
+    def _income_with_payout(*, user_id: int):
+        return (
+            select(Operation, Category.name.label("category_name"), WorkPayout.kind.label("payout_kind"))
+            .outerjoin(Category, Category.id == Operation.category_id)
+            .outerjoin(WorkPayout, and_(WorkPayout.user_id == user_id, WorkPayout.operation_id == Operation.id))
+            .where(Operation.user_id == user_id, Operation.kind == "income")
+        )
+
     def list_unlinked_payroll_income_operations(
         self,
         *,
@@ -134,15 +143,8 @@ class WorkRepository:
         date_to: date,
         received_through: date,
     ) -> list:
-        """Return display-only income operations from the current payroll categories.
-
-        These rows are deliberately not turned into ``WorkPaymentLink`` records.
-        A payroll category can contain salary, advance, bonuses, vacation pay, and
-        corrections, so these facts must stay role-neutral.
-        """
+        """Include confirmed extras by operation, without treating their entire category as salary."""
         normalized_category_ids = sorted({int(category_id) for category_id in category_ids})
-        if not normalized_category_ids:
-            return []
         linked_operation = exists(
             select(WorkPaymentLink.id).where(
                 WorkPaymentLink.user_id == user_id,
@@ -153,12 +155,9 @@ class WorkRepository:
             )
         )
         stmt = (
-            select(Operation, Category)
-            .join(Category, Category.id == Operation.category_id)
+            self._income_with_payout(user_id=user_id)
             .where(
-                Operation.user_id == user_id,
-                Operation.kind == "income",
-                Operation.category_id.in_(normalized_category_ids),
+                or_(Operation.category_id.in_(normalized_category_ids), WorkPayout.id.is_not(None)),
                 Operation.operation_date >= date_from,
                 Operation.operation_date <= date_to,
                 Operation.operation_date <= received_through,
@@ -297,15 +296,13 @@ class WorkRepository:
             )
         )
 
-    def list_income_operations_with_categories(self, *, user_id: int) -> list[tuple[Operation, str]]:
+    def list_company_payments(self, *, user_id: int) -> list[Operation]:
+        rows = self.db.execute(
+            self._income_with_payout(user_id=user_id).order_by(Operation.operation_date, Operation.id)
+        )
         return [
-            (operation, category_name)
-            for operation, category_name in self.db.execute(
-                select(Operation, Category.name)
-                .join(Category, Category.id == Operation.category_id)
-                .where(Operation.user_id == user_id, Operation.kind == "income")
-                .order_by(Operation.operation_date.asc(), Operation.id.asc())
-            )
+            row.Operation for row in rows
+            if row.payout_kind or "зарплат" in (row.category_name or "").casefold()
         ]
 
     def get_contract(self, *, user_id: int, contract_id: int) -> EmploymentContract | None:
