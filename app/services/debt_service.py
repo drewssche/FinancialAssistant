@@ -18,6 +18,7 @@ from app.repositories.debt_repo import DebtRepository
 from app.repositories.user_repo import UserRepository
 from app.repositories.currency_repo import CurrencyRepository
 from app.services.activity_service import ActivityService
+from app.services.debt_settlement import apply_payment, merge_open_debts, settlement_quote
 from app.services.debt_reminder_service import DebtReminderService
 from app.services.operation_service import OperationService
 
@@ -86,6 +87,7 @@ class DebtService:
     def _serialize_repayment(repayment) -> dict:
         extra = Decimal(getattr(repayment, "extra_amount", 0) or 0)
         return {
+            "settlement": getattr(repayment, "settlement", None),
             "id": int(repayment.id),
             "debt_id": int(repayment.debt_id),
             "amount": Decimal(repayment.amount),
@@ -244,6 +246,7 @@ class DebtService:
             ("lend", "repayment"): "Мне вернули долг",
             ("borrow", "repayment"): "Я вернул долг",
         }
+        settlement = getattr(movement, "settlement", None)
         limit = None
         extra = getattr(movement, "extra_amount", Decimal("0"))
         if movement_kind == "repayment":
@@ -252,12 +255,13 @@ class DebtService:
             "id": movement.id,
             "debt_id": debt.id,
             "movement_kind": movement_kind,
-            "amount": movement.amount + extra,
-            "extra_amount": extra,
-            "repayment_limit": limit,
+            "settlement": settlement,
+            "amount": Decimal(settlement["amount"]) if settlement else movement.amount + extra,
+            "extra_amount": Decimal(settlement["extra"]) if settlement else extra,
+            "repayment_limit": None if settlement else limit,
             "event_date": getattr(movement, f"{movement_kind}_date"),
             "note": movement.note,
-            "currency": debt.currency,
+            "currency": settlement["currency"] if settlement else debt.currency,
             "title": titles[(debt.direction, movement_kind)],
             "counterparty": counterparty.name,
             "flow_direction": "inflow" if is_inflow else "outflow",
@@ -291,6 +295,10 @@ class DebtService:
         _, _, settled = self._current_totals(debt_id=debt_id)
         principal = Decimal(debt.principal)
         if movement_kind == "repayment":
+            if movement.settlement:
+                if amount != Decimal(movement.settlement["amount"]):
+                    raise ValueError("Сумма погашения зафиксирована по курсу платежа")
+                amount = movement.cash_amount
             # Preserve how a payment was applied when only the note or date changes.
             limit = principal - settled + movement.amount
             extra_amount = movement.extra_amount if movement.cash_amount == amount else max(Decimal("0"), amount - limit)
@@ -394,6 +402,22 @@ class DebtService:
         self.debt_reminder_service.sync_debt_job(user_id=user_id, debt_id=int(debt.id))
         return issuance
 
+    def repayment_rate(self, user_id: int, debt_id: int):
+        debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id)
+        if not debt:
+            raise LookupError("Долг не найден")
+        rate = settlement_quote(self.db, debt) if debt.currency != debt.base_currency else Decimal(1)
+        return {"rate": str(rate) if rate else None, "currency": debt.currency, "base_currency": debt.base_currency}
+
+    def merge_debts(self, user_id: int, debt_id: int, other_ids: list[int], *, note=None, commit=True):
+        debt = merge_open_debts(self, user_id, debt_id, other_ids, note=note)
+        if commit:
+            self.db.commit()
+            self.operation_service._invalidate_caches(user_id)
+            invalidate_debts_cache(user_id)
+            self.debt_reminder_service.sync_debt_job(user_id=user_id, debt_id=debt_id)
+        return debt
+
     def add_repayment(
         self,
         user_id: int,
@@ -403,6 +427,9 @@ class DebtService:
         note: str | None = None,
         *,
         expected_outstanding: Decimal | None = None,
+        payment_currency: str | None = None,
+        payment_rate: Decimal | None = None,
+        forgive_rest: bool = False,
         commit: bool = True,
     ):
         self._validate_positive_amount(amount, "amount")
@@ -417,8 +444,13 @@ class DebtService:
         if expected_outstanding is not None and expected_outstanding != outstanding:
             raise ValueError("Остаток изменился. Откройте долг заново")
 
-        applied_amount = min(amount, outstanding)
-        extra = amount - applied_amount
+        if (forgive_rest or payment_currency or payment_rate) and expected_outstanding is None:
+            raise ValueError("Проверьте остаток перед погашением")
+        currency = payment_currency or debt.currency
+        applied_amount, extra, settlement = apply_payment(debt, outstanding, amount, currency, payment_rate)
+        remaining = outstanding - applied_amount
+        if forgive_rest and remaining <= 0:
+            raise ValueError("Нет остатка для прощения")
         repayment = self.repo.create_repayment(
             debt_id=debt_id,
             amount=applied_amount,
@@ -426,19 +458,29 @@ class DebtService:
             repayment_date=repayment_date,
             note=note,
         )
+        repayment.settlement = settlement
+        extra_cash = Decimal(settlement["extra"]) if settlement else extra
         self.activity.record(
             user_id=user_id,
             actor_user_id=user_id,
             entity_type="debt",
             entity_id=int(debt.id),
             event_type="repaid",
-            title=f"Погашение · сверх долга {extra:.2f} {debt.currency}".replace(".", ",") if extra else "Погашение долга",
-            metadata={"amount": str(applied_amount + extra), "currency": debt.currency,
-                      "date": repayment_date.isoformat(), "note": note, "extra_amount": str(extra)},
+            title=f"Погашение · сверх долга {extra_cash:.2f} {currency}".replace(".", ",") if extra_cash else "Погашение долга",
+            metadata={"amount": str(amount), "currency": currency, "credited": str(applied_amount),
+                      "debt_currency": debt.currency, "settlement": settlement,
+                      "date": repayment_date.isoformat(), "note": note, "extra_amount": str(extra_cash)},
         )
 
         if applied_amount == outstanding:
             debt.closure_reason = None
+        if forgive_rest:
+            self.db.flush()
+            reason = "Остаток после погашения"
+            if settlement:
+                delta = Decimal(settlement["balance_before"]) - amount
+                reason += f" · {delta:.2f} {currency}".replace(".", ",")
+            self.add_forgiveness(user_id, debt_id, remaining, repayment_date, note=reason, commit=False)
         if not commit:
             self.db.flush()
             return repayment
@@ -457,6 +499,7 @@ class DebtService:
         amount: Decimal,
         forgiven_date: date,
         note: str | None = None,
+        *, commit: bool = True,
     ):
         self._validate_positive_amount(amount, "amount")
         debt = self.repo.get_debt_by_id_for_user(user_id=user_id, debt_id=debt_id, lock=True)
@@ -485,6 +528,9 @@ class DebtService:
             title="Долг прощен",
             metadata={"amount": str(applied_amount), "currency": debt.currency, "date": forgiven_date.isoformat(), "note": note},
         )
+        if not commit:
+            self.db.flush()
+            return forgiveness
         self.db.commit()
         invalidate_dashboard_summary_cache(user_id)
         invalidate_dashboard_analytics_cache(user_id)
@@ -769,6 +815,18 @@ class DebtService:
         outstanding_total = Decimal(original_principal) - repaid_total - forgiven_total
         rate_row = latest_rate_map.get(currency) if currency != base_currency else None
         current_rate = Decimal(rate_row.rate) if rate_row is not None else None
+
+        def to_base(value):
+            return self._resolve_live_base_amount(
+                amount=value, currency=currency, base_currency=base_currency, current_rate=current_rate,
+            )
+
+        # Converted repayments are actual cash. Do not revalue them at today's rate.
+        converted = [row for row in repayments if getattr(row, "settlement", None)]
+        native = repaid_total - sum(row.amount for row in converted)
+        base_repaid = to_base(native) + sum(
+            Decimal(row.settlement["amount"]) - Decimal(row.settlement["extra"]) for row in converted
+        )
         return {
             "id": debt.id,
             "counterparty_id": debt.counterparty_id,
@@ -787,12 +845,7 @@ class DebtService:
                 current_rate=current_rate,
             ),
             "repaid_total": self.operation_service._money(repaid_total),
-            "current_base_repaid_total": self._resolve_live_base_amount(
-                amount=self.operation_service._money(repaid_total),
-                currency=currency,
-                base_currency=base_currency,
-                current_rate=current_rate,
-            ),
+            "current_base_repaid_total": base_repaid,
             "forgiven_total": self.operation_service._money(forgiven_total),
             "current_base_forgiven_total": self._resolve_live_base_amount(
                 amount=self.operation_service._money(forgiven_total),
@@ -816,12 +869,8 @@ class DebtService:
                     **self._serialize_repayment(item),
                     "currency": currency,
                     "base_currency": base_currency,
-                    "current_base_amount": self._resolve_live_base_amount(
-                        amount=Decimal(item.amount) + Decimal(getattr(item, "extra_amount", 0) or 0),
-                        currency=currency,
-                        base_currency=base_currency,
-                        current_rate=current_rate,
-                    ),
+                    "current_base_amount": (Decimal(item.settlement["amount"]) if getattr(item, "settlement", None)
+                                            else to_base(item.cash_amount)),
                 }
                 for item in repayments
             ],

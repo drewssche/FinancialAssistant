@@ -253,7 +253,10 @@
         if (!Number.isFinite(ratio) || ratio <= 0 || !Number.isFinite(outstanding) || outstanding <= 0) {
           return;
         }
-        el.repaymentAmount.value = (outstanding * ratio).toFixed(2);
+        const rate = Number(el.repaymentPresetRow.dataset.rate || 1);
+        if (!(rate > 0)) return;
+        document.getElementById("repaymentForgive").checked = false;
+        el.repaymentAmount.value = (Math.round(outstanding * rate * ratio * 100 + 1e-8) / 100).toFixed(2);
         if (actions.updateRepaymentDeltaHint) {
           actions.updateRepaymentDeltaHint();
         }
@@ -261,6 +264,7 @@
     }
     if (el.repaymentAmount && actions.updateRepaymentDeltaHint) {
       el.repaymentAmount.addEventListener("input", () => {
+        document.getElementById("repaymentForgive").checked = false;
         actions.updateRepaymentDeltaHint();
       });
     }

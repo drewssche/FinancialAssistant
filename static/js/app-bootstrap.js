@@ -1,7 +1,7 @@
 (() => {
   const bundle = document.currentScript?.dataset.bundle;
   const manifest = Array.isArray(window.__APP_SCRIPT_MANIFEST__) ? window.__APP_SCRIPT_MANIFEST__ : [];
-  const assetVersion = "20261228-tag-shares";
+  const assetVersion = "20261228-payouts";
 
   function showBootstrapError(message) {
     const text = String(message || "Не удалось загрузить приложение.");

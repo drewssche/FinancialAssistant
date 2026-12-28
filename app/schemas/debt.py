@@ -12,6 +12,7 @@ class DebtMovementUpdate(BaseModel):
 
 
 class DebtMovementOut(DebtMovementUpdate):
+    settlement: dict | None = None
     extra_amount: Decimal = Decimal("0")
     repayment_limit: Decimal | None = None
     id: int
@@ -33,7 +34,14 @@ class DebtCreate(BaseModel):
     note: str | None = None
 
 
+class DebtMerge(BaseModel):
+    other_ids: list[int] = Field(min_length=1, max_length=30)
+
+
 class DebtRepaymentCreate(BaseModel):
+    payment_currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")
+    payment_rate: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=8)
+    forgive_rest: bool = False
     amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
     expected_outstanding: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
     repayment_date: date
@@ -63,6 +71,7 @@ class DebtUpdate(BaseModel):
 
 
 class DebtRepaymentOut(BaseModel):
+    settlement: dict | None = None
     id: int
     debt_id: int
     amount: Decimal

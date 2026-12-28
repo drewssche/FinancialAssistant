@@ -25,7 +25,7 @@ from app.core.cache import (
     set_json,
 )
 from app.core.logging import log_background_job_event
-from app.db.models import Category, CategoryGroup, DebtIssuance, OperationItemTemplate
+from app.db.models import Category, CategoryGroup, DebtIssuance, OperationItemTemplate, WorkPayout
 from app.repositories.preference_repo import PreferenceRepository
 from app.repositories.operation_repo import OperationRepository
 from app.services.activity_service import ActivityService
@@ -878,6 +878,15 @@ class OperationService:
             item_price_ids=self.repo.list_item_price_ids_for_operation(operation_id=operation_id),
         )
 
+        if item.kind == "income":
+            payout = self.db.scalar(select(WorkPayout).where(
+                WorkPayout.user_id == user_id, WorkPayout.operation_id == item.id,
+            ).with_for_update())
+            if payout:
+                restore_snapshot["work_payout_id"] = payout.id
+                payout.operation_id = None
+                self.db.flush()
+
         self.activity.record(
             user_id=user_id,
             actor_user_id=user_id,
@@ -1028,7 +1037,16 @@ class OperationService:
             if template_ids != {int(item_id) for item_id in available_template_ids}:
                 raise ValueError("A receipt template used by the deleted operation no longer exists")
 
+        payout = None
+        if snapshot.get("work_payout_id"):
+            payout = self.db.scalar(select(WorkPayout).where(
+                WorkPayout.user_id == user_id, WorkPayout.id == snapshot["work_payout_id"],
+            ).with_for_update())
+            if payout and payout.operation_id:
+                raise ValueError("Выплата уже записана заново. Восстановление создаст дубликат.")
         item = self.repo.restore(user_id=user_id, snapshot=operation_data)
+        if payout:
+            payout.operation_id = operation_id
         self.repo.reattach_work_payment_links(user_id=user_id, operation_id=operation_id)
         self.repo.sync_work_payment_link_snapshots(user_id=user_id, operation=item)
         restored_receipts = self.repo.restore_receipt_items(

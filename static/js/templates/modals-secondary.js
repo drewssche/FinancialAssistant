@@ -71,17 +71,35 @@
               <div id="repaymentProgressBar" class="repayment-progress-bar"></div>
             </div>
           </div>
+          <details id="repaymentMerge" class="repayment-merge hidden">
+            <summary>Объединить долги</summary>
+            <div id="repaymentMergeOptions"></div>
+            <button id="repaymentMergeBtn" class="btn btn-secondary btn-xs" type="button">Объединить</button>
+          </details>
           <div id="repaymentPresetRow" class="repayment-preset-row">
             <button class="btn btn-secondary btn-xs" type="button" data-repayment-preset="0.25">25%</button>
             <button class="btn btn-secondary btn-xs" type="button" data-repayment-preset="0.5">50%</button>
             <button class="btn btn-secondary btn-xs" type="button" data-repayment-preset="1">Весь остаток</button>
           </div>
-          <div id="repaymentAmountField" class="money-input-wrap" data-money-input-wrap>
-            <input id="repaymentAmount" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Сумма" title="Можно вводить выражения: 1000+250/2" required />
+          <div class="repayment-entry">
+          <div id="repaymentAmountField" class="money-input-wrap money-input-no-suffix">
+            <input id="repaymentAmount" aria-label="Сумма платежа" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Сумма" title="Можно вводить выражения: 1000+250/2" required />
+          </div>
+            <select id="repaymentCurrency" aria-label="Валюта платежа"></select>
+          </div>
+          <div id="repaymentQuote" class="repayment-quote hidden">
+            <label class="field"><span id="repaymentRateLabel"></span>
+              <input type="text" inputmode="decimal" id="repaymentRate" placeholder="Курс" autocomplete="off" />
+            </label>
+            <span id="repaymentRateInfo" class="muted-small"></span>
           </div>
           <div class="repayment-delta-box">
+            <div id="repaymentCredit" class="hidden muted-small" aria-live="polite"></div>
             <div class="muted-small">До: <span id="repaymentBeforeValue">0.00</span></div>
             <div class="muted-small">После: <span id="repaymentAfterValue">0.00</span></div>
+            <label id="repaymentForgiveRow" class="repayment-option hidden">
+              <input type="checkbox" id="repaymentForgive" /><span id="repaymentForgiveLabel"></span>
+            </label>
             <div id="repaymentCarryRow" class="hidden">
               <div class="muted-small" aria-live="polite" id="repaymentCarryValue"></div>
             </div>

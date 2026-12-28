@@ -981,3 +981,79 @@ def test_receipt_paid_by_counterparty_has_personal_categories_and_only_repayment
         "income_total": "10.00", "expense_total": "6.00", "balance": "4.00", "total": 4,
     }
     assert client.get(flow, params={"direction": "outflow"}).json()["total"] == 2
+
+
+def test_merge_two_receipts_and_take_one_base_currency_payment(client):
+    receipts = []
+    ids = []
+    for day, amount in (("2026-12-25", "689.95"), ("2026-12-26", "557.45")):
+        res = client.post("/api/v1/operations", json={
+            "kind": "expense", "currency": "RUB", "fx_rate": "0.036641", "operation_date": day,
+            "receipt_items": [{"name": "Набор", "quantity": 2, "unit_price": amount, "shop_name": "Кафе",
+                               "debt_shares": [_owed("Саша", 1, amount)]}],
+        })
+        assert res.status_code == 201, res.text
+        shares = f"/api/v1/operations/{res.json()['id']}/shares"
+        receipts.append((shares, client.get(shares).json()["personal"]))
+        ids.append(client.get(shares).json()["shares"][0]["debt_id"])
+    assert ids[0] != ids[1]
+    path = f"/api/v1/debts/{ids[0]}"
+    merge = {"other_ids": ids[1:]}
+    assert client.post(path + "/merge", json={"other_ids": ids}).status_code == 400
+    app.dependency_overrides[get_current_user_id] = lambda: 2
+    try:
+        assert client.post(path + "/merge", json=merge).status_code == 404
+        assert client.get(path + "/repayment-rate").status_code == 404
+    finally:
+        app.dependency_overrides[get_current_user_id] = _override_current_user_id
+    combined = client.post(path + "/merge", json=merge)
+    assert combined.status_code == 200 and combined.json()["outstanding_total"] == "1247.40", combined.text
+    assert len(combined.json()["issuances"]) == 2
+    assert client.post(path + "/merge", json=merge).status_code == 404
+    for shares, personal in receipts:
+        info = client.get(shares).json()
+        assert info["personal"] == personal and info["shares"][0]["debt_id"] == ids[0]
+    quote = client.get(path + "/repayment-rate").json()
+    assert quote["rate"] == "0.03664100"
+    payment = dict(amount="45.00", expected_outstanding="1247.40", repayment_date="2026-12-28",
+                   payment_currency="BYN", payment_rate=quote["rate"], forgive_rest=True)
+    for invalid in [dict(expected_outstanding="999"), dict(payment_currency="USD"), dict(payment_rate=None)]:
+        assert client.post(path + "/repayments", json={**payment, **invalid}).status_code == 400
+    response = client.post(path + "/repayments", json=payment)
+    assert response.status_code == 201, response.text
+    assert response.json()["amount"] == "1228.13"
+    assert client.post(path + "/repayments", json=payment).status_code == 400
+    card, = client.get("/api/v1/debts/cards?include_closed=true").json()
+    debt, = card["debts"]
+    assert debt["outstanding_total"] == "0.00" and debt["current_base_repaid_total"] == "45.00"
+    assert debt["forgiven_total"] == "19.27" and "0,71 BYN" in debt["forgivenesses"][0]["note"]
+    assert debt["repayments"][0]["settlement"]["currency"] == "BYN"
+    url = "/api/v1/operations/money-flow"
+    cash, = client.get(url + "?currency_scope=base").json()["items"]
+    assert cash["original_amount"] == cash["amount"] == "45.00" and cash["currency"] == "BYN"
+    assert client.get(url + "?currency_scope=foreign").json()["total"] == 2
+    assert client.get(url + "/summary?source=debt").json()["income_total"] == "45.00"
+    assert _breakdown(client, day="2026-12-28")["cashflow_income_total"] == "45.00"
+    movement = path + "/movements/repayment/" + str(response.json()["id"])
+    assert client.get(movement).json()["amount"] == "45.00"
+    edit = {"amount": "45.00", "event_date": "2026-12-28", "note": "Округлено"}
+    assert client.patch(movement, json=edit).status_code == 200
+    assert client.patch(movement, json={**edit, "amount": 46}).status_code == 400
+
+
+@pytest.mark.parametrize("cash,left,extra", [("45.00", "19.27", "0.00"), ("45.71", "0.00", "0.00"),
+                                             ("46.00", "0.00", "0.29")])
+def test_payment_in_base_currency_never_assumes_waiver_or_reverse_debt(client, cash, left, extra):
+    debt = client.post("/api/v1/debts", json={"counterparty": "Друг", "direction": "borrow",
+        "currency": "RUB", "principal": "1247.40", "start_date": "2026-12-26"}).json()
+    payload = dict(amount=cash, expected_outstanding="1247.40", repayment_date="2026-12-28",
+                   payment_currency="BYN", payment_rate="0.036641")
+    response = client.post(f"/api/v1/debts/{debt['id']}/repayments", json=payload)
+    assert response.status_code == 201, response.text
+    debt, = client.get("/api/v1/debts/cards?include_closed=true").json()[0]["debts"]
+    assert debt["outstanding_total"] == left and debt["forgivenesses"] == []
+    if left != "0.00":
+        preview, = client.get("/api/v1/dashboard/debts/preview").json()
+        assert preview["repaid_total"] == cash
+    row, = client.get("/api/v1/operations/money-flow?currency_scope=base").json()["items"]
+    assert row["flow_direction"] == "outflow" and row["extra_amount"] == extra and row["amount"] == cash

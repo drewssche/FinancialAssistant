@@ -20,6 +20,7 @@
     state.editDebtMovement = null;
     el.editModal?.classList.remove("editing-debt-movement");
     if (el.editCurrency) el.editCurrency.disabled = false;
+    document.getElementById("editAmount").readOnly = false;
   }
 
   async function open(debtId, flowId) {
@@ -32,6 +33,7 @@
     state.editDebtMovement = { ...item, url };
     document.getElementById("editTitle").textContent = "Редактировать операцию";
     document.getElementById("editAmount").value = item.amount;
+    document.getElementById("editAmount").readOnly = Boolean(item.settlement);
     document.getElementById("editAmount").addEventListener("input", showPaymentContext);
     showPaymentContext();
     core.syncDateFieldValue(document.getElementById("editDate"), item.event_date);

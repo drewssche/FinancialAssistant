@@ -204,10 +204,10 @@ class OperationMoneyFlowService:
                 for debt in card.get("debts", []) or []:
                     debt_currency = str(debt.get("currency") or base_currency).upper()
                     debt_base_currency = str(debt.get("base_currency") or base_currency).upper()
-                    if not include_currency(debt_currency, debt_base_currency):
-                        continue
                     direction_sign = -1 if str(debt.get("direction") or "lend") == "lend" else 1
                     for issuance in debt.get("issuances", []) or []:
+                        if not include_currency(debt_currency, debt_base_currency):
+                            continue
                         if issuance.get("receipt_operation_id"):
                             continue  # The cash already left with the whole receipt.
                         event_date = issuance.get("issuance_date")
@@ -242,6 +242,10 @@ class OperationMoneyFlowService:
                         if self._matches_query(item, q):
                             self._append_bounded(items, item)
                     for repayment in debt.get("repayments", []) or []:
+                        settled = repayment.get("settlement") or {}
+                        cash_currency = settled.get("currency", debt_currency)
+                        if not include_currency(cash_currency, debt_base_currency):
+                            continue
                         event_date = repayment.get("repayment_date")
                         if not include_event_date(event_date):
                             continue
@@ -249,7 +253,7 @@ class OperationMoneyFlowService:
                         if not include_direction(flow_direction):
                             continue
                         is_lend = direction_sign < 0
-                        cash = repayment.get("cash_amount") or repayment.get("amount") or 0
+                        cash = settled.get("amount") or repayment.get("cash_amount") or repayment.get("amount") or 0
                         item = {
                             "id": f"debt-repayment:{repayment['id']}",
                             "source_kind": "debt",
@@ -260,8 +264,8 @@ class OperationMoneyFlowService:
                                 repayment.get("current_base_amount") or cash
                             ),
                             "original_amount": self.operations._money(cash),
-                            "extra_amount": self.operations._money(repayment.get("extra_amount") or 0),
-                            "currency": debt_currency,
+                            "extra_amount": self.operations._money(settled.get("extra") or repayment.get("extra_amount") or 0),
+                            "currency": cash_currency,
                             "base_currency": debt_base_currency,
                             "fx_rate": self.operations._rate(Decimal("1")),
                             "title": "Мне вернули долг" if is_lend else "Я вернул долг",

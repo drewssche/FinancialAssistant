@@ -23,6 +23,7 @@ from app.db.models import (
     OperationItemTemplate,
     OperationReceiptItem,
     PlanOperationEvent,
+    WorkPayout,
     WorkPaymentLink,
 )
 from app.repositories.operation_item_template_repo import OperationItemTemplateRepository
@@ -568,7 +569,9 @@ class OperationRepository:
                 WorkPaymentLink.user_id == user_id,
                 WorkPaymentLink.operation_id == operation_id,
             ).limit(1)
-        ) is not None
+        ) is not None or self.db.scalar(select(WorkPayout.id).where(
+            WorkPayout.user_id == user_id, WorkPayout.operation_id == operation_id
+        )) is not None
 
     def reattach_work_payment_links(self, *, user_id: int, operation_id: int) -> int:
         result = self.db.execute(

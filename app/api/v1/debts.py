@@ -13,6 +13,7 @@ from app.schemas.debt import (
     DebtForgivenessOut,
     DebtIssuanceCreate,
     DebtIssuanceOut,
+    DebtMerge,
     DebtMovementOut,
     DebtMovementUpdate,
     DebtOut,
@@ -105,6 +106,26 @@ def create_debt(
     return DebtOut(**item)
 
 
+@router.get("/{debt_id}/repayment-rate")
+def repayment_rate(debt_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    try:
+        return DebtService(db).repayment_rate(user_id, debt_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/{debt_id}/merge", response_model=DebtOut)
+def merge_debts(debt_id: int, payload: DebtMerge, user_id: int = Depends(get_current_user_id),
+                db: Session = Depends(get_db)):
+    service = DebtService(db)
+    try:
+        service.merge_debts(user_id, debt_id, payload.other_ids)
+        return service.get_debt_with_repayments(user_id, debt_id)
+    except (LookupError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(404 if isinstance(exc, LookupError) else 400, str(exc)) from exc
+
+
 @router.post("/{debt_id}/repayments", response_model=DebtRepaymentOut, status_code=status.HTTP_201_CREATED)
 def create_repayment(
     debt_id: int,
@@ -117,12 +138,10 @@ def create_repayment(
         repayment = service.add_repayment(
             user_id=user_id,
             debt_id=debt_id,
-            amount=payload.amount,
-            repayment_date=payload.repayment_date,
-            expected_outstanding=payload.expected_outstanding,
-            note=payload.note,
+            **payload.model_dump(),
         )
-        return repayment
+        debt = service.get_debt_with_repayments(user_id, debt_id)
+        return next(row for row in debt["repayments"] if row["id"] == repayment.id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except LookupError as exc:

@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import exists, extract, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Operation, WorkPaymentLink
+from app.db.models import Operation, WorkPaymentLink, WorkPayout
 
 
 class WorkEarningsRepository:
@@ -21,11 +21,14 @@ class WorkEarningsRepository:
                 WorkPaymentLink.snapshot_operation_id == Operation.id,
             ),
         ))
+        payout = exists(select(WorkPayout.id).where(
+            WorkPayout.user_id == user_id, WorkPayout.operation_id == Operation.id,
+        ))
         return (
             Operation.user_id == user_id,
             Operation.kind == "income",
             Operation.operation_date <= received_through,
-            or_(linked, Operation.category_id.in_(sorted(category_ids))),
+            or_(linked, payout, Operation.category_id.in_(sorted(category_ids))),
         )
 
     def first_payment_date(self, *, user_id: int, category_ids: set[int], received_through: date):

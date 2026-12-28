@@ -1159,3 +1159,67 @@ def test_forgiveness_flow_closes_debt_with_forgiven_request(static_server_url: s
     assert getattr(page, "_forgiveness_calls", [])[0]["amount"] == "100.00"
     assert getattr(page, "_forgiveness_calls", [])[0]["note"] is None
     assert "Долги не найдены" in page.locator("#debtsCards").inner_text()
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("width", [390, 1366])
+def test_repay_currency_and_explicit_remainder(static_server_url, page_with_debts_api_mock, width):
+    page = page_with_debts_api_mock
+    page.set_viewport_size({"width": width, "height": 840})
+    page.route("**/api/v1/debts/9001/repayment-rate", lambda r: r.fulfill(json={"rate": "0.03664100"}))
+    page.goto(f"{static_server_url}/static/index.html")
+    _login_via_mock_telegram(page)
+    page.evaluate("window.App.getRuntimeModule('navigation').switchSection('debts')")
+    page.wait_for_selector("#debtsSection:not(.hidden)")
+    page.evaluate("""async () => {
+      const debt = window.App.state.debtCardsCache[0].debts[0];
+      Object.assign(debt, {currency: 'RUB', base_currency: 'BYN', principal: '1247.40', outstanding_total: '1247.40'});
+      await window.App.actions.openDebtRepaymentModal(9001);
+    }""")
+    page.select_option("#repaymentCurrency", "BYN")
+    sync_api.expect(page.locator("#repaymentRate")).to_have_value("3,6641")
+    page.click("[data-repayment-preset='1']")
+    assert page.input_value("#repaymentAmount") == "45.71"
+    page.fill("#repaymentAmount", "45")
+    assert "19,27" in page.inner_text("#repaymentAfterValue")
+    assert "0,71" in page.inner_text("#repaymentForgiveLabel")
+    assert not page.is_checked("#repaymentForgive")
+    assert page.locator("#debtRepaymentForm").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.check("#repaymentForgive")
+    assert "0,00" in page.inner_text("#repaymentAfterValue")
+    page.fill("#repaymentAmount", "46")
+    assert not page.is_checked("#repaymentForgive") and not page.is_visible("#repaymentForgive")
+    assert "0,29" in page.inner_text("#repaymentCarryValue")
+    page.fill("#repaymentAmount", "45")
+    page.check("#repaymentForgive")
+    with page.expect_request("**/debts/9001/repayments") as pending:
+        page.click("#submitDebtRepaymentBtn")
+    payload = pending.value.post_data_json
+    assert payload["payment_currency"] == "BYN" and payload["payment_rate"] == "0.03664100"
+    assert payload["amount"] == "45.00" and payload["forgive_rest"] is True
+
+
+@pytest.mark.e2e
+def test_merge_debts_keeps_repayment_optional(static_server_url, page_with_debts_api_mock):
+    page = page_with_debts_api_mock
+    page.goto(f"{static_server_url}/static/index.html")
+    _login_via_mock_telegram(page)
+    page.evaluate("window.App.getRuntimeModule('navigation').switchSection('debts')")
+    initial = page.evaluate("""async () => {
+      const card = window.App.state.debtCardsCache[0];
+      card.debts.push({...card.debts[0], id: 9020, principal:'25.00', outstanding_total:'25.00'});
+      await window.App.actions.openDebtRepaymentModal(9001);
+      return card;
+    }""")
+    merged = dict(initial["debts"][0], principal="125.00", outstanding_total="125.00")
+    page.route("**/api/v1/debts/cards?*", lambda r: r.fulfill(json=[dict(initial, debts=[merged])]))
+    page.route("**/api/v1/debts/9001/merge", lambda r: r.fulfill(json=merged))
+    page.locator("#repaymentMerge summary").click()
+    page.locator("#repaymentMergeOptions input").check()
+    page.locator("#repaymentMergeBtn").click()
+    with page.expect_request("**/debts/9001/merge") as pending:
+        page.click("#confirmDeleteBtn")
+    assert pending.value.post_data_json == {"other_ids": [9020]}
+    sync_api.expect(page.locator("#repaymentOutstanding")).to_contain_text("125,00")
+    assert page.input_value("#repaymentAmount") == ""
+    assert not page.is_visible("#repaymentMerge")

@@ -344,3 +344,27 @@ class WorkCompanyOut(BaseModel):
     positions: list[str]
     earnings: list[WorkCompanyEarningOut]
     periods: list[WorkCompanyPeriodOut]
+
+
+class WorkPayoutPlan(BaseModel):
+    kind: Literal["bonus", "vacation"]
+    period: str | None = Field(default=None, pattern=r"^20[0-9]{2}-(07|12)$")
+    vacation_start: date | None = None
+    vacation_end: date | None = None
+    scheduled_date: date | None = None
+
+    @model_validator(mode="after")
+    def valid_period(self):
+        if self.kind == "bonus":
+            if not self.period or self.vacation_start or self.vacation_end:
+                raise ValueError("Укажите полугодие для премии")
+        elif self.period or bool(self.vacation_start) != bool(self.vacation_end):
+            raise ValueError("Заполните обе даты отпуска или оставьте их пустыми")
+        elif self.vacation_start and self.vacation_end < self.vacation_start:
+            raise ValueError("Проверьте даты отпуска")
+        return self
+
+
+class WorkPayoutConfirm(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    received_date: date

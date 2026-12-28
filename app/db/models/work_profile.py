@@ -72,3 +72,19 @@ class WorkDayOverride(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class WorkPayout(Base):
+    """The linked operation is the only source of the actual amount and date."""
+
+    __tablename__ = "work_payouts"
+    __table_args__ = (UniqueConstraint("user_id", "period", name="uq_work_payout_period"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(12))
+    period: Mapped[str | None] = mapped_column(String(7))  # YYYY-07 / YYYY-12 for bonuses only
+    vacation_start: Mapped[date | None] = mapped_column(Date)
+    vacation_end: Mapped[date | None] = mapped_column(Date)
+    scheduled_date: Mapped[date | None] = mapped_column(Date)
+    operation_id: Mapped[int | None] = mapped_column(ForeignKey("operations.id", ondelete="SET NULL"), unique=True)

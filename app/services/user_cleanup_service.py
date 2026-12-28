@@ -18,6 +18,7 @@ from app.db.models import (
     OperationReceiptItem,
     User,
     UserPreference,
+    WorkPayout,
 )
 
 
@@ -35,6 +36,7 @@ def hard_delete_user(db: Session, *, user_id: int) -> bool:
     db.execute(delete(CatalogVariantCode).where(CatalogVariantCode.user_id == user_id))
     db.execute(delete(CatalogVariant).where(CatalogVariant.user_id == user_id))
     db.execute(delete(OperationReceiptItem).where(OperationReceiptItem.user_id == user_id))
+    db.execute(delete(WorkPayout).where(WorkPayout.user_id == user_id))
     db.execute(delete(Operation).where(Operation.user_id == user_id))
     db.execute(delete(OperationItemPrice).where(OperationItemPrice.template_id.in_(template_ids_subq)))
     db.execute(delete(OperationItemTemplate).where(OperationItemTemplate.user_id == user_id))

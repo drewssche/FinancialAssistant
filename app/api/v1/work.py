@@ -16,12 +16,15 @@ from app.schemas.work import (
     WorkPaymentHistoryOut,
     WorkPaymentHistoryItemOut,
     WorkPaymentLinkIn,
+    WorkPayoutPlan,
+    WorkPayoutConfirm,
     WorkProfileOut,
     WorkProfileUpdate,
     WorkStatisticsOut,
     WorkCompanyOut,
 )
 from app.services.work_service import WorkService
+from app.services.work_payouts import WorkPayoutService
 
 
 router = APIRouter(prefix="/work", tags=["work"], dependencies=[Depends(get_current_admin_user)])
@@ -253,3 +256,47 @@ def delete_contract(
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/payouts")
+def work_payouts(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    return WorkPayoutService(db, user_id).list()
+
+
+@router.post("/payouts")
+@router.put("/payouts/{payout_id}")
+def plan_payout(payload: WorkPayoutPlan, payout_id: int | None = None,
+                user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    service = WorkPayoutService(db, user_id)
+    try:
+        result = service.save(payload, payout_id).id
+        db.commit()
+        return {"id": result}
+    except (LookupError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(404 if isinstance(exc, LookupError) else 400, str(exc)) from exc
+
+
+@router.delete("/payouts/{payout_id}", status_code=204, response_class=Response)
+def cancel_payout(payout_id: int, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    try:
+        WorkPayoutService(db, user_id).cancel(payout_id)
+        db.commit()
+        return Response(status_code=204)
+    except (LookupError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(404 if isinstance(exc, LookupError) else 400, str(exc)) from exc
+
+
+@router.post("/payouts/{payout_id}/confirm")
+def confirm_payout(payout_id: int, payload: WorkPayoutConfirm, user_id: int = Depends(get_current_user_id),
+                   db: Session = Depends(get_db)):
+    service = WorkPayoutService(db, user_id)
+    try:
+        operation_id = service.confirm(payout_id, **payload.model_dump())
+        db.commit()
+        service.operations._invalidate_caches(user_id)
+        return {"operation_id": operation_id}
+    except (LookupError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(404 if isinstance(exc, LookupError) else 400, str(exc)) from exc

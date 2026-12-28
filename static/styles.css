@@ -39,6 +39,7 @@
 @import url("/static/css/ui-consistency.css?v=20261221-daylight");
 @import url("/static/css/receipt-debts.css?v=20261221-daylight");
 @import url("/static/css/entry-history.css?v=20261221-history");
+@import url("/static/css/work-payouts.css?v=20261228-payouts");
 /* Work timesheet */
 .work-section-head { gap: 16px; align-items: flex-start; }
 .work-month-control { display: flex; align-items: center; gap: 10px; }

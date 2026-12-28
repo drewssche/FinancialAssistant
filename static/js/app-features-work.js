@@ -832,6 +832,7 @@
     const nextSnapshot = await core.requestJson(`/api/v1/work/month?year=${year}&month=${month}`, authOptions());
     if (request.key !== currentWorkLoadKey()) return;
     snapshot = nextSnapshot;
+    void window.App.getRuntimeModule("work-payouts").load(snapshot);
     const loadedMonth = `${Number(snapshot.year)}-${String(Number(snapshot.month)).padStart(2, "0")}`;
     if (loadedMonth === isoMonth(observedLocalDate)) midnightReloadPending = false;
     resetLiveBaseline();

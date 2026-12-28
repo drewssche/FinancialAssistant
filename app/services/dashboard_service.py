@@ -344,6 +344,11 @@ class DashboardService:
         debt_service = DebtService(self.db)
         latest_rate_map = debt_service.currency_repo.get_latest_rate_map(user_id=user_id)
         rows = debt_repo.list_active_dashboard_preview_rows(user_id=user_id)
+        # Aggregated principal alone cannot tell us how much was returned in base currency.
+        partial = [int(row[0]) for row in rows if row[9]]
+        repayments = {}
+        for payment in debt_repo.list_repayments_for_debts(partial):
+            repayments.setdefault(payment.debt_id, []).append(payment)
         grouped: dict[int, dict] = {}
         ordered_counterparty_ids: list[int] = []
         for row in rows:
@@ -380,18 +385,12 @@ class DashboardService:
             repaid_total = self._money(row[9])
             debt = debt_service._serialize_debt_item(
                 debt=debt_like,
-                repayments=[type("DebtRepaymentLike", (), {"id": 0, "debt_id": int(row[0]), "amount": repaid_total, "repayment_date": row[12], "note": None, "created_at": row[15]})()] if repaid_total > 0 else [],
+                repayments=repayments.get(int(row[0]), []),
                 forgivenesses=[],
                 issuances=[],
                 latest_rate_map=latest_rate_map,
             )
             debt["repaid_total"] = repaid_total
-            debt["current_base_repaid_total"] = debt_service._resolve_live_base_amount(
-                amount=repaid_total,
-                currency=debt["currency"],
-                base_currency=debt["base_currency"],
-                current_rate=debt["current_rate"],
-            )
             debt["forgiven_total"] = self._money(row[10])
             debt["current_base_forgiven_total"] = debt_service._resolve_live_base_amount(
                 amount=debt["forgiven_total"],

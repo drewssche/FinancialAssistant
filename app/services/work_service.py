@@ -3,11 +3,12 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.cache import invalidate_plans_cache
-from app.db.models import EmploymentContract, WorkDayOverride, WorkPaymentLink, WorkProfile
+from app.db.models import EmploymentContract, WorkDayOverride, WorkPaymentLink, WorkPayout, WorkProfile
 from app.repositories.work_repo import WorkRepository
 from app.services.activity_service import ActivityService
 from app.services.fx_rate_policy_service import FxRatePolicyService
@@ -447,6 +448,10 @@ class WorkService:
             date_to=max(cycle_end, advance_effective),
             received_through=min(max(cycle_end, advance_effective), current_day),
         )
+        # A bonus paid on payday is still an extra, never a salary/advance match.
+        payout_ids = set(self.db.scalars(select(WorkPayout.operation_id).where(
+            WorkPayout.user_id == user_id, WorkPayout.operation_id.in_([r.Operation.id for r in category_rows]),
+        ))) if category_rows else set()
         consumed_category_operation_ids: set[int] = set()
         effective_date_counts: dict[date, int] = {}
         for _, _, _, effective, _, _ in component_specs:
@@ -466,7 +471,7 @@ class WorkService:
                     for row in category_rows:
                         operation = row.Operation
                         operation_id = int(operation.id)
-                        if operation_id in consumed_category_operation_ids:
+                        if operation_id in payout_ids or operation_id in consumed_category_operation_ids:
                             continue
                         if operation.operation_date != effective:
                             continue
@@ -874,6 +879,10 @@ class WorkService:
             raise ValueError("Дата операции выплаты должна быть не раньше 01.01.2000")
         if operation.operation_date > datetime.now(WORK_TIMEZONE).date():
             raise ValueError("Будущую операцию нельзя отметить как фактически полученную выплату")
+        if self.db.scalar(select(WorkPayout.id).where(
+            WorkPayout.user_id == user_id, WorkPayout.operation_id == operation_id,
+        )):
+            raise ValueError("Эта операция уже связана с премией или отпускными")
         if self.repo.get_payment_link_by_operation(user_id=user_id, operation_id=operation_id):
             raise ValueError("Операция уже связана с выплатой")
         try:

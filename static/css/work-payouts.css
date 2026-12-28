@@ -1,0 +1,45 @@
+.repayment-entry, .repayment-quote { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.repayment-entry #repaymentAmountField { flex: 1; min-width: 0; }
+.repayment-entry #repaymentCurrency { flex: 0 0 92px; min-width: 0; }
+#repaymentQuote { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 14px; align-items: end; }
+#repaymentQuote label, #repaymentQuote input { width: 100%; min-width: 0; }
+#repaymentRateInfo { line-height: 1.4; padding-block: 5px; }
+.repayment-option { display: flex; gap: 9px; align-items: center; font-size: 13px; overflow-wrap: anywhere; }
+#debtRepaymentForm .repayment-option input { flex: none; width: 18px; height: 18px; margin: 0; }
+#repaymentForgiveRow { padding-block: 6px 2px; }
+#repaymentCredit { color: var(--text); font-weight: 650; }
+#repaymentMergeOptions { display: grid; gap: 8px; margin-block: 10px; }
+.repayment-merge summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+
+.work-payouts { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); font-size: 14px; min-width: 0; }
+#workPayouts { margin-top: 16px; }
+#plansPayouts { margin-bottom: 12px; }
+.payout-heading, .payout-row, .payout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.payout-heading, .payout-row { justify-content: space-between; }
+.payout-heading strong { font-size: 15px; }
+.payout-row { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border); }
+.payout-row > div { min-width: 0; }
+.payout-row .muted-small { margin-top: 4px; }
+.payout-actions .btn { min-height: 34px; padding-inline: 12px; }
+.payout-actions [data-pay-confirm] { color: var(--text-positive); font-weight: 650; }
+.payout-history { margin-top: 12px; }
+.payout-history summary { color: var(--muted); font-weight: 600; cursor: pointer; padding-block: 4px; font-size: 13px; }
+.payout-paid > div:last-child strong { color: var(--text-positive); }
+.payout-dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); width: min(430px, calc(100vw - 28px)); max-height: 90dvh; padding: 20px; border-radius: 18px; margin: auto; box-shadow: 0 24px 70px #00163a33; }
+.payout-dialog::backdrop { background: #0a18365c; }
+.payout-dialog form { display: grid; gap: 16px; }
+.payout-dialog .payout-heading { flex-wrap: nowrap; }
+.payout-dialog .payout-heading h3 { font-size: 17px; margin: 0; }
+.payout-dialog .payout-actions { justify-content: flex-end; }
+.payout-dialog .payout-actions button { min-height: 42px; }
+.payout-dialog .field { min-width: 0; display: grid; gap: 6px; }
+.payout-dialog input, .payout-dialog select { width: 100%; min-width: 0; min-height: 42px; }
+.payout-dialog .muted-small { line-height: 1.45; }
+.payout-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.payout-error { color: var(--text-negative); font-size: 13px; }
+.payout-error:empty { display: none; }
+@media(max-width: 420px) {
+  .payout-dates { grid-template-columns: minmax(0,1fr); }
+  .payout-dialog { padding: 16px; }
+  .payout-actions .btn { min-height: 40px; }
+}

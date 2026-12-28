@@ -11,6 +11,7 @@ from app.db.models import (
     Operation,
     PlanOperation,
     WorkDayOverride,
+    WorkPayout,
     WorkPaymentLink,
     WorkProfile,
 )
@@ -90,6 +91,7 @@ class WorkRepository:
             Operation.kind == "income",
             Operation.operation_date >= date_from,
             Operation.operation_date <= date_to,
+            ~exists(select(WorkPayout.id).where(WorkPayout.operation_id == Operation.id)),
         ]
         if q:
             conditions.append(search_any(q, Operation.note, Category.name, Operation.currency))

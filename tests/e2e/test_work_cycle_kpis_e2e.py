@@ -392,3 +392,63 @@ def test_work_payment_category_keeps_catalog_icon(work_page):
     page.locator('[data-work-view="payments"]').click()
     expect(page.locator('#workActualPaymentsList .category-chip-icon')).to_have_text('💰')
     expect(page.locator('#workActualPaymentsList .category-chip-text')).to_have_text('Зарплата')
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("width", [390, 1366])
+def test_work_unknown_payouts_can_be_dated_and_confirmed(work_page, width):
+    page, snapshot = work_page
+    page.set_viewport_size({"width": width, "height": 840})
+    rows = [{"id": 1, "period": "2026-12", "kind": "bonus", "title": "Премия по КПИ · II полугодие 2026"},
+            {"id": 2, "period": "2026-07", "kind": "bonus", "title": "Премия по КПИ · I полугодие 2026",
+             "operation_id": 201, "amount": "2075.00", "currency": "BYN", "received_date": "2026-07-09"}]
+    submitted = []
+
+    def payouts(route, request):
+        if request.method == "GET":
+            return route.fulfill(json={"items": rows, "currency": "BYN"})
+        payload = request.post_data_json
+        submitted.append(payload)
+        if request.url.endswith("/confirm"):
+            rows[2].update(**payload, operation_id=333, currency="BYN")
+            return route.fulfill(json={"operation_id": 333})
+        if request.method == "POST":
+            rows.append({"id": 3, "title": "Отпускные", **payload})
+        else:
+            rows[2].update(**payload)
+        route.fulfill(json={"id": 3})
+
+    page.route("**/api/v1/work/payouts", payouts)
+    page.route("**/api/v1/work/payouts/**", payouts)
+    page.route("**/api/v1/plans", lambda route: route.fulfill(json={"items": []}))
+    page.route("**/api/v1/plans/history", lambda route: route.fulfill(json={"items": []}))
+    page.route("**/api/v1/plans/forecast?*", lambda route: route.fulfill(json={"items": []}))
+    page.evaluate("window.App.getRuntimeModule('work').loadWorkSection({refresh:true})")
+    host = page.locator("#workPayouts")
+    expect(host).to_contain_text("Декабрь 2026")
+    host.locator("[data-pay-new='vacation']").click()
+    dialog = page.locator("dialog.payout-dialog")
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    dialog.locator("[type=submit]").click()
+    expect(host).to_contain_text("Дата выплаты не задана")
+    assert submitted[0]["vacation_start"] is submitted[0]["scheduled_date"] is None
+    page.evaluate("window.App.getRuntimeModule('navigation').switchSection('plans')")
+    page.locator('[data-plans-horizon="all"]').click()
+    planned = page.locator("#plansPayouts")
+    expect(planned).to_contain_text("Дата выплаты не задана")
+    planned.locator("[data-pay-edit='3']").click()
+    dialog.locator("[name=scheduled_date]").fill("2026-09-10")
+    dialog.locator("[type=submit]").click()
+    expect(dialog).to_be_hidden()
+    expect(planned).to_contain_text("10.09.2026")
+    page.locator('[data-plans-horizon="7"]').click()
+    expect(planned).not_to_contain_text("Декабрь 2026")
+    planned.locator("[data-pay-confirm='3']").click()
+    dialog.locator("[name=amount]").fill("123,45")
+    dialog.locator("[type=submit]").click()
+    expect(planned).to_be_hidden()
+    assert submitted[-1] == {"received_date": "2026-09-07", "amount": "123.45"}
+    page.evaluate("window.App.getRuntimeModule('navigation').switchSection('work')")
+    host.locator("summary").click()
+    expect(host).to_contain_text("№333")
+    assert host.evaluate("el => el.scrollWidth <= el.clientWidth + 1")

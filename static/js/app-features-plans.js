@@ -243,13 +243,14 @@
     void renderPlansSection();
   });
 
-  async function renderPlansSection() {
+  async function renderPlansSection({refreshForecast = true} = {}) {
     const isHistoryTab = (state.plansTab || "due") === "history";
     document.getElementById("plansKpiGrid")?.classList.toggle("hidden", isHistoryTab);
     el.plansStatusTabs?.classList.toggle("hidden", isHistoryTab);
     el.plansHistoryEventTabs?.classList.toggle("hidden", !isHistoryTab);
     if (!el.plansList) return;
     if (isHistoryTab) {
+      document.getElementById("plansPayouts").classList.add("hidden");
       const history = getFilteredHistoryItems();
       el.plansList.innerHTML = history.length ? history.map(renderHistoryCard).join("")
         : "<div class='panel muted-small'>История по выбранному фильтру пока пуста</div>";
@@ -258,14 +259,15 @@
     core.syncSegmentedActive(document.getElementById("plansHorizonTabs"), "plans-horizon", String(forecastDays ?? "all"));
     const period = getPlanPeriodBounds(forecastDays);
     const matching = getFilteredPlans(getActivePlansForPeriod(period));
-    const summary = summarizePlans(matching);
+    const payouts = window.App.getRuntimeModule("work-payouts").plans(period, getFilteredPlans);
+    const summary = summarizePlans([...matching, ...payouts]);
     const labels = { all: `Все сроки · ${summary.activeCount}`, overdue: `Просрочено${summary.overdueCount ? ` · ${summary.overdueCount}` : ""}`, due: `Сегодня${summary.todayCount ? ` · ${summary.todayCount}` : ""}`, upcoming: `Впереди · ${summary.upcomingCount}` };
     el.plansStatusTabs?.querySelectorAll("[data-plan-status]").forEach(button => { button.textContent = labels[button.dataset.planStatus]; });
     const status = state.plansStatusFilter || "all";
     const items = status === "all" ? matching : matching.filter(item => item.status === status);
     el.plansList.innerHTML = items.length ? items.map(item => renderPlanCard(item, { today: period.dateFrom })).join("")
-      : "<div class='panel muted-small'>Планов для выбранного фильтра пока нет</div>";
-    void renderForecast();
+      : payouts.some(row => status === "all" || row.status === status) ? "" : "<div class='panel muted-small'>Планов для выбранного фильтра пока нет</div>";
+    if (refreshForecast) void renderForecast();
   }
 
   const editor = window.App.getRuntimeModule("plans-editor")({ state, el, core, operationModal, plansRecurrence });
@@ -327,6 +329,7 @@
   }
 
   async function loadPlans(options = {}) {
+    if (state.activeSection === "plans") void window.App.getRuntimeModule("work-payouts").load();
     const { force = false } = options;
     const { signal = null } = options;
     const cacheKey = getPlansCacheKey();

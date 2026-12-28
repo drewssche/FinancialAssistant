@@ -487,6 +487,7 @@
     state.token = "";
     state.isAdmin = false;
     window.App.getRuntimeModule?.("receipt-scan")?.reset?.();
+    window.App.getRuntimeModule?.("work-payouts")?.reset?.();
     state.currentUserId = null;
     stopSessionMonitor();
     hideSessionRecovery();

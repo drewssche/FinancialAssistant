@@ -79,6 +79,7 @@
               <div id="workMoneySummaryGrid" aria-live="polite"></div>
               <div id="workPaymentsGrid" class="work-salary-cycle-components"></div>
             </section>
+              <section class="work-payouts hidden" id="workPayouts" aria-label="Премии и отпускные"></section>
                   <div id="workEarningsRates" class="work-earnings-rates"></div>
               </aside></div>
             </div>
@@ -222,6 +223,7 @@
             <div class="table-search-row plans-search-row">
               <input id="plansSearchQ" class="table-search-input plans-search-input" type="text" placeholder="Поиск по категории/комментарию" />
             </div>
+            <section class="work-payouts hidden" id="plansPayouts" aria-label="Премии и отпускные"></section>
             <div id="plansList" class="plans-list"></div>
           </section>
         </section>
