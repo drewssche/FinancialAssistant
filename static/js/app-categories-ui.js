@@ -348,6 +348,8 @@
   }
 
   function setCategoryKind(mode, kind) {
+    const bucket = mode === "create" ? el.categoryIncomeBucket : el.editCategoryIncomeBucket;
+    bucket.closest("label").classList.toggle("hidden", kind !== "income");
     if (mode === "create") {
       el.categoryKind.value = kind;
       core.syncSegmentedActive(el.createCategoryKind, "cat-create-kind", kind);
@@ -401,6 +403,7 @@
 
     if (resetForm) {
       el.categoryName.value = prefillName;
+      el.categoryIncomeBucket.value = "";
       el.categoryGroup.value = "";
       if (el.categoryGroupSearch) {
         el.categoryGroupSearch.value = "";

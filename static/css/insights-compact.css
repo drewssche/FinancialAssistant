@@ -267,3 +267,34 @@
   #currencyTradesBody td[data-label="Обмен"]::before { display:none; }
   #currencyTradesBody td[data-label="Дата"], #currencyTradesBody td[data-label="Курс"] { grid-template-columns:62px minmax(0,1fr); }
 }
+
+/* Income totals cover the entire period, independently of slices hidden in the chart. */
+.income-structure { margin-block: 12px 20px; font-variant-numeric: tabular-nums; }
+.income-period { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); font-size: 13px; }
+.income-period strong { color: var(--text); font-size: 16px; }
+.income-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.income-card { overflow: clip; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; background: var(--field); }
+.income-regular { --income-color: var(--text-positive); }
+.income-additional { --income-color: var(--text-link); }
+.income-other { --income-color: var(--text-purple); }
+.income-head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 14px; gap: 8px; list-style: none; border-radius: inherit; }
+.income-head::-webkit-details-marker { display: none; }
+summary.income-head { cursor: pointer; }
+summary.income-head:hover { background: var(--surface-hover); }
+summary.income-head:focus-visible { outline-offset: -2px; outline: 2px solid var(--focus); }
+.income-head strong { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.income-caption { display: flex; align-items: center; justify-content: space-between; grid-column: 1 / -1; gap: 8px; font-size: 14px; color: var(--text-secondary); font-weight: 600; }
+summary .income-caption::after { content: ""; flex: 0 0 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: -4px 3px 0; }
+.income-card[open] .income-caption::after { transform: rotate(225deg); margin-top: 4px; }
+.income-share { font-size: 13px; color: var(--income-color, var(--muted)); font-weight: 600; }
+.income-meter { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--track); }
+.income-meter i { display: block; background: var(--income-color); height: 100%; border-radius: inherit; }
+.income-parts { margin-inline: 14px; padding-block: 10px; border-top: 1px solid var(--border); display: grid; gap: 8px; font-size: 13px; }
+.income-parts > div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+@media (max-width: 820px) {
+  .income-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .income-head { padding: 10px 12px; gap: 5px 10px; }
+  .income-head strong { font-size: 17px; }
+  .income-caption { font-size: 13px; }
+  .income-structure { margin-block: 10px 12px; }
+}

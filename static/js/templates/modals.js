@@ -1,6 +1,16 @@
 (() => {
   window.App = window.App || {};
   window.App.templates = window.App.templates || {};
+  const incomeBucketField = (id, creating = false) => `
+    <label class="field hidden">
+      <span>В аналитике доходов</span>
+      <select id="${id}">
+        ${creating ? '<option value="">Определить по названию</option>' : ""}
+        <option value="regular">Регулярный заработок</option>
+        <option value="additional">Дополнительный заработок</option>
+        <option value="other">Прочие поступления</option>
+      </select>
+    </label>`;
   window.App.templates.modals = `
 
     <div id="createModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="createTitle">
@@ -551,6 +561,7 @@
             <button class="segmented-btn" data-cat-create-kind="income" type="button">Доход</button>
           </div>
           <input id="categoryKind" type="hidden" value="expense" />
+          ${incomeBucketField("categoryIncomeBucket", true)}
         </form>
         <div class="modal-footer">
           <button id="submitCreateCategoryBtn" class="btn btn-cta modal-main-cta" type="submit" form="categoryModalForm">
@@ -649,6 +660,7 @@
             <button class="segmented-btn" data-cat-edit-kind="income" type="button">Доход</button>
           </div>
           <input id="editCategoryKind" type="hidden" value="expense" />
+          ${incomeBucketField("editCategoryIncomeBucket")}
         </form>
         <div class="modal-footer">
           <button id="submitEditCategoryBtn" class="btn btn-cta modal-main-cta" type="submit" form="editCategoryForm">

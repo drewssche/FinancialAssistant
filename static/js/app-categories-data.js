@@ -179,6 +179,7 @@
       kind: el.categoryKind.value,
       group_id: el.categoryGroup.value ? Number(el.categoryGroup.value) : null,
       icon: el.categoryIcon.value || null,
+      income_bucket: el.categoryKind.value === "income" ? el.categoryIncomeBucket.value || null : null,
     };
 
     if (!payload.name) {
@@ -221,6 +222,7 @@
       kind: el.editCategoryKind.value,
       group_id: el.editCategoryGroup.value ? Number(el.editCategoryGroup.value) : null,
       icon: el.editCategoryIcon.value || null,
+      income_bucket: el.editCategoryKind.value === "income" ? el.editCategoryIncomeBucket.value : null,
     };
     if (!payload.name) {
       core.setStatus("Введите название категории");
@@ -231,6 +233,8 @@
       headers: core.authHeaders(),
       body: JSON.stringify(payload),
     });
+    core.invalidateUiRequestCache("analytics");
+    core.invalidateUiRequestCache("dashboard");
     core.invalidateUiRequestCache("categories");
     core.invalidateUiRequestCache("operations");
     await loadCategories();

@@ -2250,7 +2250,11 @@ def test_vacation_can_wait_for_dates_and_amount(client):
     assert actual["received_date"] == "2025-05-30" and actual["scheduled_date"] == "2025-06-01"
     assert actual["vacation_end"] == "2025-06-19"
     operation = f"/api/v1/operations/{actual['operation_id']}"
-    assert client.get(operation).json()["category_id"] == salary["id"]
+    categories = client.get("/api/v1/categories").json()
+    vacation, = [item for item in categories if item["name"] == "Отпускные"]
+    assert vacation["income_bucket"] == "regular"
+    assert vacation["id"] != salary["id"]
+    assert client.get(operation).json()["category_id"] == vacation["id"]
     assert client.delete(operation).status_code == 204
     assert client.get(endpoint).json()["items"][0]["operation_id"] is None
     assert client.post(operation + "/restore").status_code == 200

@@ -43,6 +43,11 @@ class ActivityService:
         "work_payment_link": "Связь выплаты",
     }
     ENUM_LABELS = {
+        "income_bucket": {
+            "regular": "Регулярный заработок",
+            "additional": "Дополнительный заработок",
+            "other": "Прочие поступления",
+        },
         "kind": {
             "expense": "Расход",
             "income": "Доход",

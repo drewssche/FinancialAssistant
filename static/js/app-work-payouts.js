@@ -202,7 +202,7 @@
       window.App.getRuntimeModule("dashboard-data")?.invalidateSummaryCache?.();
       state.workPayouts = null;
       core.setStatus(cancel ? "План удалён" : confirm ? "Доход записан" : "Выплата запланирована");
-      if (confirm && bonus) {
+      if (confirm) {
         core.invalidateUiRequestCache("categories");
         await window.App.getRuntimeModule("category-actions").loadCategoryCatalog().catch(err => core.setStatus(err.message));
       }

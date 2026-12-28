@@ -96,6 +96,7 @@
                 <button id="openAnalyticsTabBtn" class="btn-icon btn btn-secondary" type="button" aria-label="Открыть аналитику" title="Открыть аналитику">${window.App.icons.svg("forward")}</button>
               </div>
             </div>
+            <section id="dashboardIncomeStructure" class="income-structure hidden" aria-label="Структура доходов"></section>
             <div class="analytics-category-breakdown-grid dashboard-structure-grid">
               <div class="analytics-category-breakdown-chart-card">
                 <div id="dashboardCategoryBreakdownChart" class="analytics-category-donut dashboard-category-donut">
@@ -182,6 +183,7 @@
                 </div>
               </div>
             </div>
+            <section id="analyticsIncomeStructure" class="income-structure hidden" aria-label="Структура доходов"></section>
             <div id="analyticsBrandCoverage" class="analytics-brand-coverage hidden" aria-label="Покрытие расходов брендами"></div>
             <div class="analytics-category-breakdown-grid">
               <div class="analytics-category-breakdown-chart-card">

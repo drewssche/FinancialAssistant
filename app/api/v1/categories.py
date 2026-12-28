@@ -63,6 +63,7 @@ def create_category(
             group_id=payload.group_id,
             icon=payload.icon,
             include_in_statistics=payload.include_in_statistics,
+            income_bucket=payload.income_bucket,
         )
         return CategoryOut(
             id=created.id,
@@ -70,6 +71,7 @@ def create_category(
             icon=created.icon,
             kind=created.kind,
             include_in_statistics=created.include_in_statistics,
+            income_bucket=created.income_bucket,
             group_id=created.group_id,
             is_system=created.is_system,
         )
@@ -167,6 +169,7 @@ def restore_category(
             icon=restored.icon,
             kind=restored.kind,
             include_in_statistics=restored.include_in_statistics,
+            income_bucket=restored.income_bucket,
             group_id=restored.group_id,
             is_system=restored.is_system,
         )
@@ -195,6 +198,7 @@ def update_category(
             icon=updated.icon,
             kind=updated.kind,
             include_in_statistics=updated.include_in_statistics,
+            income_bucket=updated.income_bucket,
             group_id=updated.group_id,
             is_system=updated.is_system,
         )

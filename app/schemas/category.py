@@ -1,6 +1,8 @@
 from pydantic import BaseModel
 from pydantic import Field
 
+from app.core.income import IncomeBucket
+
 
 class CategoryCreate(BaseModel):
     name: str
@@ -8,6 +10,7 @@ class CategoryCreate(BaseModel):
     group_id: int | None = None
     icon: str | None = None
     include_in_statistics: bool = True
+    income_bucket: IncomeBucket | None = None
 
 
 class CategoryUpdate(BaseModel):
@@ -16,6 +19,7 @@ class CategoryUpdate(BaseModel):
     group_id: int | None = None
     icon: str | None = None
     include_in_statistics: bool | None = None
+    income_bucket: IncomeBucket | None = None
 
 
 class CategoryGroupCreate(BaseModel):
@@ -44,6 +48,7 @@ class CategoryOut(BaseModel):
     icon: str | None = None
     kind: str
     include_in_statistics: bool = True
+    income_bucket: IncomeBucket | None = None
     group_id: int | None
     group_name: str | None = None
     group_icon: str | None = None

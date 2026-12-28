@@ -142,6 +142,7 @@
     getActivityFeature().configureActivityButton?.(el.editCategoryActivityBtn, "category", item.id);
     getUsageFeature().configureUsageButton?.(el.editCategoryUsageBtn, "category", item.id, item.name || "");
     el.editCategoryName.value = item.name || "";
+    el.editCategoryIncomeBucket.value = item.income_bucket || "other";
     el.editCategoryIcon.value = item.icon || "";
     categoryUi.updateIconToggleLabel(el.editCategoryIconToggle, el.editCategoryIcon.value);
     categoryUi.closeIconPopovers();

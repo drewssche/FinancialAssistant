@@ -1982,3 +1982,88 @@ def test_summary_chips_and_shared_hover(page_with_analytics_api_mock, static_ser
         page.mouse.move(0, 0)
         expect(active).to_have_count(0)
     assert profiles[0] == profiles[1]
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("width", [320, 390, 1440])
+def test_income_cards_on_dashboard_and_in_analytics(page_with_analytics_api_mock, static_server_url, width):
+    page = page_with_analytics_api_mock
+
+    def report(route):
+        query = parse_qs(urlparse(route.request.url).query)
+        kind = query.get("category_kind", ["expense"])[0]
+        level = query.get("category_breakdown_level", ["category"])[0]
+        parts = [
+            ("regular", "Зарплата", "5000.00"),
+            ("additional", "Премия", "3045.00"),
+            ("other", "Переводы от людей", "1955.00"),
+        ]
+        route.fulfill(json={
+            "date_from": "2026-12-01", "date_to": "2026-12-28",
+            "category_breakdown_kind": kind, "category_breakdown_level": level,
+            "income_total": "10000.00", "expense_total": "0.00",
+            "income_structure": [
+                {"bucket": key, "amount": amount, "categories": [{"name": name, "amount": amount}]}
+                for key, name, amount in parts
+            ] if kind == "income" else [],
+            "category_breakdown": [
+                {"category_id": i, "category_kind": "income", "category_name": name,
+                 "total_amount": amount, "share_pct": float(amount) / 100, "operations_count": 1}
+                for i, (_, name, amount) in enumerate(parts, 1)
+            ] if kind == "income" else [],
+        })
+
+    page.route("**/api/v1/dashboard/analytics/highlights?*", report)
+    if width < 640:
+        _open_mobile_analytics(page, static_server_url)
+        page.set_viewport_size({"width": width, "height": 844})
+        page.locator("button[data-analytics-tab='structure']").click()
+        target = "analytics"
+    else:
+        _open_desktop_app(page, static_server_url)
+        target = "dashboard"
+    cards = page.locator(f"#{target}IncomeStructure")
+    expect(cards).to_be_hidden()
+    page.locator(f"button[data-{target}-category-kind='income']").click()
+    expect(cards).to_be_visible()
+    expect(cards.locator(".income-card")).to_have_count(3)
+    expect(cards.locator(".income-regular")).to_contain_text("50%")
+    expect(cards.locator(".income-additional")).to_contain_text("3\u00a0045,00")
+    cards.locator(".income-additional summary").click()
+    expect(cards.locator(".income-additional .income-parts")).to_be_visible()
+    expect(cards.locator(".income-additional .income-parts")).to_contain_text("Премия")
+    assert cards.evaluate("node => node.scrollWidth <= node.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator(f"button[data-{target}-breakdown-level='group']").click()
+    expect(cards.locator(".income-regular")).to_contain_text("50%")
+    page.locator(f"button[data-{target}-category-kind='expense']").click()
+    expect(cards).to_be_hidden()
+
+
+@pytest.mark.e2e
+def test_income_bucket_is_editable_for_income_categories_only(page_with_analytics_api_mock, static_server_url):
+    page = page_with_analytics_api_mock
+    _open_desktop_app(page, static_server_url)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.route("**/api/v1/categories/910", lambda r: r.fulfill(json={"id": 910, **r.request.post_data_json}))
+    page.evaluate("() => window.App.getRuntimeModule('category-actions').openCreateCategoryModal()")
+    field = page.locator("#categoryIncomeBucket")
+    expect(field).to_be_hidden()
+    page.locator("[data-cat-create-kind=income]").click()
+    expect(field).to_have_value("")
+    field.select_option("additional")
+    page.locator("[data-cat-create-kind=expense]").click()
+    expect(field).to_be_hidden()
+    page.locator("#closeCreateCategoryModalBtn").click()
+    page.evaluate("""() => window.App.getRuntimeModule('category-actions').openEditCategoryModal({
+        id:910, name:'Авторские', kind:'income', income_bucket:'additional'
+    })""")
+    edit = page.locator("#editCategoryIncomeBucket")
+    expect(edit).to_have_value("additional")
+    edit.select_option("regular")
+    with page.expect_request("**/api/v1/categories/910", timeout=5000) as request:
+        page.locator("#submitEditCategoryBtn").click()
+    assert request.value.post_data_json["income_bucket"] == "regular"
+    expect(page.locator("#submitEditCategoryBtn")).to_be_enabled()
+    expect(page.locator("#editCategoryModal")).to_be_visible()
+    expect(edit).to_have_value("regular")

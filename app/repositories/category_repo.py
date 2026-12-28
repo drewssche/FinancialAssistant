@@ -1,4 +1,4 @@
-from sqlalchemy import and_, func, literal, or_, select, union_all
+from sqlalchemy import and_, func, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.repositories.search import search_any, search_order
@@ -33,6 +33,7 @@ class CategoryRepository:
                 Category.name,
                 Category.icon,
                 Category.kind,
+                Category.income_bucket,
                 Category.include_in_statistics,
                 Category.group_id,
                 Category.is_system,
@@ -66,6 +67,7 @@ class CategoryRepository:
                 Category.name,
                 Category.icon,
                 Category.kind,
+                Category.income_bucket,
                 Category.include_in_statistics,
                 Category.group_id,
                 Category.is_system,
@@ -95,6 +97,7 @@ class CategoryRepository:
         group_id: int | None = None,
         icon: str | None = None,
         include_in_statistics: bool = True,
+        income_bucket: str | None = None,
     ) -> Category:
         category = Category(
             user_id=user_id,
@@ -103,6 +106,7 @@ class CategoryRepository:
             kind=kind,
             group_id=group_id,
             is_system=False,
+            income_bucket=income_bucket,
             include_in_statistics=include_in_statistics,
         )
         self.db.add(category)

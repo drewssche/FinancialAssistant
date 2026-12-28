@@ -3,6 +3,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
+from app.core.income import IncomeBucket
+
 
 class DashboardBankQuote(BaseModel):
     bank_code: str
@@ -404,7 +406,20 @@ class AnalyticsDiscountBreakdownItem(BaseModel):
     items_count: int
 
 
+class IncomeCategoryAmount(BaseModel):
+    category_id: int | None
+    name: str
+    amount: Decimal
+
+
+class IncomeBucketTotal(BaseModel):
+    bucket: IncomeBucket
+    amount: Decimal
+    categories: list[IncomeCategoryAmount]
+
+
 class AnalyticsHighlightsOut(BaseModel):
+    income_structure: list[IncomeBucketTotal] = Field(default_factory=list)
     comparison_date_from: str | None = None
     comparison_date_to: str | None = None
     cashflow_income_total: Decimal | None = None

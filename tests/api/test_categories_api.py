@@ -192,3 +192,21 @@ def test_categories_cache_is_invalidated_after_category_and_group_mutations(clie
     groups_after_delete = client.get("/api/v1/categories/groups")
     assert groups_after_delete.status_code == 200
     assert groups_after_delete.json() == []
+
+
+def test_income_bucket_survives_rename_regroup_and_restore(client: TestClient):
+    base = "/api/v1/categories"
+    group = client.post(f"{base}/groups", json={"name": "Работа", "kind": "income"}).json()
+    row = client.post(base, json={"name": "Премия", "kind": "income"}).json()
+    assert row["income_bucket"] == "additional"
+    url = f"{base}/{row['id']}"
+    renamed = client.patch(url, json={"name": "КПИ", "group_id": group["id"]})
+    assert renamed.json()["income_bucket"] == "additional"
+    assert client.patch(url, json={"income_bucket": "regular"}).status_code == 200
+    assert client.get(base).json()[0]["income_bucket"] == "regular"
+    assert client.delete(url).status_code == 204
+    assert client.post(f"{url}/restore").json()["income_bucket"] == "regular"
+    assert client.patch(url, json={"income_bucket": "unknown"}).status_code == 422
+    expense = {"name": "Такси", "kind": "expense", "income_bucket": "regular"}
+    assert client.post(base, json=expense).status_code == 400
+    assert client.patch(url, json={"kind": "expense", "group_id": None}).json()["income_bucket"] is None

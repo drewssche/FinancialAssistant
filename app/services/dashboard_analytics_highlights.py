@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.income import default_income_bucket
 from app.core.receipt_pricing import discount_totals
 from app.core.purchase_quantities import add_quantities, empty_quantities
 from app.services.dashboard_analytics_positions import DashboardAnalyticsPositionsService
@@ -227,16 +228,16 @@ class DashboardAnalyticsHighlightsService:
     def load_category_maps_for_allocations(
         self,
         allocations: list[dict],
-    ) -> tuple[dict[int, str], dict[int, str], dict[int, int | None], dict[int, str | None]]:
+    ) -> tuple[dict[int, str], dict[int, str], dict[int, int | None], dict[int, str | None], dict[int, str]]:
         category_ids = {
             int(item["category_id"])
             for item in allocations
             if item.get("category_id") is not None
         }
         if not category_ids:
-            return {}, {}, {}, {}
+            return {}, {}, {}, {}, {}
         rows = self.db.execute(
-            select(Category.id, Category.name, Category.kind, Category.group_id, CategoryGroup.name)
+            select(Category.id, Category.name, Category.kind, Category.group_id, CategoryGroup.name, Category.income_bucket)
             .outerjoin(CategoryGroup, Category.group_id == CategoryGroup.id)
             .where(Category.id.in_(category_ids))
         ).all()
@@ -250,7 +251,31 @@ class DashboardAnalyticsHighlightsService:
             int(row[0]): (str(row[4]) if row[4] is not None else None)
             for row in rows
         }
-        return category_name_map, category_kind_map, category_group_id_map, category_group_name_map
+        income_buckets = {
+            int(row[0]): row.income_bucket or default_income_bucket(row[1])
+            for row in rows if row.kind == "income"
+        }
+        return category_name_map, category_kind_map, category_group_id_map, category_group_name_map, income_buckets
+
+    @staticmethod
+    def income_structure(allocations, names, buckets) -> list[dict]:
+        # Use the same base-currency line allocations as the category chart, before
+        # grouping. Cash movements from debts and currency trades are not income.
+        totals = defaultdict(Decimal)
+        for item in allocations:
+            if item["kind"] == "income":
+                totals[item["category_id"]] += item["amount"]
+        groups = {"regular": [], "additional": [], "other": []}
+        for category_id, amount in sorted(totals.items(), key=lambda row: -row[1]):
+            groups[buckets.get(category_id, "other")].append({
+                "category_id": category_id,
+                "name": names.get(category_id, "Без категории"),
+                "amount": amount,
+            })
+        return [
+            {"bucket": key, "amount": sum((row["amount"] for row in rows), Decimal("0.00")), "categories": rows}
+            for key, rows in groups.items()
+        ]
 
     def get_highlights(
         self,
@@ -354,6 +379,7 @@ class DashboardAnalyticsHighlightsService:
             category_kind_map,
             category_group_id_map,
             category_group_name_map,
+            income_buckets,
         ) = self.load_category_maps_for_allocations([*current_category_allocations, *previous_category_allocations])
         if category_breakdown_level == "brand":
             current_breakdown_allocations = self.build_brand_analytics_snapshot(
@@ -583,6 +609,9 @@ class DashboardAnalyticsHighlightsService:
             "cashflow_events_count": operations_count + cashflow_totals["cashflow_events_count"],
             "category_breakdown_kind": category_kind,
             "category_breakdown_level": category_breakdown_level,
+            "income_structure": self.income_structure(
+                current_category_allocations, category_name_map, income_buckets,
+            ) if category_kind == "income" and category_breakdown_level != "brand" else [],
             "date_from": resolved_from.isoformat(),
             "date_to": resolved_to.isoformat(),
             "month": month_start.strftime("%Y-%m"),

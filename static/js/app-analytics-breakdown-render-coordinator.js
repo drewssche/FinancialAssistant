@@ -6,6 +6,38 @@
   const INCOME_PALETTE = ["#5fd3bc", "#7ee7cf", "#49bfa8", "#9bf3df", "#3ea792", "#74cbb7", "#a7f6e7"];
   const EXPENSE_PALETTE = ["#ff8f6b", "#ffb067", "#ff7c96", "#f7c14f", "#c084fc", "#7aa8ff", "#5eead4", "#fb7185", "#93c5fd"];
 
+  function renderIncomeStructure(host, snapshot, formatMoney, escapeHtml) {
+    if (!host) return;
+    const labels = {
+      regular: "Регулярный заработок",
+      additional: "Дополнительный заработок",
+      other: "Прочие поступления",
+    };
+    const rows = snapshot.payload?.income_structure || [];
+    const total = Number(snapshot.payload?.income_total || 0);
+    const visible = snapshot.kind === "income" && snapshot.level !== "brand" && rows.length && total > 0;
+    host.classList.toggle("hidden", !visible);
+    if (!visible) {
+      host.replaceChildren();
+      return;
+    }
+    const cards = rows.map(row => {
+      const share = Number(row.amount) / total * 100;
+      const percent = share.toLocaleString("ru-RU", {maximumFractionDigits: 1});
+      const caption = `<span class="income-caption">${labels[row.bucket]}</span>
+        <strong>${formatMoney(row.amount)}</strong><span class="income-share">${percent}%</span>
+        <span class="income-meter" aria-hidden="true"><i style="width:${Math.min(100, share)}%"></i></span>`;
+      if (!row.categories.length) return `<div class="income-card"><div class="income-head">${caption}</div></div>`;
+      return `<details class="income-card income-${row.bucket}">
+        <summary class="income-head">${caption}</summary>
+        <div class="income-parts">${row.categories.map(c => `
+          <div><span>${escapeHtml(c.name)}</span><b>${formatMoney(c.amount)}</b></div>`).join("")}</div>
+      </details>`;
+    });
+    host.innerHTML = `<div class="income-period">Все доходы за период <strong>${formatMoney(total)}</strong></div>
+      <div class="income-cards">${cards.join("")}</div>`;
+  }
+
   function buildDonutMarkup({ items, palette, buildDonutSegmentPath, datasetBuilder, center, outerRadius, innerRadius }) {
     let accAngle = 0;
     return items.map((item, idx) => {
@@ -130,6 +162,7 @@
     }
     syncSegmentedActive(el.analyticsBreakdownLevelTabs, "analytics-breakdown-level", selectedLevel);
     syncSegmentedActive(el.analyticsCategoryKindTabs, "analytics-category-kind", selectedKind);
+    renderIncomeStructure(el.analyticsIncomeStructure, snapshot, formatMoney, escapeHtml);
     if (el.analyticsBrandCoverage) {
       const payload = snapshot.payload || {};
       const isBrand = selectedLevel === "brand";
@@ -329,6 +362,7 @@
     }
     syncSegmentedActive(el.dashboardBreakdownLevelTabs, "dashboard-breakdown-level", selectedLevel);
     syncSegmentedActive(el.dashboardCategoryKindTabs, "dashboard-category-kind", selectedKind);
+    renderIncomeStructure(el.dashboardIncomeStructure, { ...snapshot, payload: data }, formatMoney, escapeHtml);
     if (el.dashboardCategoryBreakdownChartTitle) {
       el.dashboardCategoryBreakdownChartTitle.textContent = snapshot.defaultTitle;
     }

@@ -110,21 +110,17 @@ class WorkPayoutService:
         return self._income_category("Зарплата")
 
     def _category_id(self, kind: str) -> int:
-        if kind == "bonus":
-            bonus = self._income_category("Премия")
-            if bonus:
-                return bonus.id
-            # The user is locked by confirm. Commit the category and income together.
-            payroll = self._payroll_category()
-            return CategoryService(self.db).create_category(
-                user_id=self.user_id, name="Премия", kind="income", icon="🏆",
-                group_id=payroll.group_id if payroll and payroll.user_id == self.user_id else None,
-                commit=False,
-            ).id
+        name, icon = {"bonus": ("Премия", "🏆"), "vacation": ("Отпускные", "🏖️")}[kind]
+        category = self._income_category(name)
+        if category:
+            return category.id
+        # The user is locked by confirm. Commit the category and income together.
         payroll = self._payroll_category()
-        if not payroll:
-            raise ValueError("Сначала укажите план зарплаты в настройках табеля")
-        return payroll.id
+        return CategoryService(self.db).create_category(
+            user_id=self.user_id, name=name, kind="income", icon=icon,
+            group_id=payroll.group_id if payroll and payroll.user_id == self.user_id else None,
+            commit=False,
+        ).id
 
     def confirm(self, payout_id: int, *, amount: Decimal, received_date: date) -> int:
         self.db.scalar(select(User.id).where(User.id == self.user_id).with_for_update())

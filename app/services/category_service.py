@@ -14,6 +14,7 @@ from app.core.cache import (
     invalidate_plans_cache,
     set_json,
 )
+from app.core.income import IncomeBucket, default_income_bucket
 from app.db.models import (
     CatalogProduct,
     Category,
@@ -28,13 +29,14 @@ from app.services.activity_service import ActivityService
 
 
 class CategoryService:
-    CATEGORY_FIELDS = ["name", "kind", "icon", "group_id", "include_in_statistics"]
+    CATEGORY_FIELDS = ["name", "kind", "icon", "group_id", "include_in_statistics", "income_bucket"]
     CATEGORY_LABELS = {
         "name": "Название",
         "kind": "Тип",
         "icon": "Иконка",
         "group_id": "Группа",
         "include_in_statistics": "В статистике",
+        "income_bucket": "В аналитике доходов",
     }
     GROUP_FIELDS = ["name", "kind", "accent_color"]
     GROUP_LABELS = {
@@ -56,6 +58,9 @@ class CategoryService:
             "name": payload["name"],
             "icon": payload["icon"],
             "kind": payload["kind"],
+            "income_bucket": (
+                payload.get("income_bucket") or default_income_bucket(payload["name"])
+            ) if payload["kind"] == "income" else None,
             "include_in_statistics": bool(payload["include_in_statistics"]),
             "group_id": payload["group_id"],
             "is_system": bool(payload["is_system"]),
@@ -76,7 +81,7 @@ class CategoryService:
     def list_categories(self, user_id: int):
         cache_key = build_categories_cache_key(
             user_id=user_id,
-            view="list",
+            view="list-income-v2",
         )
         cached = get_json(cache_key)
         if cached is None:
@@ -99,7 +104,7 @@ class CategoryService:
             raise ValueError("kind must be either 'income' or 'expense'")
         cache_key = build_categories_cache_key(
             user_id=user_id,
-            view="paginated",
+            view="paginated-income-v2",
             page=page,
             page_size=page_size,
             kind=kind,
@@ -132,10 +137,13 @@ class CategoryService:
         icon: str | None = None,
         include_in_statistics: bool = True,
         *,
+        income_bucket: IncomeBucket | None = None,
         commit: bool = True,
     ):
         if kind not in {"income", "expense"}:
             raise ValueError("kind must be either 'income' or 'expense'")
+        if kind == "expense" and income_bucket:
+            raise ValueError("Вид поступления можно выбрать только для дохода")
         if group_id is not None:
             group = self.repo.get_group_by_id_for_user(user_id=user_id, group_id=group_id)
             if not group:
@@ -149,6 +157,7 @@ class CategoryService:
             group_id=group_id,
             icon=icon,
             include_in_statistics=include_in_statistics,
+            income_bucket=(income_bucket or default_income_bucket(name)) if kind == "income" else None,
         )
         self.activity.record_created(
             user_id=user_id,
@@ -223,6 +232,7 @@ class CategoryService:
                 "icon": category.icon,
                 "group_id": category.group_id,
                 "include_in_statistics": bool(category.include_in_statistics),
+                "income_bucket": category.income_bucket,
                 "created_at": category.created_at.isoformat() if category.created_at else None,
             },
             "references": {
@@ -262,6 +272,7 @@ class CategoryService:
             group_id=group_id,
             is_system=False,
             include_in_statistics=bool(category_data.get("include_in_statistics", True)),
+            income_bucket=category_data.get("income_bucket"),
         )
         if category_data.get("created_at"):
             category.created_at = datetime.fromisoformat(category_data["created_at"])
@@ -394,6 +405,14 @@ class CategoryService:
 
         if "name" in updates and not updates["name"]:
             raise ValueError("name must not be empty")
+
+        if kind == "expense":
+            if updates.get("income_bucket"):
+                raise ValueError("Вид поступления можно выбрать только для дохода")
+            updates["income_bucket"] = None
+        else:
+            fallback_name = category.name if category.kind == "income" else updates.get("name", category.name)
+            updates["income_bucket"] = updates.get("income_bucket") or category.income_bucket or default_income_bucket(fallback_name)
 
         category = self.repo.update(category, updates)
         after_activity = ActivityService.snapshot(category, self.CATEGORY_FIELDS)

@@ -1421,6 +1421,11 @@ def test_dashboard_summary_and_highlights_use_unified_cashflow(client: TestClien
     assert payload["cashflow_total"] == "119.00"
     assert payload["surplus_total"] == "119.00"
     assert payload["deficit_total"] in ("0", "0.00")
+    income = client.get("/api/v1/dashboard/analytics/highlights", params={
+        "month": "2026-03", "category_kind": "income",
+    }).json()
+    assert income["income_total"] == "300.00"
+    assert [r["amount"] for r in income["income_structure"]] == ["0.00", "0.00", "300.00"]
 
 
 def test_dashboard_analytics_highlights_accepts_day_period(client: TestClient):
@@ -1969,3 +1974,45 @@ def test_calendar_gross_flows_and_all_time_are_consistent(client):
     app.dependency_overrides[get_current_user_id] = lambda: 2
     empty = client.get('/api/v1/dashboard/analytics/calendar/all-time').json()
     assert empty['years'] == [] and Decimal(str(empty['cashflow_total'])) == 0
+
+
+def test_income_structure_uses_lines_across_groups_and_refreshes(client: TestClient):
+    base = "/api/v1/categories"
+    group = client.post(f"{base}/groups", json={"name": "Работа", "kind": "income"}).json()
+    ids = {}
+    for name in ("Зарплата", "Премия", "Отпускные", "Подработка/фриланс", "Подарок"):
+        ids[name] = client.post(base, json={
+            "name": name, "kind": "income", "group_id": group["id"] if name != "Подарок" else None,
+        }).json()["id"]
+    for fields in (
+        {"amount": "110.00", "receipt_items": [
+            {"name": "Аванс", "quantity": "1", "unit_price": "90.00", "category_id": ids["Зарплата"]},
+            {"name": "КПИ", "quantity": "1", "unit_price": "20.00", "category_id": ids["Премия"]},
+        ]},
+        {"amount": "10.00", "category_id": ids["Отпускные"]},
+        {"amount": "5.00", "category_id": ids["Подработка/фриланс"]},
+        {"amount": "2.50", "currency": "USD", "fx_rate_source": "manual",
+         "fx_manual_rate": "3.20", "category_id": ids["Подарок"]},
+        {"amount": "2.00"},
+        {"amount": "1.00", "kind": "expense"},
+        {"amount": "50.00", "operation_date": "2026-02-28"},
+    ):
+        response = client.post("/api/v1/operations", json={
+            "kind": "income", "operation_date": "2026-03-11", **fields,
+        })
+        assert response.status_code == 201, response.text
+    url = "/api/v1/dashboard/analytics/highlights"
+    params = {"month": "2026-03", "category_kind": "income"}
+    report = client.get(url, params=params).json()
+    assert report["income_total"] == "135.00"
+    rows = report["income_structure"]
+    assert [(r["bucket"], r["amount"]) for r in rows] == [
+        ("regular", "100.00"), ("additional", "25.00"), ("other", "10.00"),
+    ]
+    assert [c["name"] for c in rows[2]["categories"]] == ["Подарок", "Без категории"]
+    grouped = client.get(url, params={**params, "category_breakdown_level": "group"}).json()
+    assert grouped["income_structure"] == rows
+    assert client.get(url, params={"month": "2026-03"}).json()["income_structure"] == []
+    assert client.patch(f"{base}/{ids['Подработка/фриланс']}", json={"income_bucket": "regular"}).status_code == 200
+    updated = client.get(url, params=params).json()
+    assert [r["amount"] for r in updated["income_structure"]] == ["105.00", "20.00", "10.00"]
