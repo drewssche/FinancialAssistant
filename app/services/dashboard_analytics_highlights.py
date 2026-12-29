@@ -122,10 +122,16 @@ class DashboardAnalyticsHighlightsService:
 
             receipt_fx_rate = item["receipt_fx_rate"]
             # Product history describes what was bought at the shop, including shared purchases.
-            base_totals = []
-            for row in receipt_rows:
-                line_total = (Decimal(row.line_total or 0) * receipt_fx_rate).quantize(self.MONEY_Q, rounding=ROUND_HALF_UP)
-                base_totals.append(line_total)
+            if item.get("receipt_adjustments"):
+                # Distribute only the user's actual charge. Preserve original unit
+                # prices for the price history, including fully covered receipts.
+                base_totals = allocate_largest_remainder([row.line_total for row in receipt_rows], allocation_amount)
+            else:
+                base_totals = [
+                    (Decimal(row.line_total or 0) * receipt_fx_rate).quantize(self.MONEY_Q, rounding=ROUND_HALF_UP)
+                    for row in receipt_rows
+                ]
+            for row, line_total in zip(receipt_rows, base_totals, strict=True):
                 name = str(row.name or "").strip()
                 if name:
                     shop_name = str(row.shop_name).strip() if row.shop_name else None
@@ -591,8 +597,9 @@ class DashboardAnalyticsHighlightsService:
         prev_cashflow_total = prev_balance + prev_debt_cashflow_total + prev_fx_cashflow_total
         surplus_total = cashflow_total if cashflow_total > 0 else Decimal("0")
         deficit_total = abs(cashflow_total) if cashflow_total < 0 else Decimal("0")
-        discount_savings_total, discount_items_count = self.compute_discount_savings(current_receipt_items)
-        discount_savings_by_type = self.compute_discount_savings_by_type(current_receipt_items)
+        discount_savings_by_type = self.compute_discount_savings_by_type(current_receipt_items, operations)
+        discount_savings_total = sum((v["savings_total"] for v in discount_savings_by_type), Decimal("0.00"))
+        discount_items_count = sum(v["items_count"] for v in discount_savings_by_type)
         discount_savings_rate_pct = (
             float((discount_savings_total / expense_total) * Decimal("100"))
             if expense_total > 0
@@ -778,19 +785,12 @@ class DashboardAnalyticsHighlightsService:
         self,
         receipt_items_by_operation: dict[int, list] | None,
     ) -> tuple[Decimal, int]:
-        savings_total = Decimal("0")
-        items_count = 0
-        for receipt_rows in (receipt_items_by_operation or {}).values():
-            for row in receipt_rows or []:
-                totals = discount_totals(row)
-                if totals is None:
-                    continue
-                regular_total, actual_total = totals
-                savings_total += regular_total - actual_total
-                items_count += 1
-        return savings_total.quantize(Decimal("0.01")), items_count
+        buckets = self.compute_discount_savings_by_type(receipt_items_by_operation)
+        return (sum((v["savings_total"] for v in buckets), Decimal("0.00")),
+                sum(v["items_count"] for v in buckets))
 
-    def compute_discount_savings_by_type(self, receipt_items_by_operation: dict[int, list] | None) -> list[dict]:
+    def compute_discount_savings_by_type(self, receipt_items_by_operation: dict[int, list] | None,
+                                         operations: list[dict] | None = None) -> list[dict]:
         labels = {
             "promo": "Акции",
             "coupon": "Купоны",
@@ -801,6 +801,13 @@ class DashboardAnalyticsHighlightsService:
         buckets: dict[str | None, dict] = defaultdict(
             lambda: {"savings_total": Decimal("0"), "items_count": 0}
         )
+        for item in operations or ():
+            for kind, amount in (item.get("receipt_adjustments") or {}).items():
+                if kind in ("promo", "coupon", "loyalty_points"):
+                    buckets[kind]["savings_total"] += (Decimal(amount) * item["receipt_fx_rate"]).quantize(
+                        self.MONEY_Q, rounding=ROUND_HALF_UP,
+                    )
+                    buckets[kind]["items_count"] += 1
         for receipt_rows in (receipt_items_by_operation or {}).values():
             for row in receipt_rows or []:
                 totals = discount_totals(row)

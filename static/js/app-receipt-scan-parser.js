@@ -18,10 +18,24 @@
     }
     return {gross, discount, paid};
   }
+  // All amounts here and in the scanner draft are integer minor units.
+  // The printed total already includes all discounts, but no payment methods.
+  function payment(values = {}, goods) {
+    const discount = (values.promo || 0) + (values.coupon || 0) + (values.loyalty_points || 0);
+    const certificate = values.certificate || 0;
+    const total = goods == null ? null : goods - discount;
+    const own = total == null ? null : total - certificate;
+    let error = '';
+    if (Object.values(values).some(v => !Number.isSafeInteger(v) || v < 0)) error = 'Проверьте сумму скидки или сертификата';
+    else if (discount && total != null && total <= 0) error = 'Скидки должны быть меньше стоимости товаров';
+    else if (certificate && own != null && own < 0) error = 'Сертификат превышает итог чека';
+    return {discount, certificate, total, own, error};
+  }
   // Only offer a remainder when both printed totals independently confirm the same line.
   function missingLineDiscount(draft) {
     if (!Number.isSafeInteger(draft.printed_discount) || !Number.isSafeInteger(draft.total)) return null;
-    let index = -1, remaining = draft.printed_discount, paid = 0;
+    const {discount} = payment(draft.receipt_adjustments);
+    let index = -1, remaining = draft.printed_discount - discount, paid = 0;
     for (const [i, row] of draft.rows.entries()) {
       const gross = rowSubtotal(row);
       if (gross === null) return null;
@@ -36,7 +50,7 @@
         remaining -= row.discount;
       }
     }
-    if (index < 0 || remaining < 0 || paid - remaining !== draft.total) return null;
+    if (index < 0 || remaining < 0 || paid - remaining - discount !== draft.total) return null;
     const target = draft.rows[index];
     const linePaid = rowSubtotal(target) - remaining;
     if (linePaid <= 0 || (target.total != null && target.total !== linePaid)) return null;
@@ -66,6 +80,8 @@
     const unsupported = /возврат|сторно/i.test(text);
     const rows = [], dates = new Set(), totals = new Set(), warnings = [];
     const printedDiscounts = new Set(), printedReceiptTotals = new Set(), cardTotals = new Set();
+    const certificates = [], bankFallback = new Set();
+    let paymentSection = false;
     let names = [], ended = false, pendingDiscount = false, pendingDiscountType = 'promo', pendingDiscountBase = 0, shop = '';
     for (let i = 0; i < lines.length; i++) {
       const rawLine = lines[i];
@@ -86,6 +102,21 @@
       const fiscalLine = line.replace(/[ackot]/gi, letter => fiscalLetters[letter.toLowerCase()]);
       const receiptTotal = /^итого\s*[:.]?\s*(\d{1,7}[.,]\d{2})?$/i.exec(fiscalLine);
       const cardTotal = /^[бb][аa][нh][кk][.\s]*[кk][аa][рp][тt][аa]\s*[:.]?\s*(\d{1,7}[.,]\d{2})?$/i.exec(line);
+      if (receiptTotal || cardTotal) paymentSection = true;
+      if (/^(кассир|уи(?:\s|$)|фн(?:\s|$)|спасибо|дата(?:\s|$)|\d{2}[.-]\d{2}[.-]\d{4}\s)/i.test(line)) paymentSection = false;
+      if (paymentSection) {
+        // Green truncates the label to “Подарочный сертифика”. Do not
+        // recognize a gift card sold as merchandise or a coupon below the footer.
+        const cert = /^(?:оплата\s+)?(?:подарочн[а-я.]*\s+)?сертиф(?:ик(?:а(?:т(?:ом)?)?)?)?\.?(?=$|[\s:=])/i.exec(line);
+        if (cert) {
+          const raw = line.slice(cert[0].length).replace(/^[\s:=]+/, '');
+          certificates.push(money(raw || (lines[i + 1] || '').replace(/^\|+|[|\s]+$/g, '')));
+          continue;
+        }
+        if (!cardTotal && /^(?:[нh][кk]\s+)?[кk][аa][рp][тt][аa]\s+\d+[.,]\d{2}$/i.test(line)) {
+          cardTotals.add(amountAtEnd(line));
+        }
+      }
       if (receiptTotal || cardTotal) {
         const value = money((receiptTotal || cardTotal)[1] || lines[i + 1] || '');
         if (value !== null) (receiptTotal ? printedReceiptTotals : cardTotals).add(value);
@@ -99,7 +130,9 @@
         ended = true;
         continue;
       }
-      if (/итого[.,:]?\s*к[.,:]?\s*[оo][а-яa-z]{4,7}|(?:^|\s)к\s+[оo]плате(?:\s|$)/i.test(line)) {
+      if (/итого[.,:]?\s*к[.,:]?\s*[оo][а-яa-z]{4,7}|(?:^|\s)к\s+[оo]плате(?:\s|$)/i.test(fiscalLine)) {
+        paymentSection = true;
+        ended = true;
         const value=amountAtEnd(line);
         if(value!==null)totals.add(value);
         else {
@@ -107,8 +140,8 @@
           const next=lines[i+1]||'',after=lines[i+2]||'';
           if(/^\d+[.,]\d{2}$/.test(next))totals.add(money(next));
           else if(/^[бb][аa][нh][кk][.\s]*[кk][аa][рp][тt][аa](?:\s|$)/i.test(next)){
-            const bank=amountAtEnd(next);if(bank!==null)totals.add(bank);
-            if(/^\d+[.,]\d{2}$/.test(after))totals.add(money(after));
+            const bank=amountAtEnd(next);if(bank!==null)bankFallback.add(bank);
+            if(/^\d+[.,]\d{2}$/.test(after))bankFallback.add(money(after));
           }
         }
       }
@@ -139,7 +172,11 @@
         }
         if (/скидк|оплата бонус/i.test(line) || pendingDiscount || /^[-−]?\s*\d+[.,]\d{2}$/.test(line)) continue;
       }
-      const normalized = line.replace(/(\d)\s*([.,‚])\s*(?=\d)/g, '$1$2').replace(/‚/g, ',');
+      const normalized = line
+        .replace(/^(\d{8,14})\s+[‚_]\s*(?=\d+[.,]\d{2}\s)/, '$1 ')
+        .replace(/(\d[.,]\d{2})\s+_\s*(?=[хx×*]\s*\d)/i, '$1 ')
+        .replace(/^(\d{8,14}\s+)(\d+[.,]\d{2})\s+%\s*(1[.,]000)\s+\2$/, '$1$2 x$3 $2')
+        .replace(/(\d)\s*([.,‚])\s*(?=\d)/g, '$1$2').replace(/‚/g, ',');
       let match = normalized.match(/(?<![\d.,а-яa-z])(\d{1,7}[.,]\d{2})\s*[xхХX×*]\s*(\d{1,7}(?:[.,]\d{1,3})?)\s+(\d{1,7}[.,]\d{2})\s*$/i);
       // The currency suffix makes the pharmacy quantity × unit-price order explicit.
       const reverse=normalized.match(/(?<![\d.,а-яa-z])(\d{1,7}(?:[.,]\d{1,3})?)\s*[xхХX×*]\s*(\d{1,7}[.,]\d{2})\s*BYN\s+(\d{1,7}[.,]\d{2})\s*$/i);
@@ -165,18 +202,28 @@
       else if (/[а-яa-z]/i.test(line)) names = [...names, rawLine.replace(/\s+цена\s+кол.?во\s+итого\s*$/i,'')].slice(-4);
     }
     const printedDiscount = printedDiscounts.size === 1 ? [...printedDiscounts][0] : null;
+    const certificate = certificates.length === 1 && certificates[0] > 0 ? certificates[0] : 0;
+    if (!certificates.length) for (const candidate of bankFallback) totals.add(candidate);
     if (!totals.size && printedReceiptTotals.size === 1) {
       const [printed] = printedReceiptTotals;
       const sums = receiptTotals(rows);
       const agreesWithLines = rows.length > 0 && sums.paid === printed && printedDiscount != null && sums.discount === printedDiscount;
-      if ((cardTotals.size === 1 && cardTotals.has(printed)) || (!cardTotals.size && agreesWithLines)) totals.add(printed);
+      const confirmed = certificate
+        ? (cardTotals.size === 1 && cardTotals.has(printed - certificate)) || (!cardTotals.size && sums.paid === printed)
+        : !certificates.length && ((cardTotals.size === 1 && cardTotals.has(printed)) || (!cardTotals.size && agreesWithLines));
+      if (confirmed) totals.add(printed);
     }
+    const reviewPayment = certificates.length && (!certificate || totals.size !== 1 || cardTotals.size > 1 ||
+      (cardTotals.size === 1 && !cardTotals.has([...totals][0] - certificate)));
+    if (reviewPayment) warnings.push('Сверьте оплату сертификатом');
     for(const row of rows) row.code_entries=extractCodes(row.source);
     if (dates.size !== 1) warnings.push('Проверьте дату покупки по чеку');
     if (totals.size !== 1) warnings.push('Проверьте итог к оплате');
     if (!rows.length) warnings.push('Строки не распознаны — исправьте текст или добавьте вручную');
     if (rows.some(r => r.issue)) warnings.push('Есть строки с несовпадением цены и количества');
     return {unsupported: unsupported || warnings.includes('Отрицательные позиции требуют ручного ввода'), date: dates.size === 1 ? [...dates][0] : '', shop, total: totals.size === 1 ? [...totals][0] : null, rows, warnings,
+      ...(certificate ? {receipt_adjustments: {certificate}} : {}),
+      ...(reviewPayment ? {review_payment: true} : {}),
       ...(printedDiscounts.size ? {printed_discount: printedDiscount} : {})};
   }
   // Recalculate only after a user edits a number. Printed OCR values stay intact on load.
@@ -229,8 +276,14 @@
       else if (subtotal(r.price, r.quantity) - r.discount !== r.total) add(`Проверьте цену, количество и скидку позиции ${i + 1}`, i);
       sum += r.total || 0;
     });
-    if (sum !== draft.total) add(`Сумма позиций ${(sum / 100).toFixed(2)} не совпадает с итогом чека`);
-    if (draft.rows.length && Number.isSafeInteger(draft.printed_discount) && totals.discount !== null && draft.printed_discount !== totals.discount) {
+    const paymentInfo = payment(draft.receipt_adjustments, sum);
+    if (draft.review_payment) add('Сверьте оплату сертификатом');
+    if (paymentInfo.error) add(paymentInfo.error);
+    if (paymentInfo.total !== draft.total) {
+      const label = paymentInfo.discount ? 'После скидок' : 'Сумма позиций';
+      add(`${label} ${(paymentInfo.total / 100).toFixed(2)} не совпадает с итогом чека`);
+    }
+    if (draft.rows.length && Number.isSafeInteger(draft.printed_discount) && totals.discount !== null && draft.printed_discount !== totals.discount + paymentInfo.discount) {
       errors.push({message: 'Сумма скидок по позициям расходится со строкой «Итого скидка»', rowIndex: null, field: 'printed_discount'});
     }
     return errors;
@@ -303,5 +356,5 @@
     if(!(quantity>0&&quantity<1e8)||Math.abs(quantity*1000-Math.round(quantity*1000))>1e-6)return result;
     return {...result,package_quantity:quantity,package_unit:({кг:'kg',г:'g',мл:'ml',л:'l',шт:'piece'})[sizes[0][2].toLowerCase().replace('.','')],catalog_size_from_name:true};
   }
-  window.App.receiptScanParser = {parse, validate, validationIssues, money, subtotal, rowSubtotal, receiptTotals, missingLineDiscount, recalculateRow, mergeDuplicates, mergedMoneyChanged, splitMergedRow, catalogMeasurement};
+  window.App.receiptScanParser = {parse, validate, validationIssues, payment, money, subtotal, rowSubtotal, receiptTotals, missingLineDiscount, recalculateRow, mergeDuplicates, mergedMoneyChanged, splitMergedRow, catalogMeasurement};
 })();

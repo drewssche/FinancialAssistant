@@ -323,6 +323,7 @@ def create_operation(
             category_id=payload.category_id,
             note=payload.note,
             tags=payload.tags,
+            receipt_adjustments=payload.receipt_adjustments,
             receipt_scan=payload.receipt_scan.model_dump() if payload.receipt_scan else None,
             receipt_submission=submission,
             receipt_items=[_dump_receipt_item(item) for item in payload.receipt_items],

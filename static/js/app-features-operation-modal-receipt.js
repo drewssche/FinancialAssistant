@@ -890,12 +890,14 @@
       const rows = getReceiptItems(mode);
       const available = getReceiptOperationKind(mode) === 'expense' &&
         (mode === 'edit' ? !state.editSplitReadonly : state.createFlowMode !== 'plan');
+      const gross = rows.map(row => Math.round(receiptLineTotal(row) * 100));
+      const lines = window.App.receiptPayment.paidLines(gross, window.App.receiptPayment.get(mode)?.read());
       let assigned = 0;
       ctx.listNode?.querySelectorAll('.line-debt-btn').forEach((button, i) => {
         const row = rows[i];
         if (!row) return;
         const result = debts.render(button, row, {
-          rows, currency, available, total:Math.round(receiptLineTotal(row) * 100),
+          rows, currency, available, total:lines[i], adjusted:lines[i] !== gross[i],
           changed:() => renderReceiptSummary(mode),
         });
         assigned += result?.assigned || 0;
@@ -904,7 +906,7 @@
       if (!summary) {
         summary = document.createElement('div');
         summary.className = 'line-debt-summary';
-        ctx.totalNode.parentNode.after(summary);
+        (ctx.totalNode.closest('.bill-heading') || ctx.totalNode.parentNode).after(summary);
       }
       debts.summary(summary, assigned, Math.round(total * 100), currency);
       if (mode === 'edit' && state.editSplitReadonly) {
@@ -926,14 +928,30 @@
       }
       const total = getReceiptTotal(resolvedMode);
       const receiptCurrency = getReceiptCurrency(resolvedMode);
-      refreshDebtButtons(resolvedMode, ctx, receiptCurrency, total);
+      const mixed = resolvedMode === "edit" && state.editReceiptCurrency && state.editReceiptCurrency !== el.editCurrency.value;
+      const editor = window.App.receiptPayment.mount(resolvedMode, ctx.totalNode.parentElement, () => {
+        renderReceiptSummary(resolvedMode);
+        if (resolvedMode === 'create') updateCreatePreview(); else updateEditPreview();
+      });
+      const enabled = !mixed && isReceiptModeEnabled(resolvedMode) && getReceiptOperationKind(resolvedMode) === "expense"
+        && (resolvedMode === "edit" || state.createFlowMode !== "plan");
+      const payment = editor.render(Math.round(total * 100), receiptCurrency, enabled);
+      const adjusted = Object.keys(editor.read()).length > 0;
+      const net = payment.own / 100;
+      const summary = ctx.totalNode.closest('.receipt-summary');
+      const wasAdjusted = summary.classList.contains('has-bill-payment');
+      summary.classList.toggle('has-bill-payment', adjusted);
+      if (adjusted || (wasAdjusted && isReceiptModeEnabled(resolvedMode) && !mixed)) {
+        ctx.amountNode.value = payment.error ? '' : core.formatAmount(net);
+      }
+      refreshDebtButtons(resolvedMode, ctx, receiptCurrency, net);
       const baseCurrency = getReceiptBaseCurrency(resolvedMode);
       const fxRate = getReceiptFxRate(resolvedMode);
       const totalHtml = receiptCurrency === baseCurrency
         ? formatReceiptMoney(total, resolvedMode)
         : `${formatReceiptMoney(total, resolvedMode)} <span class="muted-small">· ≈ ${core.formatMoney(total * fxRate, { currency: baseCurrency })}</span>`;
       if (ctx.totalLabelNode) {
-        ctx.totalLabelNode.textContent = `Сумма чека (${getReceiptCurrencyLabel(resolvedMode)})`;
+        ctx.totalLabelNode.textContent = adjusted ? "Товары" : `Сумма чека (${getReceiptCurrencyLabel(resolvedMode)})`;
       }
       if (ctx.totalNode) {
         ctx.totalNode.innerHTML = totalHtml;
@@ -941,11 +959,10 @@
       const resolvedAmount = core.resolveMoneyInput(ctx.amountNode?.value || 0);
       const hasAmountOverride = Number.isFinite(Number(options?.amountValue));
       const paidAmount = hasAmountOverride ? Number(options.amountValue) : Number(resolvedAmount.previewValue || 0);
-      const mixed = resolvedMode === "edit" && state.editReceiptCurrency && state.editReceiptCurrency !== el.editCurrency.value;
       const comparedAmount = mixed ? paidAmount * fxRate : paidAmount;
       // Compare cents: floating-point residue such as 3.55e-15 must never enter the expression parser.
-      const diff = hasAmountOverride || !resolvedAmount.empty
-        ? (Math.round(comparedAmount * 100) - Math.round(total * 100)) / 100 : 0;
+      const diff = !adjusted && (hasAmountOverride || !resolvedAmount.empty)
+        ? (Math.round(comparedAmount * 100) - Math.round(net * 100)) / 100 : 0;
       const diffHtml = receiptCurrency === baseCurrency
         ? formatReceiptMoney(diff, resolvedMode)
         : `${formatReceiptMoney(diff, resolvedMode)} <span class="muted-small">· ≈ ${core.formatMoney(diff * fxRate, { currency: baseCurrency })}</span>`;
@@ -1079,6 +1096,8 @@
     }
 
     function clearReceiptItems(mode = "create") {
+      window.App.receiptPayment.get(mode)?.reset();
+      getReceiptContext(mode).totalNode?.closest('.receipt-summary')?.classList.remove('has-bill-payment');
       const ctx = getReceiptContext(mode);
       state[ctx.itemsKey] = [];
       state[ctx.seqKey] = 0;
@@ -1135,10 +1154,11 @@
       }
     }
 
-    function serializeReceiptItems(items, categoryFor = item => item.category_id || null) {
+    function serializeReceiptItems(items, categoryFor = item => item.category_id || null, adjustments) {
+      const lines = window.App.receiptPayment.paidLines(items.map(row => Math.round(receiptLineTotal(row) * 100)), adjustments);
       return items
-        .map((item) => ({
-          ...window.App.receiptLineDebts.fields(item),
+        .map((item, index) => ({
+          ...window.App.receiptLineDebts.fields(item, lines[index]),
           ...(Number(item.template_id) > 0 ? { template_id: Number(item.template_id) } : {}),
           ...(Number(item.product_id) > 0 ? { product_id: Number(item.product_id) } : {}),
           ...(Number(item.source_id) > 0 ? { source_id: Number(item.source_id) } : {}),
@@ -1188,7 +1208,8 @@
       }
       const category = mode === "create" ? el.opCategory : el.editCategory;
       const defaultCategoryId = category?.value ? Number(category.value) : null;
-      return serializeReceiptItems(getReceiptItems(mode), item => resolveReceiptPayloadCategoryId(item, mode, defaultCategoryId));
+      return serializeReceiptItems(getReceiptItems(mode),
+        item => resolveReceiptPayloadCategoryId(item, mode, defaultCategoryId), window.App.receiptPayment.get(mode)?.read());
     }
 
     const getCreateReceiptPayload = ({validate = false} = {}) => getReceiptPayload("create", validate);

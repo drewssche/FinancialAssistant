@@ -22,6 +22,7 @@ class Operation(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     original_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"))
     currency: Mapped[str] = mapped_column(String(3), default="BYN")
+    receipt_adjustments: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     # Populated when the receipt is priced in the base currency and the card was charged in another.
     receipt_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
 

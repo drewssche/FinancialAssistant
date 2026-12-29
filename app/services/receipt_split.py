@@ -14,7 +14,7 @@ from app.core.cache import (
     invalidate_dashboard_summary_cache,
     invalidate_debts_cache,
 )
-from app.db.models import Debt, DebtCounterparty, DebtIssuance, OperationReceiptItem
+from app.db.models import Debt, DebtCounterparty, DebtIssuance, Operation, OperationReceiptItem
 from app.repositories.operation_repo import OperationRepository
 from app.schemas.operation import ReceiptSplit
 from app.services.activity_service import ActivityService
@@ -45,9 +45,15 @@ class ReceiptSplitService:
             raise ValueError("Разделить можно расход с позициями")
         if receipt.receipt_currency and receipt.receipt_currency != receipt.currency:
             raise ValueError("Для разделения оплата и цены чека должны быть в одной валюте")
-        if sum(row.line_total for row in rows) != receipt.original_amount:
+        reductions = sum(Decimal(v) for v in (receipt.receipt_adjustments or {}).values())
+        if sum(row.line_total for row in rows) - reductions != receipt.original_amount:
             raise ValueError("Сначала сверьте оплату с суммой позиций чека")
         return receipt, rows
+
+    @staticmethod
+    def _line_totals(receipt, rows):
+        totals = [row.line_total for row in rows]
+        return allocate_largest_remainder(totals, receipt.original_amount) if receipt.receipt_adjustments else totals
 
     def _links(self, operation_id, *, lock=False):
         stmt = (
@@ -92,9 +98,9 @@ class ReceiptSplitService:
                     "name": row.name,
                     "quantity": row.quantity,
                     "unit": row.sale_unit,
-                    "total": row.line_total,
+                    "total": total,
                 }
-                for row in rows
+                for row, total in zip(rows, self._line_totals(receipt, rows), strict=True)
             ],
             "shares": [
                 {"counterparty": name, "amount": link.amount, "debt_id": link.debt_id, "parts": link.receipt_parts}
@@ -143,9 +149,11 @@ class ReceiptSplitService:
             return {}
         links = defaultdict(list)
         for link in db.execute(
-            select(DebtIssuance.receipt_operation_id, DebtIssuance.amount, DebtIssuance.receipt_parts, Debt.direction)
+            select(DebtIssuance.receipt_operation_id, DebtIssuance.amount, DebtIssuance.receipt_parts,
+                   Debt.direction, Operation.original_amount, Operation.receipt_adjustments)
             .join(Debt, Debt.id == DebtIssuance.debt_id)
-            .where(Debt.user_id == user_id, DebtIssuance.receipt_operation_id.in_(ids))
+            .join(Operation, Operation.id == DebtIssuance.receipt_operation_id)
+            .where(Debt.user_id == user_id, Operation.user_id == user_id, DebtIssuance.receipt_operation_id.in_(ids))
         ):
             links[link.receipt_operation_id].append(link)
         return links
@@ -173,7 +181,7 @@ class ReceiptSplitService:
         result = {}
         for operation_id, shares in links.items():
             rows = receipts[operation_id]
-            amounts = [row.line_total for row in rows]
+            amounts = cls._line_totals(shares[0], rows)
             # For a receipt paid by someone else, the linked loan is our own
             # share. We only know its total, so apportion it after discounts.
             borrowed = sum(s.amount for s in shares if s.direction == "borrow")
@@ -237,10 +245,11 @@ class ReceiptSplitService:
             output[index]["debt_shares"] = [p for _, p in sorted(parts, key=lambda x: x[0])]
         return {"receipt_split_version": self._version(links)}
 
-    def _allocate(self, rows, assignments):
+    def _allocate(self, receipt, rows, assignments):
         # Calculate in receipt order, with independent rounding order on each line.
         # The final owner gets the remainder of the discounted line to the cent.
         allocated = {}
+        totals = self._line_totals(receipt, rows)
         for index, (row, entries) in enumerate(zip(rows, assignments, strict=True)):
             used = previous = Decimal("0")
             seen = set()
@@ -253,7 +262,7 @@ class ReceiptSplitService:
                 used += quantity
                 if quantity <= 0 or used > row.quantity:
                     raise ValueError(f"Проверьте количество товара «{row.name}»")
-                cumulative = (row.line_total * used / row.quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                cumulative = (totals[index] * used / row.quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
                 amount = cumulative - previous
                 previous = cumulative
                 if amount <= 0 or (entry.get("amount") is not None and amount != Decimal(entry["amount"])):
@@ -358,7 +367,7 @@ class ReceiptSplitService:
         links = self._links(operation_id, lock=True)
         if self._version(links) != version:
             raise SplitConflict("Доли чека уже изменились. Откройте операцию заново")
-        allocations = self._allocate(rows, [item.get("debt_shares") or [] for item in items])
+        allocations = self._allocate(receipt, rows, [item.get("debt_shares") or [] for item in items])
         self._write(receipt, rows, allocations, links, old_rows)
 
     def create(self, operation_id: int, payload: ReceiptSplit, *, commit=True):
@@ -378,7 +387,7 @@ class ReceiptSplitService:
                 if part.item_id not in lines:
                     raise SplitConflict("Позиции чека изменились. Откройте чек заново")
                 lines[part.item_id].append({"counterparty": name, "quantity": part.quantity})
-        allocated = self._allocate(rows, lines.values())
+        allocated = self._allocate(receipt, rows, lines.values())
         if any(person["amount"] != expected[key] for key, person in allocated.items()):
             raise ValueError("Сумма доли не совпала с чеком. Проверьте позиции")
         self._write(receipt, rows, {k: allocated[k] for k in expected}, [], rows)

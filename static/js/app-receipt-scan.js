@@ -108,6 +108,14 @@
   let standalone=false, saving=false, attempt=null;
   let storedAttempt=false, pendingRead=0;
   const pending={create:null,edit:null};
+  const payment = window.App.receiptPayment.mount('scan', node('scanTotal').closest('label'), (values, review) => {
+    draft.receipt_adjustments = values;
+    draft.review_payment = review;
+    metaChanged('scanTotal');
+  });
+  function ownAmount() {
+    return draft.total == null ? null : draft.total - (draft.receipt_adjustments?.certificate || 0);
+  }
   function snapshot(){
     if(!draft&&!source)return null;
     readMeta();
@@ -137,14 +145,17 @@
   function renderDraft(){
     dialog.dataset.stage='review';node('scanReview').hidden=false;
     node('scanDate').value=draft.date||'';node('scanShop').value=draft.shop||'';node('scanTotal').value=decimal(draft.total);
+    payment.reset(draft.receipt_adjustments, draft.review_payment);
     node('scanPrintedDiscount').value=decimal(draft.printed_discount);
     node('scanConfirmed').checked=false;renderRows();validate();
   }
   function operationReview(mode, previous, keepSavedCodes=false){
     const prefix=mode==='create'?'op':'edit', rows=state[mode+'ReceiptItems']?.filter(r=>r.name);
     if(!rows?.length)return previous;
-    return {...(previous && Object.hasOwn(previous, 'printed_discount') ? {printed_discount:previous.printed_discount} : {}),
-      date:node(prefix+'Date').value,shop:rows[0].shop_name||'',total:inputMoney(node(prefix+'Amount').value),currency:node(prefix+'Currency').value,rows:rows.map((r,index)=>{
+    const adjustments = window.App.receiptPayment.get(mode)?.read() || {};
+    const paid = inputMoney(node(prefix+'Amount').value);
+    return {receipt_adjustments:adjustments, ...(previous && Object.hasOwn(previous, 'printed_discount') ? {printed_discount:previous.printed_discount} : {}),
+      date:node(prefix+'Date').value,shop:rows[0].shop_name||'',total:paid == null ? null : paid + (adjustments.certificate || 0),currency:node(prefix+'Currency').value,rows:rows.map((r,index)=>{
       const money=window.App.receiptPricing.savedAmounts(r), price=Number(r.regular_unit_price||r.unit_price);
       const old=previous?.rows?.[index];
       const sameLine=old?.name===r.name;
@@ -374,6 +385,10 @@
   const codeLookupKey=row=>JSON.stringify([node('scanShop').value,(row.code_entries||[]).map(e=>[e.code,e.manual_kind?e.kind:'auto'])]);
   function showDraft(value,keepFilledMeta=false){
     if (keepFilledMeta && draft?.printed_discount != null) value.printed_discount = draft.printed_discount;
+    if (keepFilledMeta && draft?.receipt_adjustments) {
+      value.receipt_adjustments = draft.receipt_adjustments;
+      value.review_payment = draft.review_payment;
+    }
     draft=value;
     for(const row of draft.rows){if(row.total==null)parser.recalculateRow(row,'price');}
     draft.rows.forEach((row,index)=>row.scan_order=index);
@@ -382,6 +397,7 @@
     for(const [id,field] of [['scanDate',draft.date],['scanShop',draft.shop],['scanTotal',decimal(draft.total)]]){
       if(!keepFilledMeta||!node(id).value)node(id).value=field;
     }
+    payment.reset(draft.receipt_adjustments, draft.review_payment);
     node('scanPrintedDiscount').value=decimal(draft.printed_discount);
     node('scanDiscountReview').querySelector('details').open=false;
     node('scanReview').hidden=false;node('scanConfirmed').checked=false;renderRows();validate();
@@ -686,10 +702,11 @@
   function readMeta(){if(!draft)return;draft.date=node('scanDate').value;draft.shop=node('scanShop').value;draft.total=inputMoney(node('scanTotal').value);}
   function showDiscountTotals(totals, currency, mismatch, invalid) {
     const expected = draft.printed_discount;
+    const {discount} = parser.payment(draft.receipt_adjustments);
     const panel = node('scanDiscountReview');
     panel.hidden = !draft.rows.length || !(Object.hasOwn(draft, 'printed_discount') ||
       draft.rows.some(row => row.discount > 0 || row.discount_type && row.discount == null) ||
-      draft.total > 0 && totals.gross > draft.total);
+      draft.total > 0 && totals.gross > draft.total + discount);
     if (panel.hidden) return;
     const amount = cents => cents == null ? '—' : moneyFormat.format(cents / 100) + ' ' + currency;
     node('scanGrossSum').textContent = amount(totals.gross);
@@ -699,7 +716,7 @@
     status.classList.toggle('scan-error', invalid || mismatch);
     let message = 'Сверить со строкой «Итого скидка»';
     if (invalid) message = 'Проверьте введённую сумму скидки';
-    else if (mismatch) message = `В чеке ${amount(expected)} · расхождение ${amount(Math.abs(totals.discount - expected))}`;
+    else if (mismatch) message = `В чеке ${amount(expected)} · расхождение ${amount(Math.abs(totals.discount + discount - expected))}`;
     else if (expected != null) message = (totals.discount == null ? 'Скидка в чеке · ' : 'Скидка совпадает с чеком · ') + amount(expected);
     if (status.textContent !== message) status.textContent = message;
     const suggestion = !invalid && totals.discount === null ? parser.missingLineDiscount(draft) : null;
@@ -725,6 +742,8 @@
     const totals=parser.receiptTotals(draft.rows), issues=parser.validationIssues(draft, totals);
     const errors=issues.map(issue=>issue.message),globalErrors=issues.filter(issue=>issue.rowIndex===null && issue.field!=='printed_discount').map(issue=>issue.message);
     const currency=node('scanCurrency').value;
+    const {discount} = parser.payment(draft.receipt_adjustments);
+    payment.render(draft.total == null ? null : draft.total + discount, currency);
     const printedInput=node('scanPrintedDiscount');
     const invalid=Boolean(printedInput.value.trim() && inputDiscount(printedInput.value) == null);
     printedInput.setAttribute('aria-invalid', String(invalid));
@@ -736,11 +755,13 @@
     codeErrors.forEach((reason,index)=>{if(reason)errors.push(`Позиция ${index+1}: ${reason}`);});
     let debtTotal = 0;
     const debts = window.App.receiptLineDebts;
+    const paidLines = window.App.receiptPayment.paidLines(draft.rows.map(row => row.total), draft.receipt_adjustments);
     node('scanRows').querySelectorAll('.scan-row').forEach((el,index)=>{
       const issue = rowIssues.get(index);
       const messages = [issue?.message, codeErrors[index]].filter(Boolean), hint=el.querySelector('.scan-row-error');
       const allocation = debts.render(el.querySelector('.line-debt-btn'), draft.rows[index], {
-        total:draft.rows[index].total, currency, rows:draft.rows, changed:validate,
+        total:paidLines[index], adjusted:paidLines[index] !== draft.rows[index].total,
+        currency, rows:draft.rows, changed:validate,
         available:standalone || (context==='create' ? state.createFlowMode!=='plan' : !state.editSplitReadonly),
       });
       if(allocation?.error){messages.push(allocation.error);errors.push(allocation.error);}
@@ -787,8 +808,9 @@
     summary.textContent=globalErrors.length?globalErrors.join(' · '):errors.length?'':'Суммы сходятся. Сверьте названия и цифры с фото.';
     summary.hidden=!summary.textContent||(!draft.rows.length&&!draft.unsupported);summary.classList.toggle('scan-error',!!globalErrors.length);
     const submit=node('scanTransfer');
-    debts.summary(node('scanDebtTotal'),debtTotal,draft.total,currency);
-    const amount=draft.total>0?' · '+moneyFormat.format(draft.total/100)+' '+currency:'';
+    const own = ownAmount();
+    debts.summary(node('scanDebtTotal'),debtTotal,own,currency);
+    const amount=own != null && own >= 0 && draft.total > 0 ? ' · '+moneyFormat.format(own/100)+' '+currency:'';
     submit.querySelector('span').textContent=standalone?'Записать расход'+amount:'Перенести в черновик';
     submit.disabled=errors.length>0||!node('scanConfirmed').checked||transferred||saving;
     return errors;
@@ -886,14 +908,15 @@
     const currency = node('scanCurrency').value;
     const foreign = currency !== (core.getCurrencyConfig?.().code || 'BYN');
     const payload = {
-      kind: 'expense', operation_date: draft.date, amount: decimal(draft.total), currency,
+      kind: 'expense', operation_date: draft.date, amount: decimal(ownAmount()), currency,
+      ...(Object.keys(draft.receipt_adjustments || {}).length ? {receipt_adjustments: payment.serialize()} : {}),
       ...(foreign ? {fx_rate_source: 'nbrb', fx_payment_mode: 'valuation'} : {}),
-      receipt_items: modal.serializeReceiptItems(reviewedItems(modal, 'create')),
+      receipt_items: modal.serializeReceiptItems(reviewedItems(modal, 'create'), undefined, draft.receipt_adjustments),
       receipt_scan: scanPayload(),
     };
     return {
       key: crypto.randomUUID(), owner: state.currentUserId, body: JSON.stringify(payload),
-      label: [draft.shop, core.formatDateRu(draft.date), moneyFormat.format(draft.total / 100) + ' ' + currency].join(' · '),
+      label: [draft.shop, core.formatDateRu(draft.date), moneyFormat.format(ownAmount() / 100) + ' ' + currency].join(' · '),
     };
   }
 
@@ -1018,8 +1041,9 @@
     node(prefix+'Date').value=draft.date;node(prefix+'Date').dispatchEvent(new Event('change',{bubbles:true}));
     node(prefix+'Currency').value=node('scanCurrency').value;node(prefix+'Currency').dispatchEvent(new Event('change',{bubbles:true}));
     state[mode+'ReceiptItems']=reviewedItems(modal,mode);
+    window.App.receiptPayment.get(mode).reset(draft.receipt_adjustments);
     if(mode==='create')modal.setCreateOperationMode('receipt');else modal.setEditOperationMode('receipt');
-    node(prefix+'Amount').value=decimal(draft.total);node(prefix+'Amount').dispatchEvent(new Event('input',{bubbles:true}));
+    node(prefix+'Amount').value=decimal(ownAmount());node(prefix+'Amount').dispatchEvent(new Event('input',{bubbles:true}));
     modal.renderReceiptSummary(mode);applied=true;dialog.close();
   };
   node('scanReview').onsubmit=e=>{

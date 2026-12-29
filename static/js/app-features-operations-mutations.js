@@ -136,11 +136,13 @@
       const fxRate = core.resolveRateInput(fxContext?.fxRate || document.getElementById(fxRateInputId)?.value || 1, 1, 6);
       const baseCurrency = core.getCurrencyConfig?.().code || "BYN";
       const hasReceiptItems = receiptItems.length > 0;
+      const adjustments = hasReceiptItems && kind === "expense" ? window.App.receiptPayment.get(mode)?.serialize() : null;
+      const adjusted = adjustments && Object.keys(adjustments).length > 0;
       const canDeriveAmountFromReceipt = hasReceiptItems && amount.empty;
       if (canDeriveAmountFromReceipt && mode === "edit" && state.editReceiptCurrency && currency !== state.editReceiptCurrency) {
         throw new Error(`Укажите сумму оплаты в ${currency}`);
       }
-      if (!canDeriveAmountFromReceipt && (!amount.valid || amount.value <= 0)) {
+      if (!canDeriveAmountFromReceipt && (!amount.valid || (amount.value <= 0 && !(adjustments?.certificate && amount.value === 0)))) {
         throw new Error("Проверь сумму операции");
       }
       if (currency !== baseCurrency && (!fxRate.valid || fxRate.value <= 0)) {
@@ -156,6 +158,7 @@
         tags: window.App.purchaseTags.parse(document.getElementById(mode === "edit" ? "editTags" : "opTags").value),
         note: document.getElementById(noteInputId).value,
         receipt_items: receiptItems,
+        ...(adjusted || mode === "edit" ? {receipt_adjustments: adjusted ? adjustments : null} : {}),
         _mode: mode,
       };
     }

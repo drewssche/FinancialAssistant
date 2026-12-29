@@ -375,6 +375,7 @@ class OperationMoneyFlowService:
             "category_accent_color": payload.get("category_accent_color"),
             "receipt_items": payload.get("receipt_items") or [],
             "receipt_currency": payload.get("receipt_currency"),
+            "receipt_adjustments": payload.get("receipt_adjustments"),
             "receipt_total": payload.get("receipt_total"),
             "receipt_discrepancy": payload.get("receipt_discrepancy"),
             "source_plan_id": source_plan_id,

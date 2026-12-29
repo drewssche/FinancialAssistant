@@ -52,7 +52,8 @@
     const more = find('[data-more]'), list = find('[data-people]'), submit = find('[type=submit]');
     const owner = state.currentUserId;
     find('[data-product]').textContent = row.name;
-    find('[data-line-info]').textContent = number(quantity) + ' ' + unit + ' · ' + money(total, currency);
+    find('[data-line-info]').textContent = number(quantity) + ' ' + unit + ' · ' + money(total, currency)
+      + (options.adjusted ? ' · с учётом скидок и оплаты чека' : '');
     const names = new Set(rows.flatMap(item => (item.debt_shares || []).map(p => p.counterparty)));
     const suggest = () => find('datalist').replaceChildren(...[...names].map(name => new Option(name, name)));
     suggest();
@@ -169,9 +170,9 @@
     return result;
   }
 
-  function fields(row) {
+  function fields(row, paidCents) {
     if (!row.debt_shares?.length) return {};
-    const result = calculate(row.debt_shares, qtyOf(row.quantity), cents(window.App.receiptPricing.calculate(row).total));
+    const result = calculate(row.debt_shares, qtyOf(row.quantity), paidCents ?? cents(window.App.receiptPricing.calculate(row).total));
     if (result.error || !normalize(row.name)) throw new Error((row.name || 'Позиция') + ' · ' + (result.error || 'Укажите название товара'));
     return {debt_shares:result.parts};
   }

@@ -343,3 +343,45 @@ def test_table_header_at_end_of_product_name_does_not_erase_product():
     result=run('ООО Корона\n№ ДОК\nКофе Капучино 260 мл Цена Кол-во Итого\n4.60 *2.000 9.20\nИС ТО К ОПЛАТЕ\n9.20\n31.10.2026 19:26:14')
     assert result['draft']['rows'][0]['name']=='Кофе Капучино 260 мл'
     assert result['draft']['total']==920 and not result['errors']
+
+
+def test_certificate_payment_on_green_receipt_does_not_replace_printed_total():
+    receipt = """ООО ГРИНРОЗНИЦА
+№ ДОК. 123
+Товары
+34.80 x1.000 34.80
+Гренки
+| 4650190170128      ‚3.59      х 1.000        3.59
+ИТОГО 38.39
+ИТОГО K ОПЛАТЕ :
+Hk KAPTA              29.82 |
+Подарочный сертифика              8.57 |
+Кассир 28.12.2026 21:09:20"""
+    for variant in [receipt, receipt.replace("Hk KAPTA", "БАНК.КАРТА").replace("сертифика ", "сертификат\n"),
+                    receipt.replace("ИТОГО K ОПЛАТЕ :", "ИТОГО К ОПЛАТЕ 38.39")]:
+        data = run(variant)
+        assert not data["errors"]
+        draft = data["draft"]
+        assert draft["total"] == 3839 and draft["receipt_adjustments"] == {"certificate": 857}
+        assert len(draft["rows"]) == 2 and not any(r["discount"] for r in draft["rows"])
+
+
+def test_only_payment_section_matches_and_uncertain_values_need_review():
+    receipt = """ООО Магазин
+Подарочный сертификат
+39.39 x1.000 39.39
+Скидка -1.00
+ИТОГО К ОПЛАТЕ 38.39
+ИТОГО СКИДКА -1.00
+БАНК.КАРТА 29.82
+Сертификат 8.57
+Кассир 28.12.2026 21:09:20
+Подарочный сертификат 15.00"""
+    data = run(receipt)
+    assert not data["errors"] and data["draft"]["receipt_adjustments"]["certificate"] == 857
+    assert data["draft"]["rows"][0]["discount"] == 100
+    only_sale = receipt.replace("Сертификат 8.57", "").replace("29.82", "38.39")
+    assert "receipt_adjustments" not in run(only_sale)["draft"]
+    for ambiguous in ["Сертификат 8.77", "Сертификат ?.57", "Сертификат 8.57\nСертификат 8.57"]:
+        d = run(receipt.replace("Сертификат 8.57", ambiguous))
+        assert d["draft"]["review_payment"] and d["errors"]

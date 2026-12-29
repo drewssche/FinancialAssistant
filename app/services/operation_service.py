@@ -48,6 +48,7 @@ class OperationService:
         "tags",
         "kind",
         "original_amount",
+        "receipt_adjustments",
         "currency",
         "fx_rate",
         "fx_rate_source",
@@ -63,6 +64,7 @@ class OperationService:
         "tags": "Теги",
         "kind": "Тип",
         "original_amount": "Сумма",
+        "receipt_adjustments": "Скидки и оплата",
         "currency": "Валюта",
         "fx_rate": "Курс",
         "fx_rate_source": "Источник курса",
@@ -129,6 +131,7 @@ class OperationService:
         fx_payment_mode: str | None = None,
         tags: list[str] | None = None,
         receipt_items: list[dict] | None = None,
+        receipt_adjustments: dict | None = None,
         fx_settlement: dict | None = None,
         receipt_scan: dict | None = None,
         fx_policy_snapshot: dict | None = None,
@@ -150,8 +153,11 @@ class OperationService:
             category_id=category_id,
             receipt_items=normalized_items,
         )
-        original_amount = self._resolve_operation_amount(amount=amount, receipt_total=receipt_total)
-        if submission is not None and original_amount != receipt_total:
+        adjustments, payable = self._receipt_payment(kind, receipt_total, receipt_adjustments)
+        original_amount = self._resolve_operation_amount(
+            amount=amount, receipt_total=payable, covered=bool(adjustments and payable == 0),
+        )
+        if (submission is not None or adjustments) and original_amount != payable:
             raise ValueError("Сумма позиций не совпадает с итогом проверенного чека.")
         base_currency = self._get_user_base_currency(user_id)
         normalized_currency = self._normalize_currency(currency or base_currency, default=base_currency)
@@ -235,6 +241,7 @@ class OperationService:
             kind=kind,
             amount=base_amount,
             original_amount=original_amount,
+            receipt_adjustments=adjustments,
             receipt_currency=receipt_currency,
             currency=normalized_currency,
             base_currency=base_currency,
@@ -275,6 +282,7 @@ class OperationService:
                 "amount": str(item.original_amount),
                 "currency": item.currency,
                 "has_receipt": bool(normalized_items),
+                "receipt_adjustments": adjustments,
                 "note": item.note,
             },
         )
@@ -629,6 +637,28 @@ class OperationService:
                 receipt_items=normalized_items,
             )
 
+        # A note-only edit must retain the original payment breakdown. A change
+        # to the breakdown alone must also recalculate the operation and FX value.
+        covered = False
+        payment_changed = "receipt_adjustments" in updates
+        receipt_changed = normalized_items is not None or "amount" in updates or "kind" in updates
+        if payment_changed or (item.receipt_adjustments and receipt_changed):
+            if normalized_items is None:
+                saved_rows = self.repo.list_receipt_items_for_operations(
+                    user_id=user_id, operation_ids=[operation_id],
+                ).get(operation_id, [])
+                receipt_total = sum((row.line_total for row in saved_rows), Decimal(0)) if saved_rows else None
+            values = updates.get("receipt_adjustments", item.receipt_adjustments if normalized_items != [] else None)
+            adjustments, payable = self._receipt_payment(updates.get("kind", item.kind), receipt_total, values)
+            updates["receipt_adjustments"] = adjustments
+            if adjustments or (item.receipt_adjustments and receipt_total is not None):
+                if item.receipt_currency and item.receipt_currency != item.currency:
+                    raise ValueError("Сначала приведите валюту оплаты и чека к одной валюте.")
+                if updates.get("amount") is not None and self._money(updates["amount"]) != payable:
+                    raise ValueError("Сверьте сумму за свои с итогом после скидок и сертификата.")
+                updates["amount"] = payable
+                covered = bool(adjustments and payable == 0)
+
         if "amount" in updates:
             if updates["amount"] is None and item.receipt_currency and item.receipt_currency != item.currency:
                 raise ValueError("Укажите оплаченную сумму в валюте карты.")
@@ -637,7 +667,9 @@ class OperationService:
                     raise ValueError("amount must not be null")
                 updates["amount"] = self._resolve_operation_amount(amount=None, receipt_total=receipt_total)
             else:
-                updates["amount"] = self._resolve_operation_amount(amount=updates["amount"], receipt_total=None)
+                updates["amount"] = self._resolve_operation_amount(
+                    amount=updates["amount"], receipt_total=None, covered=covered,
+                )
 
         policy = FxRatePolicyService(self.db)
         base_currency = self._get_user_base_currency(user_id)
@@ -750,10 +782,9 @@ class OperationService:
             updates["fx_rate_scale"] = current_scale
             updates["fx_payment_mode"] = requested_payment_mode
             updates["fx_rate"] = current_rate
-        needs_currency_recalc = any(
+        needs_currency_recalc = "amount" in updates or any(
             key in logged_fields
             for key in (
-                "amount",
                 "currency",
                 "fx_rate",
                 "fx_rate_source",
@@ -932,6 +963,7 @@ class OperationService:
             "original_amount": str(item.original_amount),
             "currency": item.currency,
             "receipt_currency": item.receipt_currency,
+            "receipt_adjustments": item.receipt_adjustments,
             "base_currency": item.base_currency,
             "fx_rate": str(item.fx_rate),
             "fx_rate_source": getattr(item, "fx_rate_source", None),
@@ -1261,7 +1293,9 @@ class OperationService:
         fx_rate_scale = max(1, int(getattr(operation, "fx_rate_scale", 1) or 1))
         receipt_total_value = self._money(receipt_total) if receipt_payload else None
         receipt_amount = amount if operation.receipt_currency == base_currency else original_amount
-        discrepancy = self._money(receipt_amount - receipt_total) if receipt_payload else None
+        adjustments = getattr(operation, "receipt_adjustments", None)
+        reductions = sum(Decimal(v) for v in (adjustments or {}).values())
+        discrepancy = self._money(receipt_amount + reductions - receipt_total) if receipt_payload else None
         effective_operation_category_id = self._resolve_effective_operation_category_id(
             category_id=getattr(operation, "category_id", None),
             receipt_items=receipt_payload,
@@ -1301,6 +1335,7 @@ class OperationService:
             "has_receipt_scan": bool(getattr(operation, "has_receipt_scan", False)),
             "receipt_items": receipt_payload,
             "receipt_total": receipt_total_value,
+            "receipt_adjustments": adjustments,
             "receipt_discrepancy": discrepancy,
             "receipt_currency": operation.receipt_currency,
         }
@@ -1439,7 +1474,30 @@ class OperationService:
             return normalized, None
         return normalized, self._money(receipt_total)
 
-    def _resolve_operation_amount(self, *, amount: Decimal | None, receipt_total: Decimal | None) -> Decimal:
+    @staticmethod
+    def _receipt_payment(
+        kind: str, receipt_total: Decimal | None, values: dict | None,
+    ) -> tuple[dict[str, str] | None, Decimal | None]:
+        # Keep fixed amounts in the receipt currency. Never change the catalog
+        # price or synthesize a negative receipt line for a payment instrument.
+        amounts = {key: Decimal(value) for key, value in (values or {}).items() if Decimal(value)}
+        if not amounts:
+            return None, receipt_total
+        if kind != "expense" or receipt_total is None:
+            raise ValueError("Скидки и сертификат доступны для расхода с позициями.")
+        if any(key not in {"promo", "coupon", "loyalty_points", "certificate"}
+               or value < 0 or value != value.quantize(MONEY_Q) for key, value in amounts.items()):
+            raise ValueError("Проверьте суммы скидок и сертификата.")
+        payable = receipt_total - sum(amounts.values())
+        if payable < 0 or (not payable and not amounts.get("certificate")):
+            raise ValueError("Скидки должны быть меньше суммы товаров, сертификат не может превышать остаток.")
+        return {key: format(value, ".2f") for key, value in amounts.items()}, payable
+
+    def _resolve_operation_amount(
+        self, *, amount: Decimal | None, receipt_total: Decimal | None, covered: bool = False,
+    ) -> Decimal:
+        if covered and (amount is None or amount == 0):
+            return Decimal("0.00")
         if amount is None and receipt_total is None:
             raise ValueError("amount is required when receipt_items are empty")
         if amount is None and receipt_total is not None:

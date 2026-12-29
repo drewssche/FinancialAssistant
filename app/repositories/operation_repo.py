@@ -274,6 +274,7 @@ class OperationRepository:
         category_id: int | None,
         note: str | None,
         tags: list[str] | None = None,
+        receipt_adjustments: dict | None = None,
         receipt_currency: str | None = None,
     ) -> Operation:
         operation = Operation(
@@ -282,6 +283,7 @@ class OperationRepository:
             amount=amount,
             original_amount=original_amount,
             currency=currency,
+            receipt_adjustments=receipt_adjustments,
             receipt_currency=receipt_currency,
             base_currency=base_currency,
             fx_rate=fx_rate,
@@ -313,6 +315,7 @@ class OperationRepository:
             amount=Decimal(snapshot["amount"]),
             original_amount=Decimal(snapshot["original_amount"]),
             currency=snapshot["currency"],
+            receipt_adjustments=snapshot.get("receipt_adjustments"),
             receipt_currency=snapshot.get("receipt_currency"),
             base_currency=snapshot["base_currency"],
             fx_rate=Decimal(snapshot["fx_rate"]),
@@ -1118,6 +1121,7 @@ class OperationRepository:
                 Operation.category_id,
                 Operation.note,
                 Operation.item_currency,
+                Operation.receipt_adjustments,
             )
             .where(
                 and_(
@@ -1139,6 +1143,7 @@ class OperationRepository:
                 "category_id": int(row[5]) if row[5] is not None else None,
                 "note": row[6],
                 "receipt_currency": row[7],
+                "receipt_adjustments": row[8],
             }
             for row in rows
         ]

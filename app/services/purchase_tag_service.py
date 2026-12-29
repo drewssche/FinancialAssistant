@@ -2,16 +2,18 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from sqlalchemy import String, case, cast, func, literal, select, union
 
+from app.core.money import allocate_largest_remainder
 from app.core.receipt_pricing import CENT
 from app.core.tags import normalize_tags
 from app.db.models import CatalogProduct, Category, Operation, OperationReceiptItem, PlanOperation, PlanReceiptItem
+from app.repositories.operation_repo import OperationRepository
 from app.services.receipt_split import ReceiptSplitService
 
 ENTRY_LIMIT = 30
 
 
 def _personal_amount(row, lines, tag: str) -> Decimal | None:
-    if row.whole or row.amount == row.receipt_total:
+    if row.whole or (not row.receipt_adjustments and row.amount == row.receipt_total):
         return sum((amount for _, amount in lines), Decimal(0))
     # Legacy shares without a unique line match only tell us the whole personal amount.
     if any(item is None for item, _ in lines):
@@ -86,8 +88,14 @@ def purchase_tag_summary(db, user_id: int, tag: str) -> dict:
         else:
             stmt = stmt.add_columns(whole.label("whole"), original.label("receipt_total"),
                                     parent.base_currency, parent.amount.label("base_amount"),
-                                    Operation.receipt_fx_rate.label("item_rate"))
+                                    Operation.receipt_fx_rate.label("item_rate"), parent.receipt_adjustments)
         rows = db.execute(stmt.order_by(day.asc() if planned else day.desc(), parent.id)).all()
+        adjusted_lines = {}
+        if not planned:
+            # A tag on an item must not attribute a gift certificate to spending.
+            adjusted_lines = OperationRepository(db).list_receipt_items_for_operations(
+                user_id=user_id, operation_ids=[r.id for r in rows if not r.whole and r.receipt_adjustments],
+            )
         personal_lines, paid_by_other = {}, set()
         if not planned:
             personal_lines, paid_by_other = ReceiptSplitService.shared_expenses(
@@ -102,6 +110,9 @@ def purchase_tag_summary(db, user_id: int, tag: str) -> dict:
             group["count"] += 1
             totals = group["totals"]
             paid = Decimal(0) if row.id in paid_by_other else row.amount
+            if row.id not in paid_by_other and (lines := adjusted_lines.get(row.id)):
+                shares = allocate_largest_remainder([item.line_total for item in lines], row.receipt_total)
+                paid = sum((share for item, share in zip(lines, shares, strict=True) if tag in item.tags), Decimal(0))
             totals[row.currency] = totals.get(row.currency, 0) + paid
             shared = row.id in personal_lines
             personal = _personal_amount(row, personal_lines[row.id], tag) if shared else paid
@@ -114,7 +125,7 @@ def purchase_tag_summary(db, user_id: int, tag: str) -> dict:
             if planned:
                 continue
             base_amount = row.base_amount if row.whole else (
-                row.amount * row.item_rate
+                paid * row.item_rate
             ).quantize(CENT, rounding=ROUND_HALF_UP)
             base = base_totals.setdefault(row.base_currency, {"income": 0, "expense": 0})
             if row.id not in paid_by_other:

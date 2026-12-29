@@ -117,6 +117,9 @@ class ActivityService:
     def _display(cls, value: Any, field: str | None = None) -> str:
         if value is None:
             return "Не задано"
+        if field == "receipt_adjustments" and isinstance(value, dict):
+            labels = {"promo": "Акция", "coupon": "Купон", "loyalty_points": "Баллы", "certificate": "Сертификат"}
+            return ", ".join(f"{labels[key]} −{value[key]}" for key in labels if key in value)
         if field == "tags" and isinstance(value, list):
             return ", ".join(value) or "Без тегов"
         if field == "recurrence_weekdays":

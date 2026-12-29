@@ -134,6 +134,22 @@
           </article>
         `;
       }).join("");
+      if (item.receipt_adjustments) {
+        const currency = item.receipt_currency || item.currency;
+        const breakdown = document.createElement("div");
+        breakdown.className = "bill-breakdown";
+        const amounts = [["Товары", item.receipt_total], ...Object.entries(item.receipt_adjustments)
+          .map(([key, value]) => [window.App.receiptPayment.labels[key], -Number(value)]),
+          ["За свои", item.original_amount]];
+        for (const [label, value] of amounts) {
+          const row = document.createElement("div"), sum = document.createElement("span");
+          row.textContent = label;
+          sum.textContent = core.formatMoney(value, {currency});
+          row.append(sum);
+          breakdown.append(row);
+        }
+        el.operationReceiptItems.append(breakdown);
+      }
       el.operationReceiptModal.classList.remove("hidden");
       if (options.bringToFront !== false) {
         core.bringModalToFront?.(el.operationReceiptModal, options.opener);

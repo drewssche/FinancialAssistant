@@ -641,6 +641,7 @@
     document.getElementById("editTags").value = (item.tags || []).join(", ");
     document.getElementById("editNote").value = item.note || "";
     clearReceiptItems("edit");
+    window.App.receiptPayment.get("edit").reset(window.App.receiptPayment.cents(item.receipt_adjustments));
     if (typeof createReceiptDraft === "function") {
       state.editReceiptItems = (Array.isArray(item.receipt_items) ? item.receipt_items : []).map((row) => createReceiptDraft({
         debt_shares: row.debt_shares,

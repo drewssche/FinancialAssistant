@@ -9,6 +9,10 @@ from app.core.tags import normalize_tags
 TagNames = Annotated[list[str], AfterValidator(normalize_tags)]
 
 DiscountType = Literal["promo", "coupon", "loyalty_points"]
+ReceiptAdjustments = dict[
+    Literal["promo", "coupon", "loyalty_points", "certificate"],
+    Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)],
+]
 FxRateSource = Literal["nbrb", "bank", "manual"]
 FxRateKind = Literal["buy", "sell"]
 FxPaymentMode = Literal["valuation", "direct_conversion", "foreign_balance"]
@@ -184,6 +188,7 @@ class OperationCreate(BaseModel):
     operation_date: date
     category_id: int | None = None
     note: str | None = None
+    receipt_adjustments: ReceiptAdjustments | None = None
     receipt_scan: ReceiptScanIn | None = None
     receipt_items: list[OperationReceiptItemIn] = []
     fx_settlement: OperationFxSettlementIn | None = None
@@ -206,6 +211,7 @@ class OperationUpdate(BaseModel):
     operation_date: date | None = None
     category_id: int | None = None
     note: str | None = None
+    receipt_adjustments: ReceiptAdjustments | None = None
     receipt_scan: ReceiptScanIn | None = None
     receipt_items: list[OperationReceiptItemIn] | None = None
     fx_settlement: OperationFxSettlementIn | None = None
@@ -251,6 +257,7 @@ class OperationOut(BaseModel):
     note: str | None
     receipt_items: list[OperationReceiptItemOut] = []
     receipt_currency: str | None = None
+    receipt_adjustments: ReceiptAdjustments | None = None
     receipt_total: Decimal | None = None
     receipt_discrepancy: Decimal | None = None
     fx_settlement: OperationFxSettlementOut | None = None
@@ -303,6 +310,7 @@ class MoneyFlowItemOut(BaseModel):
     settlement_asset_currency: str | None = None
     receipt_items: list[OperationReceiptItemOut] = []
     receipt_currency: str | None = None
+    receipt_adjustments: ReceiptAdjustments | None = None
     receipt_total: Decimal | None = None
     receipt_discrepancy: Decimal | None = None
     source_plan_id: int | None = None

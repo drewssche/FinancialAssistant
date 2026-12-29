@@ -133,7 +133,7 @@
     return `<span class="meta-chip meta-chip-${escapeHtml(tone)}">${escapeHtml(label)}</span>`;
   }
 
-  function getReceiptDiscountSummary(receiptItems) {
+  function getReceiptDiscountSummary(receiptItems, adjustments) {
     let hasDiscount = false;
     let paidCents = 0;
     let regularCents = 0;
@@ -146,7 +146,10 @@
       paidCents += Math.round(total * 100);
       regularCents += Math.round(Math.max(total, subtotal ?? total) * 100);
     }
-    if (!hasDiscount) {
+    const receiptDiscount = Object.entries(adjustments || {}).reduce((sum, [key, value]) =>
+      key === "certificate" ? sum : sum + Math.round(Number(value) * 100), 0);
+    paidCents -= receiptDiscount;
+    if (!hasDiscount && !receiptDiscount) {
       return null;
     }
     if (regularCents <= paidCents) {
@@ -166,7 +169,11 @@
       chips.push(
         `<button class="meta-chip-btn meta-chip-btn-neutral" type="button" data-receipt-view-id="${operationId}">${receiptMatch ? "Открыть чек" : "Чек"}</button>`,
       );
-      const discount = getReceiptDiscountSummary(item.receipt_items);
+      if (item.receipt_adjustments?.certificate) {
+        const amount = core.formatMoney(item.receipt_adjustments.certificate, {currency: item.receipt_currency || item.currency});
+        chips.push(renderMetaChip("🎁 " + amount, "neutral"));
+      }
+      const discount = getReceiptDiscountSummary(item.receipt_items, item.receipt_adjustments);
       if (discount) {
         const percentLabel = discount.percent === null
           ? "Есть скидка"
