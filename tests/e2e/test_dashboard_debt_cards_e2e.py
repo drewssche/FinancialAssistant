@@ -1,26 +1,38 @@
 import pytest
 from playwright.sync_api import expect
-from tests.e2e.test_debts_flow_e2e import static_server_url, page_with_debts_api_mock, _login_via_mock_telegram
+from tests.e2e import test_debts_flow_e2e as debts
+
+static_server_url = debts.static_server_url
+page_with_debts_api_mock = debts.page_with_debts_api_mock
 
 
 @pytest.mark.e2e
 @pytest.mark.parametrize('width', [320, 390, 1024, 1440])
 def test_dashboard_debts_share_section_rows_and_resize(static_server_url, page_with_debts_api_mock, width):
-    p=page_with_debts_api_mock;p.set_viewport_size({'width':width,'height':1000})
-    errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+    p=page_with_debts_api_mock
+    p.set_viewport_size({'width':width,'height':1000})
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
     p.route('**/api/v1/operations/catalog-products*',lambda route:route.fulfill(json={'items':[],'total':0,'page':1,'page_size':100}))
-    p.goto(static_server_url+'/static/index.html');_login_via_mock_telegram(p)
+    p.goto(static_server_url+'/static/index.html')
+    debts._login_via_mock_telegram(p)
     p.locator("#dashboardDebtsPanel").scroll_into_view_if_needed()
-    action=p.locator('[data-dashboard-history-debt-id="9001"]');expect(action).to_be_visible()
+    action=p.locator('[data-dashboard-history-debt-id="9001"]')
+    expect(action).to_be_visible()
     root=p.locator('#dashboardDebtsList')
     expect(root.locator('table')).to_have_count(0 if width<=640 else 1)
     root.scroll_into_view_if_needed()
     box=root.bounding_box()
     assert root.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
-    for button in root.locator('button').all():
-        b=button.bounding_box();assert b['x']>=box['x'] and b['x']+b['width']<=box['x']+box['width']+1
+    expect(root.locator('[data-dashboard-repay-debt-id="9001"]')).to_be_visible()
+    # A zero comment count is deliberately hidden and has no bounding box.
+    for button in root.locator('button:not(.timeline-count.hidden)').all():
+        b=button.bounding_box()
+        assert b['x']>=box['x'] and b['x']+b['width']<=box['x']+box['width']+1
     p.locator('#dashboardDebtsPanel').screenshot(path=f'/tmp/fa-dashboard-debts-{width}.png',animations='disabled')
-    action.click();expect(p.locator('#debtHistoryModal')).to_be_visible();p.click('#closeDebtHistoryModalBtn')
+    action.click()
+    expect(p.locator('#debtHistoryModal')).to_be_visible()
+    p.click('#closeDebtHistoryModalBtn')
     p.evaluate("window.App.getRuntimeModule('navigation').switchSection('debts')")
     expect(p.locator('#debtsCards [data-debt-row-id="9001"]')).to_be_visible()
     p.locator('#debtsCards').screenshot(path=f'/tmp/fa-section-debts-{width}.png',animations='disabled')
@@ -34,7 +46,8 @@ def test_dashboard_debts_share_section_rows_and_resize(static_server_url, page_w
 @pytest.mark.e2e
 @pytest.mark.parametrize('width',[320,390,768,1024,1440])
 def test_counterparty_columns_align_with_different_amounts_notes_and_due_dates(static_server_url,page_with_debts_api_mock,width):
-    p=page_with_debts_api_mock;p.set_viewport_size({'width':width,'height':1000})
+    p=page_with_debts_api_mock
+    p.set_viewport_size({'width':width,'height':1000})
     cards=[]
     for i,(name,amount,note,due) in enumerate([
         ('Артём','100.00','Сказал отдаст после обеда','2026-11-01'),
@@ -50,10 +63,13 @@ def test_counterparty_columns_align_with_different_amounts_notes_and_due_dates(s
     p.route('**/api/v1/dashboard/debts/preview?**',lambda r:r.fulfill(json=cards))
     p.route('**/api/v1/debts/cards?**',lambda r:r.fulfill(json=cards))
     p.route('**/api/v1/operations/catalog-products*',lambda r:r.fulfill(json={'items':[],'total':0}))
-    p.goto(static_server_url+'/static/index.html');_login_via_mock_telegram(p)
+    p.goto(static_server_url+'/static/index.html')
+    debts._login_via_mock_telegram(p)
     for section,selector in [('dashboard','#dashboardDebtsList'),('debts','#debtsCards')]:
-        if section=='debts':p.evaluate("window.App.getRuntimeModule('navigation').switchSection('debts')")
-        root=p.locator(selector);expect(root.locator('.debt-card')).to_have_count(4)
+        if section == 'debts':
+            p.evaluate("window.App.getRuntimeModule('navigation').switchSection('debts')")
+        root=p.locator(selector)
+        expect(root.locator('.debt-card')).to_have_count(4)
         root.scroll_into_view_if_needed()
         assert root.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
         if width>640:
@@ -71,6 +87,7 @@ def test_counterparty_columns_align_with_different_amounts_notes_and_due_dates(s
             for entry in root.locator('.debt-mobile-entry').all():
                 assert entry.locator('.debt-mobile-entry-note').bounding_box()['y'] >= entry.locator('.debt-direct-actions').bounding_box()['y'] + entry.locator('.debt-direct-actions').bounding_box()['height']
         for button in root.locator('.debt-direct-actions button').all():
-            b=button.bounding_box();box=root.bounding_box()
+            b=button.bounding_box()
+            box=root.bounding_box()
             assert b and b['x']>=box['x']-1 and b['x']+b['width']<=box['x']+box['width']+1
         root.screenshot(path=f'/tmp/fa-debt-columns-{section}-{width}.png')

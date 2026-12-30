@@ -109,21 +109,16 @@ class PlanService:
         plan_ids = [int(row.PlanOperation.id) for row in rows]
         receipt_by_plan = self.repo.list_receipt_items_for_plans(user_id=user_id, plan_ids=plan_ids)
         reminder_jobs = self.repo.list_next_pending_jobs_for_plans(user_id=user_id, plan_ids=plan_ids)
-        brand_meta_map = self.operation_service._get_brand_meta_map(
-            user_id=user_id,
-            template_ids=[
-                receipt_item.template_id
-                for receipt_items in receipt_by_plan.values()
-                for receipt_item in receipt_items
-            ],
-        )
+        metadata = self._receipt_metadata(user_id, receipt_by_plan)
+        rates = {}
         items = [
             self._serialize_plan_row(
                 row=row,
                 today=today,
                 receipt_items=receipt_by_plan.get(int(row.PlanOperation.id), []),
                 reminder_job=reminder_jobs.get(int(row.PlanOperation.id)),
-                brand_meta_map=brand_meta_map,
+                rates=rates,
+                **metadata,
             )
             for row in rows
         ]
@@ -133,6 +128,15 @@ class PlanService:
         )
         return items, len(items)
 
+    def _receipt_metadata(self, user_id, receipts):
+        rows = [item for items in receipts.values() for item in items]
+        return {
+            "brand_meta_map": self.operation_service._get_brand_meta_map(
+                user_id=user_id, template_ids=[item.template_id for item in rows],
+            ),
+            "category_meta_map": self.operation_service._get_category_meta_map([item.category_id for item in rows]),
+        }
+
     def forecast(self, *, user_id: int, days: int = 30, today: date | None = None, include_details: bool = False) -> dict:
         """Project occurrences without advancing plans or creating operations."""
         start = today or self._user_today(user_id)
@@ -141,21 +145,32 @@ class PlanService:
         count = overdue = unpriced = 0
         profile = self.db.scalar(select(WorkProfile).where(WorkProfile.user_id == user_id))
         payroll_ids = {profile.advance_plan_id, profile.salary_plan_id} if profile else set()
-        rows = self.repo.list_for_user(user_id=user_id)
+        rows = [
+            row for row in self.repo.list_for_user(user_id=user_id)
+            if row.PlanOperation.status == "active" and row.PlanOperation.scheduled_date <= end
+        ]
         receipts = self.repo.list_receipt_items_for_plans(
             user_id=user_id, plan_ids=[int(row.PlanOperation.id) for row in rows],
         ) if include_details else {}
+        metadata = self._receipt_metadata(user_id, receipts) if include_details else {}
+        rates = {}
         occurrences, overdue_items = [], []
         for row in rows:
             item = row.PlanOperation
-            if item.status != "active":
-                continue
-            payload = self._serialize_plan_row(row=row, today=start, receipt_items=receipts.get(int(item.id), []))
-            amount = Decimal(str(payload["current_base_amount"]))
-            missing_rate = payload["current_rate"] is None
             overdue += int(item.scheduled_date < start)
-            if include_details and item.scheduled_date < start:
-                overdue_items.append(payload)
+            if not include_details and item.scheduled_date < start and not item.recurrence_enabled:
+                continue
+            if include_details:
+                payload = self._serialize_plan_row(
+                    row=row, today=start, receipt_items=receipts.get(int(item.id), []), rates=rates, **metadata,
+                )
+                amount = payload["current_base_amount"]
+                current_rate = payload["current_rate"]
+                if item.scheduled_date < start:
+                    overdue_items.append(payload)
+            else:
+                _, current_rate, amount = self._current_plan_amounts(item, rates)
+            missing_rate = current_rate is None
             cursor = item.scheduled_date
             for _ in range(10000):
                 if cursor > end or (item.recurrence_end_date and cursor > item.recurrence_end_date):
@@ -845,11 +860,14 @@ class PlanService:
         receipt_items: list,
         reminder_job=None,
         brand_meta_map: dict[int, dict] | None = None,
+        category_meta_map: dict[int, dict] | None = None,
+        rates: dict | None = None,
     ) -> dict:
         item = row.PlanOperation
         category = row.Category
         group = row[2]
-        category_meta_map = self.operation_service._get_category_meta_map([receipt_item.category_id for receipt_item in receipt_items or []])
+        if category_meta_map is None:
+            category_meta_map = self.operation_service._get_category_meta_map([receipt_item.category_id for receipt_item in receipt_items or []])
         if brand_meta_map is None:
             brand_meta_map = self.operation_service._get_brand_meta_map(
                 user_id=int(item.user_id),
@@ -905,14 +923,7 @@ class PlanService:
         currency = str(getattr(item, "currency", "BYN") or "BYN").upper()
         base_currency = str(getattr(item, "base_currency", "BYN") or "BYN").upper()
         original_amount = self._get_plan_original_amount(item)
-        resolution = self._resolve_plan_current_resolution(item=item, strict=False)
-        current_rate = resolution.rate if resolution else (Decimal("1.000000") if currency == base_currency else None)
-        current_base_amount = self._resolve_live_plan_base_amount(
-            amount=original_amount,
-            currency=currency,
-            base_currency=base_currency,
-            current_rate=current_rate,
-        )
+        resolution, current_rate, current_base_amount = self._current_plan_amounts(item, rates)
         return {
             "id": int(item.id),
             "kind": item.kind,
@@ -982,6 +993,24 @@ class PlanService:
             "last_skipped_at": item.last_skipped_at,
             "created_at": item.created_at,
         }
+
+    def _current_plan_amounts(self, item, rates: dict | None):
+        # A single list/forecast uses one quotation per distinct user and FX policy.
+        currency = str(getattr(item, "currency", "BYN") or "BYN").upper()
+        base = str(getattr(item, "base_currency", "BYN") or "BYN").upper()
+        key = (item.user_id, currency, base, item.fx_rate_source, item.fx_bank_code,
+               item.fx_bank_channel, item.fx_rate_kind, item.fx_manual_rate)
+        if rates is not None and key in rates:
+            resolution = rates[key]
+        else:
+            resolution = self._resolve_plan_current_resolution(item=item, strict=False)
+            if rates is not None:
+                rates[key] = resolution
+        rate = resolution.rate if resolution else (Decimal("1.000000") if currency == base else None)
+        amount = self._resolve_live_plan_base_amount(
+            amount=self._get_plan_original_amount(item), currency=currency, base_currency=base, current_rate=rate,
+        )
+        return resolution, rate, amount
 
     def _get_plan_original_amount(self, item) -> Decimal:
         original_amount = self.operation_service._money(getattr(item, "original_amount", None) or 0)

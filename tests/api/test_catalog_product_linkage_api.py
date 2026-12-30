@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -108,6 +109,43 @@ def _operation(
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def test_journal_batches_receipt_metadata_and_summarizes_only_complete_pages(client):
+    category_id = _category(client, "Напитки")
+    source_id = _source(client, "Green")
+    product = client.post("/api/v1/operations/catalog-products", json={
+        "name": "Капучино", "brand_id": _brand(client, "Марка"),
+    }).json()
+    for _ in range(8):
+        _operation(client, product_id=product["id"], source_id=source_id, name="Капучино",
+                   price="3.39", category_id=category_id, operation_date="2026-12-28")
+    url = "/api/v1/operations/money-flow"
+    queries = []
+
+    def count_sql(conn, cursor, sql, *args):
+        if sql.lstrip().upper().startswith("SELECT"):
+            queries.append(sql)
+
+    event.listen(Engine, "before_cursor_execute", count_sql)
+    try:
+        for source, query in [("all", ""), ("operation", ""), ("all", "Капучино")]:
+            params = {"source": source, "q": query}
+            queries.clear()
+            first = client.get(url, params={**params, "page_size": 1}).json()
+            single_count = len(queries)
+            assert first["total"] == 8 and first["summary"] is None
+            queries.clear()
+            page = client.get(url, params={**params, "page_size": 8}).json()
+            assert len(queries) <= single_count
+            assert page["summary"] == client.get(url + "/summary", params=params).json()
+            assert page["summary"]["expense_total"] == "27.12"
+            assert len(page["items"]) == 8
+            for row in page["items"]:
+                item = row["receipt_items"][0]
+                assert (item["brand_name"], item["category_name"]) == ("Марка", "Напитки")
+    finally:
+        event.remove(Engine, "before_cursor_execute", count_sql)
 
 
 def test_brand_metrics_follow_product_assignment_reassignment_and_removal(client):

@@ -33,6 +33,8 @@
   paths.box = "M12 2l9 5v10l-9 5-9-5V7Zm0 20V12l9-5M3 7l9 5M7.5 4.5l9 5";
   paths.work = "M3 7h18v13H3Zm5 0V4h8v3M3 12q9 4 18 0M12 13v3";
   paths.shield = "M12 2q4 3 9 3c0 10-3 14-9 17C6 19 3 15 3 5q5 0 9-3Zm-4 10 3 3 5-6";
+  paths.undo = "M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2";
+  paths.warning = "M12 5v9m0 4v.4";
   const svg = name => `<svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name] || paths.plus}"/></svg>`;
   function apply(button, name, label) {
     if (!button) return;

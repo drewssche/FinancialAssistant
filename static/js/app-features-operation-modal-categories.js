@@ -116,6 +116,12 @@
       const selectedCategory = state.categories.find((item) => item.id === selectedId && item.kind === kind);
       const rawQuery = String(searchValue || "").trim();
       const query = selectedCategory && rawQuery.toLowerCase() === selectedCategory.name.toLowerCase() ? "" : rawQuery;
+      if (!options.localOnly) {
+        const input = targetNode === el.opCategoryAll ? el.opCategorySearch : el.editCategorySearch;
+        window.App.getRuntimeModule?.("operation-modal")?.receiptCatalog?.searchCategories?.(
+          input, query, () => renderCategoryPicker({ ...options, localOnly: true }),
+        );
+      }
       const categories = getCategoriesSorted(kind, query);
       targetNode.innerHTML = "";
       targetNode.appendChild(createNoCategoryChipButton(!selectedId));

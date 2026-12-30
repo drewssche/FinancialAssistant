@@ -222,7 +222,8 @@ def list_money_flow(
     timelines = CardTimeline(db, user_id)
     for kind in ("operation", "debt"):
         timelines.add_counts(kind, [item for item in items if item["source_kind"] == kind], key="source_id")
-    return MoneyFlowListOut(items=items, total=total, page=page, page_size=page_size)
+    summary = service.money_flow.summarize_complete_items(items) if page == 1 and len(items) == total else None
+    return MoneyFlowListOut(items=items, total=total, page=page, page_size=page_size, summary=summary)
 
 
 @router.get("/summary", response_model=OperationSummaryOut)

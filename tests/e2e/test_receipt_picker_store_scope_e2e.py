@@ -269,6 +269,8 @@ def page_with_receipt_api_mock(request):
                     item for item in templates
                     if matches_search(item["name"], token) or matches_search(item.get("shop_name"), token)
                 ]
+            if query.get("brand_id"):
+                items = [item for item in items if item.get("brand_id") == int(query["brand_id"][0])]
             page = int((query.get("page") or ["1"])[0])
             page_size = int((query.get("page_size") or ["20"])[0])
             start = (page - 1) * page_size
@@ -818,6 +820,12 @@ def test_receipt_brand_follows_new_identity_and_archived_brand_is_cleared(static
 @pytest.mark.e2e
 def test_receipt_picker_loads_catalog_sources_and_templates_beyond_first_page(static_server_url: str, page_with_receipt_api_mock):
     page = page_with_receipt_api_mock
+    requests = []
+    def record(request):
+        url = urlparse(request.url)
+        if url.path.endswith(("/catalog-products", "/item-templates")):
+            requests.append((url.path.rsplit("/", 1)[-1], parse_qs(url.query)))
+    page.on("request", record)
     page.goto(f"{static_server_url}/static/index.html")
     page.evaluate(
         """
@@ -835,6 +843,7 @@ def test_receipt_picker_loads_catalog_sources_and_templates_beyond_first_page(st
     _login(page)
     page.click("#addOperationCta")
     page.wait_for_selector("#createModal:not(.hidden)")
+    assert not requests
     page.locator('#createOperationModeSwitch button[data-operation-mode="receipt"]').click()
     page.wait_for_selector("#opReceiptFields:not(.hidden)")
 
@@ -849,6 +858,9 @@ def test_receipt_picker_loads_catalog_sources_and_templates_beyond_first_page(st
     first_row = page.locator(".receipt-item-row").first
     first_row.locator('[data-receipt-field="name"]').fill("Дальняя")
     expect(first_row.locator('.receipt-name-picker .chip-btn:has-text("Дальняя позиция")').first).to_be_visible()
+    initial = [(resource, params["page"]) for resource, params in requests if not params.get("q")]
+    assert sorted(initial) == [("catalog-products", ["1"]), ("item-templates", ["1"])]
+    assert any(params.get("q") == ["дальняя"] for _, params in requests)
 
 
 @pytest.mark.e2e
@@ -1265,8 +1277,8 @@ def test_receipt_entity_pickers_are_accessible_and_close_without_closing_modal(
     assert "has-open-popover" not in (first_row.get_attribute("class") or "")
     assert first_row.locator(".has-open-popover").count() == 0
 
-    # Product suggestions inherit a light foreground instead of the browser's
-    # black default button text on the dark popover.
+    # The default theme is now light. Exercise the dark popover explicitly.
+    page.evaluate("document.documentElement.dataset.theme='dark'")
     source_input.fill("Green")
     green_option = source_picker.locator(
         '.receipt-entity-option[data-receipt-shop-name="Green"]'

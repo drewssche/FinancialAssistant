@@ -1,8 +1,11 @@
 """Notifications must stay visible and actionable above custom and native modal stacks."""
 import pytest
 from playwright.sync_api import expect
-from tests.e2e.test_receipt_picker_store_scope_e2e import static_server_url, page_with_receipt_api_mock
 from tests.e2e.test_operation_editor_ux_e2e import open_editor
+from tests.e2e import test_receipt_picker_store_scope_e2e as receipts
+
+static_server_url = receipts.static_server_url
+page_with_receipt_api_mock = receipts.page_with_receipt_api_mock
 
 
 @pytest.mark.e2e
@@ -15,6 +18,7 @@ def test_toasts_above_modal_stack_with_actions_and_cleanup(static_server_url, pa
     open_editor(p,static_server_url,width)
     errors=[]
     p.on('pageerror',lambda error:errors.append(str(error)))
+    p.locator('#createModal .operation-note-details:not([open]) summary').click()
     p.locator('#opNote').focus()
     p.evaluate("window.testToast=window.App.core.notify('Операция обновлена',{type:'success',durationMs:60000})")
     expect(p.locator('#opNote')).to_be_focused()
@@ -65,6 +69,7 @@ def test_toasts_above_modal_stack_with_actions_and_cleanup(static_server_url, pa
     assert_front()
     expect(p.locator('body > #toastArea')).to_have_count(1)
     # Automatic expiry hides the top layer, leaving the underlying form interactive.
+    p.mouse.move(2, 2)
     p.evaluate("for(const id of [...window.App.state.toasts.keys()])window.App.core.dismissToast(id);window.App.core.notify('Готово',{durationMs:100})")
     expect(p.locator('#toastArea .toast')).to_have_count(0,timeout=5000)
     if popover:
@@ -72,3 +77,60 @@ def test_toasts_above_modal_stack_with_actions_and_cleanup(static_server_url, pa
     p.locator('#opNote').fill('Черновик сохранён')
     assert p.locator('#opNote').input_value()=='Черновик сохранён'
     assert errors==[]
+
+
+@pytest.mark.e2e
+def test_hover_and_focus_pause_only_one_countdown(static_server_url, page_with_receipt_api_mock):
+    page = page_with_receipt_api_mock
+    open_editor(page, static_server_url, 1440)
+    page.mouse.move(5, 5)
+    page.evaluate("""() => {
+      const {core, state} = window.App;
+      state.lastActivityMutationAt = Date.now();
+      window.notice = core.notify("Расход записан", {type:"success", durationMs:2400});
+      window.timer = state.toasts.get(window.notice).countdown;
+      window.timer.currentTime = 1500;
+    }""")
+    toast = page.locator(".toast-success").last
+    toast.hover()
+    page.wait_for_function("timer.playState === 'paused' && !timer.pending")
+    remaining = page.evaluate("timer.currentTime")
+    scale = toast.locator(".toast-progress-bar").evaluate("node=>getComputedStyle(node).transform")
+    toast.locator("[data-toast-activity]").focus()
+    page.mouse.move(0, 0)
+    page.evaluate("window.App.core.notify('Другая запись', {durationMs: 120})")
+    expect(page.get_by_text("Другая запись", exact=True)).to_have_count(0)
+    page.wait_for_timeout(950)
+    assert page.evaluate("timer.currentTime") == remaining
+    assert toast.locator(".toast-progress-bar").evaluate("node=>getComputedStyle(node).transform") == scale
+    toast.locator("[data-toast-close]").focus()
+    assert page.evaluate("timer.playState") == "paused"
+    page.locator("#opAmount").focus()
+    page.wait_for_function("timer.playState === 'running' && !timer.pending")
+    assert page.evaluate("timer.currentTime") >= remaining
+    page.wait_for_function("!window.App.state.toasts.has(window.notice)", timeout=1700)
+    expect(toast).to_have_count(0)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("page_with_receipt_api_mock", [{"has_touch": True}], indirect=True)
+def test_touch_undo_is_held_until_release(static_server_url, page_with_receipt_api_mock):
+    page = page_with_receipt_api_mock
+    open_editor(page, static_server_url, 320)
+    page.evaluate("""() => {
+      window.undoCount = 0;
+      const {core,state} = window.App;
+      const id = core.showUndoToast("Покупка удалена", async()=>{window.undoCount++});
+      window.timer = state.toasts.get(id).countdown;
+    }""")
+    toast = page.locator(".toast").last
+    assert page.evaluate("timer.effect.getTiming().duration") == 8000
+    for button in toast.locator("button").all():
+        box = button.bounding_box()
+        assert box["height"] >= 44 and box["width"] >= 44 and box["x"] + box["width"] <= 320
+    toast.dispatch_event("pointerdown", {"pointerType":"touch","pointerId":7})
+    page.wait_for_function("timer.playState === 'paused' && !timer.pending")
+    toast.dispatch_event("pointerup", {"pointerType":"touch","pointerId":7})
+    page.wait_for_function("timer.playState === 'running'")
+    toast.locator("[data-toast-undo]").tap()
+    assert page.evaluate("window.undoCount") == 1

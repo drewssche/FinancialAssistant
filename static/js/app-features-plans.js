@@ -44,6 +44,28 @@
     return `plans:list:${core.getPeriodBounds("day").dateFrom}`;
   }
 
+  // Share the same period between the dashboard and plans, never between users or days.
+  const pendingDetails = new Map();
+  function planDetails(path) {
+    const key = `${getPlansCacheKey()}:${state.currentUserId}:${path}`;
+    const cached = core.getUiRequestCache?.(key, 30000);
+    if (cached) return Promise.resolve(cached);
+    if (pendingDetails.has(key)) return pendingDetails.get(key);
+    const owner = state.currentUserId;
+    const request = core.requestJson(`/api/v1/plans/${path}`, { headers: core.authHeaders() })
+      .then(data => {
+        if (owner !== state.currentUserId || pendingDetails.get(key) !== request) {
+          throw new DOMException("Plans changed", "AbortError");
+        }
+        core.setUiRequestCache?.(key, data);
+        return data;
+      })
+      .finally(() => { if (pendingDetails.get(key) === request) pendingDetails.delete(key); });
+    pendingDetails.set(key, request);
+    return request;
+  }
+  const loadForecast = days => planDetails(`forecast?days=${days}`);
+
   function getPlanItems() {
     return Array.isArray(state.plansItems) ? state.plansItems : [];
   }
@@ -121,6 +143,7 @@
       summarizePlans,
       renderPlanCard,
       loadPlans,
+      loadForecast,
     })
     : {};
   const renderDashboardPlans = plansDashboard.renderDashboardPlans || (() => {});
@@ -226,7 +249,7 @@
     }
     host.textContent = "Загружаю планы…";
     try {
-      const data = await core.requestJson(`/api/v1/plans/forecast?days=${forecastDays}`, { headers: core.authHeaders() });
+      const data = await loadForecast(forecastDays);
       if (token !== forecastGeneration || owner !== state.token) return;
       if (data.income_total == null) { host.textContent = "Нет данных прогноза"; return; }
       host.innerHTML = core.renderPlansForecastKpi(data);
@@ -251,6 +274,17 @@
     if (!el.plansList) return;
     if (isHistoryTab) {
       document.getElementById("plansPayouts").classList.add("hidden");
+      el.plansList.textContent = "Загружаю историю…";
+      try {
+        const data = await planDetails("history");
+        if (state.plansTab !== "history" || state.activeSection !== "plans") return;
+        state.plansHistoryItems = Array.isArray(data.items) ? data.items : [];
+      } catch (err) {
+        if (!core.isAbortError(err) && state.plansTab === "history") {
+          el.plansList.innerHTML = '<div class="panel-load-state panel-load-state-error" role="alert">Не удалось загрузить историю <button type="button" class="btn btn-secondary" data-plans-retry>Повторить</button></div>';
+        }
+        return;
+      }
       const history = getFilteredHistoryItems();
       el.plansList.innerHTML = history.length ? history.map(renderHistoryCard).join("")
         : "<div class='panel muted-small'>История по выбранному фильтру пока пуста</div>";
@@ -328,21 +362,31 @@
     }
   }
 
+  async function displayPlans(data) {
+    state.plansItems = Array.isArray(data.items) ? data.items : [];
+    if (state.activeSection === "plans") {
+      await renderPlansSection();
+      state.plansSectionHydrated = true;
+    } else if (state.activeSection === "dashboard") {
+      renderDashboardPlans();
+      state.dashboardPlansHydrated = true;
+    }
+  }
+
+  let plansRequest = 0;
   async function loadPlans(options = {}) {
+    const seq = ++plansRequest, owner = state.currentUserId;
     if (state.activeSection === "plans") void window.App.getRuntimeModule("work-payouts").load();
     const { force = false } = options;
     const { signal = null } = options;
     const cacheKey = getPlansCacheKey();
-    if (!force) {
+    if (force) {
+      core.invalidateUiRequestCache?.("plans");
+      pendingDetails.clear();
+    } else {
       const cached = core.getUiRequestCache?.(cacheKey, 30_000);
       if (cached?.plans?.items) {
-        state.plansItems = Array.isArray(cached.plans.items) ? cached.plans.items : [];
-        state.plansHistoryItems = Array.isArray(cached.history?.items) ? cached.history.items : [];
-        await renderPlansSection();
-        renderDashboardPlans();
-        state.dashboardPlansHydrated = true;
-        state.plansSectionHydrated = true;
-        return;
+        return displayPlans(cached.plans);
       }
     }
     if (!state.plansSectionHydrated && state.activeSection === "plans") {
@@ -352,20 +396,10 @@
       getLoadingSkeletons().renderDashboardPlansSkeleton?.();
     }
     let plansData;
-    let historyData;
     try {
-      [plansData, historyData] = await Promise.all([
-        core.requestJson("/api/v1/plans", {
-          headers: core.authHeaders(),
-          signal,
-        }),
-        core.requestJson("/api/v1/plans/history", {
-          headers: core.authHeaders(),
-          signal,
-        }),
-      ]);
+      plansData = await core.requestJson("/api/v1/plans", { headers: core.authHeaders(), signal });
     } catch (err) {
-      if (core.isAbortError?.(err)) return;
+      if (core.isAbortError?.(err) || seq !== plansRequest || owner !== state.currentUserId) return;
       if (state.activeSection === "plans" && el.plansList) {
         el.plansList.innerHTML = `<div class="panel-load-state panel-load-state-error" role="alert">
           <span>Не удалось загрузить планы</span>
@@ -374,16 +408,9 @@
       }
       throw err;
     }
-    if (signal?.aborted) {
-      return;
-    }
-    state.plansItems = Array.isArray(plansData.items) ? plansData.items : [];
-    state.plansHistoryItems = Array.isArray(historyData.items) ? historyData.items : [];
-    core.setUiRequestCache?.(cacheKey, { plans: plansData, history: historyData });
-    await renderPlansSection();
-    renderDashboardPlans();
-    state.dashboardPlansHydrated = true;
-    state.plansSectionHydrated = true;
+    if (signal?.aborted || seq !== plansRequest || owner !== state.currentUserId) return;
+    core.setUiRequestCache?.(cacheKey, { plans: plansData });
+    await displayPlans(plansData);
   }
 
   async function setPlansTab(value, { revealPlan } = {}) {

@@ -739,6 +739,8 @@ def test_production_bundle_recovers_before_login(static_server_url, session_page
     page_errors = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     page.route("**/static/index.html", lambda route: route.fulfill(path=static / "index.html"))
+    css = next(static.glob("app-styles-*.css"))
+    page.route(f"**/{css.name}?*", lambda route: route.fulfill(path=css, content_type="text/css"))
     page.route("https://telegram.org/js/telegram-web-app.js", lambda route: route.abort())
     page.route("**/api/v1/auth/public-config", lambda route: route.fulfill(json={
         "telegram_bot_username": None, "browser_login_available": False,

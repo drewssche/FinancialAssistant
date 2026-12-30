@@ -617,6 +617,7 @@
     }
 
     function hideAllReceiptPickers() {
+      clearTimeout(receiptUiState.nameSearchTimer);
       hideReceiptEntityTooltip();
       for (const listNode of [el.receiptItemsList, el.editReceiptItemsList]) {
         if (!listNode) {
@@ -791,19 +792,36 @@
       const normalizedQuery = normalizeReceiptName(query);
       const exact = getReceiptTemplateMatch(normalizedQuery, rowItem.shop_name || "", rowItem.brand_id, rowItem.source_id);
       const suggestions = getReceiptTemplateSuggestions(normalizedQuery, rowItem.shop_name || "", 50, rowItem.brand_id, rowItem.source_id);
-      if (!normalizedQuery) {
-        if (badge) {
-          badge.classList.add("hidden");
-        }
-        if (!suggestions.length) {
-          picker.classList.add("hidden");
-          picker.innerHTML = "";
-          return;
-        }
-      }
       const known = Boolean(exact) || suggestions.some(item => item.code_rank === 0);
-      if (badge) {
-        badge.classList.toggle("hidden", known);
+      const active = { draft_id: Number(rowItem.draft_id), field: "name", mode: getReceiptModeFromNode(rowNode) };
+      receiptUiState.activePicker = active;
+      const current = () => receiptUiState.activePicker === active && rowNode.isConnected;
+      const brandId = rowItem.brand_id || null;
+      const shop = normalizeReceiptName(rowItem.shop_name || "");
+      const scoped = !normalizedQuery && (shop || brandId);
+      if (loadRemote && !known && (scoped || (normalizedQuery && suggestions.length < 50))) {
+        // The first page may not contain any offers for the selected shop/brand.
+        receiptUiState.nameSearchTimer = setTimeout(async () => {
+          if (!current()) return;
+          const [items, products] = await Promise.all([
+            loadReceiptTemplates(normalizedQuery || shop, { brandId }).catch(() => []),
+            normalizedQuery || brandId ? loadReceiptProducts(normalizedQuery, { brandId }).catch(() => []) : [],
+          ]);
+          if (!current()) return;
+          mergeReceiptTemplateHints(items);
+          rebuildReceiptProductHints(products);
+          renderReceiptNamePickerForRow(rowNode, rowItem, query, false);
+        }, 170);
+      } else if (loadRemote && !normalizedQuery && receiptUiState.hintsPromise) {
+        receiptUiState.hintsPromise.then(() => {
+          if (current()) renderReceiptNamePickerForRow(rowNode, rowItem, query, false);
+        }).catch(() => {});
+      }
+      badge?.classList.toggle("hidden", !normalizedQuery || known);
+      if (!normalizedQuery && !suggestions.length) {
+        picker.classList.add("hidden");
+        picker.replaceChildren();
+        return;
       }
       renderReceiptProductOptions(picker, {suggestions, query: normalizedQuery, draftId: rowItem.draft_id, allowCreate: !known});
       pickerUtils.setPopoverOpen(picker, true, {
@@ -811,18 +829,6 @@
         outsideScopes: [rowNode.querySelector(".receipt-name-cell")],
         onClose: hideAllReceiptPickers,
       });
-      const active = { draft_id: Number(rowItem.draft_id), field: "name", mode: getReceiptModeFromNode(rowNode) };
-      receiptUiState.activePicker = active;
-      if (loadRemote && normalizedQuery && !known && suggestions.length < 50) {
-        Promise.all([loadReceiptTemplates(normalizedQuery), loadReceiptProducts(normalizedQuery).catch(() => [])])
-          .then(([items, products]) => {
-            if (receiptUiState.activePicker !== active || picker.classList.contains("hidden")) return;
-            mergeReceiptTemplateHints(items);
-            rebuildReceiptProductHints(products);
-            renderReceiptNamePickerForRow(rowNode, rowItem, query, false);
-          })
-          .catch(() => {});
-      }
     }
 
     function openCreateCategoryFromReceipt(rowNode, rowItem, query) {
@@ -848,7 +854,7 @@
       }
     }
 
-    function renderReceiptCategoryPickerForRow(rowNode, rowItem, query) {
+    function renderReceiptCategoryPickerForRow(rowNode, rowItem, query, loadRemote = true) {
       if (!rowNode || !rowItem) {
         return;
       }
@@ -867,6 +873,9 @@
       ));
       const rawQuery = String(query ?? input.value ?? "").trim();
       const normalizedQuery = displayedCategory && rawQuery.toLowerCase() === displayedCategory.name.toLowerCase() ? "" : rawQuery;
+      if (loadRemote) searchCategoryProducts(input, normalizedQuery, () => {
+        if (!picker.classList.contains("hidden")) renderReceiptCategoryPickerForRow(rowNode, rowItem, query, false);
+      });
       const categories = getReceiptCategoriesSorted(kind, normalizedQuery);
       picker.innerHTML = "";
       picker.appendChild(createReceiptNoCategoryChipButton(!selectedId && !effectiveCategoryId));
@@ -900,19 +909,23 @@
       receiptUiState.activePicker = { draft_id: Number(rowItem.draft_id), field: "category_id", mode };
     }
 
-    async function loadReceiptCatalogPages(resource, cachePrefix, query, allPages) {
+    async function loadReceiptCatalogPages(resource, cachePrefix, query, { allPages = false, brandId = null }) {
       const normalized = String(query || "").trim().toLowerCase();
-      const fullCatalog = allPages && !normalized;
-      const cacheKey = `op:receipt:${cachePrefix}:q=${normalized}:all=${fullCatalog ? "1" : "0"}`;
+      const fullCatalog = allPages && !normalized && !brandId;
+      const key = `op:receipt:${cachePrefix}:brand=${brandId || ""}:q=${normalized}:all=`;
+      const cacheKey = key + (fullCatalog ? "1" : "0");
       const cached = core.getUiRequestCache?.(cacheKey, RECEIPT_TEMPLATES_CACHE_TTL_MS);
       if (cached) return cached.items;
       const ownerId = state.currentUserId;
-      const params = new URLSearchParams({ page_size: "100" });
+      const params = new URLSearchParams({ page_size: !normalized && resource === "catalog-products" ? "200" : "100" });
       if (normalized) params.set("q", normalized);
+      if (brandId) params.set("brand_id", String(brandId));
       if (resource === "catalog-products") params.set("include_identifiers", "true");
       let complete = true;
-      let pages = 1;
-      const items = [];
+      // The scanner may open from a manual receipt. Continue at page two in that case.
+      const first = fullCatalog && core.getUiRequestCache?.(key + "0", RECEIPT_TEMPLATES_CACHE_TTL_MS);
+      let pages = first?.pages || 1;
+      const items = first ? [...first.items] : [];
       const checkOwner = () => {
         if (ownerId !== state.currentUserId) throw new DOMException("Session changed", "AbortError");
       };
@@ -926,10 +939,10 @@
             if (Array.isArray(payload)) return payload;
             const pageSize = Number(payload?.page_size) || 100;
             const expected = Math.min(pageSize, Math.max(0, Number(payload?.total) - (page - 1) * pageSize));
-            if (!Array.isArray(payload?.items) || (fullCatalog && payload.items.length < expected)) {
+            if (!Array.isArray(payload?.items) || (!normalized && payload.items.length < expected)) {
               throw new Error("Не удалось прочитать страницу каталога");
             }
-            if (fullCatalog && page === 1) pages = Math.ceil(Number(payload.total) / pageSize) || 1;
+            if (page === 1) pages = Math.ceil(Number(payload.total) / pageSize) || 1;
             return payload.items;
           } catch (error) {
             const temporary = !error.status || error.status === 408 || error.status === 429 || error.status >= 500;
@@ -943,17 +956,17 @@
           }
         }
       }
-      for (let page = 1; page <= pages; page++) {
+      for (let page = first ? 2 : 1; page <= (fullCatalog ? pages : 1); page++) {
         items.push(...await fetchPage(page));
       }
-      if (complete) core.setUiRequestCache?.(cacheKey, { items });
+      if (complete) core.setUiRequestCache?.(cacheKey, { items, pages });
       return items;
     }
 
     const loadReceiptTemplates = (query = "", options = {}) =>
-      loadReceiptCatalogPages("item-templates", "templates", query, options.allPages === true);
+      loadReceiptCatalogPages("item-templates", "templates", query, options);
     const loadReceiptProducts = (query = "", options = {}) =>
-      loadReceiptCatalogPages("catalog-products", "products", query, options.allPages === true);
+      loadReceiptCatalogPages("catalog-products", "products", query, options);
 
     async function loadReceiptBrands(options = {}) {
       const force = options.force === true;
@@ -1009,40 +1022,64 @@
       }
     }
 
-    async function loadReceiptTemplateHints() {
-      const now = Date.now();
-      const hintsFresh = now - Number(receiptUiState.hintsLoadedAt || 0) < RECEIPT_TEMPLATES_CACHE_TTL_MS;
-      if (hintsFresh && !receiptUiState.hintsLoadFailed && Array.isArray(state.receiptTemplateHints) && state.receiptTemplateHints.length > 0) {
-        return;
+    let categoryTimer;
+    function searchCategoryProducts(input, query, refresh) {
+      clearTimeout(categoryTimer);
+      if (!query || !input || document.activeElement !== input) return;
+      const value = input.value;
+      const current = () => input.isConnected && document.activeElement === input && input.value === value;
+      categoryTimer = setTimeout(async () => {
+        if (!current()) return;
+        const products = await loadReceiptProducts(query.replace(/^#/, "")).catch(() => []);
+        if (!current() || !products.length) return;
+        rebuildReceiptProductHints(products);
+        refresh();
+      }, 180);
+    }
+
+    async function loadReceiptTemplateHints({ allPages = false } = {}) {
+      const ownerId = state.currentUserId;
+      if (receiptUiState.ownerId !== ownerId) {
+        receiptUiState.ownerId = ownerId;
+        receiptUiState.hintsLoadedAt = 0;
+        receiptUiState.hintsPromise = null;
       }
       if (receiptUiState.hintsPromise) {
         await receiptUiState.hintsPromise;
+        if (ownerId !== state.currentUserId || !allPages || receiptUiState.fullHints) return;
+      }
+      const now = Date.now();
+      const hintsFresh = now - Number(receiptUiState.hintsLoadedAt || 0) < RECEIPT_TEMPLATES_CACHE_TTL_MS;
+      if (hintsFresh && (!allPages || receiptUiState.fullHints) && !receiptUiState.hintsLoadFailed && state.receiptTemplateHints?.length) {
         return;
       }
-      receiptUiState.hintsPromise = (async () => {
-        const ownerId = state.currentUserId;
+      const request = (async () => {
+        receiptUiState.fullHints = allPages;
         receiptUiState.hintsLoadFailed = false;
         const markIncomplete = () => { receiptUiState.hintsLoadFailed = true; return []; };
-        const products = await loadReceiptProducts("", { allPages: true }).catch(markIncomplete);
+        // Manual entry starts with one page. Further results are selected by the typed query.
+        const products = await loadReceiptProducts("", { allPages }).catch(markIncomplete);
         if (ownerId !== state.currentUserId) return;
         rebuildReceiptProductHints(products);
-        const templates = await loadReceiptTemplates("", { allPages: true }).catch(markIncomplete);
+        const templates = await loadReceiptTemplates("", { allPages }).catch(markIncomplete);
         if (ownerId !== state.currentUserId) return;
         mergeReceiptTemplateHints(templates);
         await loadReceiptBrands().catch(markIncomplete);
         if (ownerId !== state.currentUserId) return;
         await window.App.getRuntimeModule?.("item-catalog")?.loadItemSources?.().catch(markIncomplete);
-        receiptUiState.hintsLoadedAt = Date.now();
+        if (ownerId === state.currentUserId) receiptUiState.hintsLoadedAt = Date.now();
       })();
+      receiptUiState.hintsPromise = request;
       try {
-        await receiptUiState.hintsPromise;
+        await request;
       } finally {
-        receiptUiState.hintsPromise = null;
+        if (receiptUiState.hintsPromise === request) receiptUiState.hintsPromise = null;
       }
     }
 
     return {
       getReceiptCategoriesSorted,
+      searchCategoryProducts,
       getReceiptTemplateMatch,
       getReceiptTemplateSuggestions,
       getReceiptScanSuggestions,

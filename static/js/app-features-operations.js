@@ -309,6 +309,13 @@
   }
 
   async function loadOperationsSummary(options = {}) {
+    const requestSeq = ++operationsSummaryRequestSeq;
+    operationsSummaryRequestController?.abort();
+    operationsSummaryRequestController = null;
+    if (options.summary) {
+      renderOperationsSummary(options.summary);
+      return options.summary;
+    }
     const force = options.force === true;
     const { dateFrom, dateTo } = core.getPeriodBounds(state.period);
     state.operationsMode = "money_flow";
@@ -364,12 +371,8 @@
         return cached;
       }
     }
-    if (operationsSummaryRequestController) {
-      operationsSummaryRequestController.abort();
-    }
     const requestController = new AbortController();
     operationsSummaryRequestController = requestController;
-    const requestSeq = ++operationsSummaryRequestSeq;
     const endpoint = isMoneyFlowMode ? "/api/v1/operations/money-flow/summary" : "/api/v1/operations/summary";
     try {
       const data = await core.requestJson(`${endpoint}?${params.toString()}`, {
@@ -567,7 +570,7 @@
       const cached = core.getUiRequestCache(cacheKey, OPERATIONS_CACHE_TTL_MS);
       if (cached) {
         applyOperationsPageData(cached, reset, requestPage);
-        await loadOperationsSummarySafely({ force: false });
+        if (reset) await loadOperationsSummarySafely({ force: false, summary: cached.summary });
         state.operationsSectionHydrated = true;
         return;
       }
@@ -596,7 +599,7 @@
       }
       core.setUiRequestCache(cacheKey, data);
       applyOperationsPageData(data, reset, requestPage);
-      await loadOperationsSummarySafely({ force });
+      if (reset) await loadOperationsSummarySafely({ force, summary: data.summary });
       state.operationsSectionHydrated = true;
     } catch (err) {
       if (core.isAbortError && core.isAbortError(err)) {

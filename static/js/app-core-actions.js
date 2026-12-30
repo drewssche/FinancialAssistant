@@ -37,11 +37,29 @@
   const toastHost = el.toastArea;
   const toastPopover = typeof toastHost?.showPopover === "function";
   let toastDialogs = [];
+  let lastPress = null;
   if (toastHost) {
     toastHost.setAttribute("role", "status");
     toastHost.setAttribute("aria-live", "polite");
     toastHost.setAttribute("aria-relevant", "additions text");
     if (toastPopover) toastHost.setAttribute("popover", "manual");
+    document.addEventListener("pointerdown", event => {
+      lastPress = { x: event.clientX, y: event.clientY, at: performance.now() };
+    }, true);
+  }
+
+  function placeToastStack() {
+    // An error under the cursor would pause itself and cover the button needed to retry.
+    if (toastHost.childElementCount === 1) toastHost.classList.remove("toast-area-top");
+    if (toastHost.classList.contains("toast-area-top") || toastHost.contains(document.activeElement)) return;
+    const bounds = toastHost.getBoundingClientRect();
+    const overlaps = (x, y) => x >= bounds.left - 12 && x <= bounds.right + 12
+      && y >= bounds.top - 12 && y <= bounds.bottom + 12;
+    const focused = document.activeElement?.closest("button, input, textarea, select")?.getBoundingClientRect();
+    if ((lastPress && performance.now() - lastPress.at < 6000 && overlaps(lastPress.x, lastPress.y))
+        || (focused && overlaps(focused.x + focused.width / 2, focused.y + focused.height / 2))) {
+      toastHost.classList.add("toast-area-top");
+    }
   }
   function syncToastLayer() {
     if (!toastHost) return;
@@ -81,13 +99,49 @@
 
   function dismissToast(toastId) {
     const item = state.toasts.get(toastId);
-    if (!item) {
-      return;
-    }
-    clearTimeout(item.timeoutId);
-    item.toast.remove();
+    if (!item) return;
     state.toasts.delete(toastId);
+    item.countdown.cancel();
+    item.toast.remove();
   }
+
+  function startToastCountdown(id, toast, progressBar, duration, onUndo) {
+    // One clock drives both the indicator and dismissal. Pauses can overlap.
+    const countdown = progressBar.animate(
+      [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+      { duration, easing: "linear", fill: "forwards" },
+    );
+    countdown.onfinish = () => dismissToast(id);
+    const holds = new Set();
+    const pause = (reason, value) => {
+      if (!state.toasts.has(id)) return;
+      if (value) holds.add(reason);
+      else holds.delete(reason);
+      if (holds.size) countdown.pause();
+      else if (countdown.playState === "paused") countdown.play();
+    };
+    state.toasts.set(id, { toast, countdown, pause, onUndo });
+    toast.addEventListener("pointerenter", event => {
+      if (event.pointerType === "mouse") pause("hover", true);
+    });
+    toast.addEventListener("pointerleave", event => {
+      if (event.pointerType === "mouse") pause("hover", false);
+    });
+    toast.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "mouse") pause(event.pointerId, true);
+    });
+    for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      toast.addEventListener(eventName, event => pause(event.pointerId, false));
+    }
+    toast.addEventListener("focusin", () => pause("focus", true));
+    toast.addEventListener("focusout", event => pause("focus", toast.contains(event.relatedTarget)));
+    if (document.hidden) pause("hidden", true);
+    if (matchMedia("(hover: hover)").matches && toast.matches(":hover")) pause("hover", true);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    for (const item of state.toasts.values()) item.pause("hidden", document.hidden);
+  });
 
   function showToast(message, options = {}) {
     const type = options.type || "info";
@@ -97,34 +151,39 @@
     toast.className = `toast toast-${type}`;
     const header = document.createElement("div");
     header.className = "toast-header";
+    const mark = document.createElement("span");
+    mark.className = "toast-mark";
+    const icons = window.App.icons;
+    mark.innerHTML = icons.svg(options.onUndo ? "trash" : type === "success" ? "save" : type === "error" ? "warning" : "info");
     const textNode = document.createElement("div");
     textNode.className = "toast-text";
-    if (options.action) textNode.setAttribute("role", "status");
     textNode.textContent = String(message ?? "");
-    const closeButton = document.createElement("button");
-    closeButton.className = "toast-close";
-    closeButton.type = "button";
-    closeButton.dataset.toastClose = id;
-    closeButton.setAttribute("aria-label", "Закрыть");
-    closeButton.textContent = "×";
-    header.appendChild(textNode);
-    if (type === "success" && !options.action && Date.now() - Number(state.lastActivityMutationAt || 0) < 2500) {
+    header.append(mark, textNode);
+    const actions = document.createElement("div");
+    actions.className = "toast-actions";
+    if (options.onUndo) {
+      const undoButton = document.createElement("button");
+      undoButton.type = "button";
+      undoButton.className = "toast-undo";
+      undoButton.dataset.toastUndo = id;
+      undoButton.innerHTML = icons.svg("undo");
+      undoButton.append("Отменить");
+      actions.appendChild(undoButton);
+    } else if (type === "success" && !options.action && Date.now() - Number(state.lastActivityMutationAt || 0) < 2500) {
       const activityButton = document.createElement("button");
       activityButton.className = "toast-activity-btn";
       activityButton.type = "button";
       activityButton.dataset.toastActivity = id;
-      activityButton.setAttribute("aria-label", "Открыть последние действия");
-      activityButton.title = "Последние действия";
-      activityButton.textContent = "◷";
-      header.appendChild(activityButton);
+      icons.apply(activityButton, "history", "Открыть последние действия");
+      actions.appendChild(activityButton);
     }
-    header.appendChild(closeButton);
-    const progress = document.createElement("div");
-    progress.className = "toast-progress";
-    const progressBar = document.createElement("div");
-    progressBar.className = "toast-progress-bar";
-    progressBar.style.animationDuration = `${durationMs}ms`;
-    progress.appendChild(progressBar);
+    const closeButton = document.createElement("button");
+    closeButton.className = "toast-close";
+    closeButton.type = "button";
+    closeButton.dataset.toastClose = id;
+    icons.apply(closeButton, "close", "Закрыть");
+    actions.appendChild(closeButton);
+    header.appendChild(actions);
     toast.appendChild(header);
     if (options.action) {
       const {label, onClick} = options.action;
@@ -133,17 +192,27 @@
       button.className = "btn btn-secondary toast-action";
       button.textContent = label;
       button.addEventListener("click", () => runAction({button, pendingText: "Открываем…", action: async () => {
-        await onClick();
-        dismissToast(id);
+        const item = state.toasts.get(id);
+        item?.pause("pending", true);
+        try {
+          await onClick();
+          dismissToast(id);
+        } finally {
+          item?.pause("pending", false);
+        }
       }}));
       toast.appendChild(button);
     }
+    const progress = document.createElement("div");
+    progress.className = "toast-progress";
+    const progressBar = document.createElement("div");
+    progressBar.className = "toast-progress-bar";
+    progress.appendChild(progressBar);
     toast.appendChild(progress);
-
     el.toastArea.appendChild(toast);
     syncToastLayer();
-    const timeoutId = setTimeout(() => dismissToast(id), durationMs);
-    state.toasts.set(id, { toast, timeoutId, onUndo: null });
+    placeToastStack();
+    startToastCountdown(id, toast, progressBar, durationMs, options.onUndo);
     return id;
   }
 
@@ -369,37 +438,8 @@
     el.confirmModal.classList.add("hidden");
   }
 
-  function showUndoToast(message, onUndo, durationMs = 6000) {
-    const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const toast = document.createElement("div");
-    toast.className = "toast toast-info";
-    const header = document.createElement("div");
-    header.className = "toast-header";
-    const textNode = document.createElement("div");
-    textNode.className = "toast-text";
-    textNode.textContent = String(message ?? "");
-    const undoButton = document.createElement("button");
-    undoButton.className = "btn btn-secondary";
-    undoButton.type = "button";
-    undoButton.dataset.toastUndo = id;
-    undoButton.textContent = "Отменить";
-    header.append(textNode, undoButton);
-    const progress = document.createElement("div");
-    progress.className = "toast-progress";
-    const progressBar = document.createElement("div");
-    progressBar.className = "toast-progress-bar";
-    progressBar.style.animationDuration = `${durationMs}ms`;
-    progress.appendChild(progressBar);
-    toast.append(header, progress);
-
-    el.toastArea.appendChild(toast);
-    syncToastLayer();
-    const timeoutId = setTimeout(() => {
-      state.toasts.delete(id);
-      toast.remove();
-    }, durationMs);
-
-    state.toasts.set(id, { toast, timeoutId, onUndo });
+  function showUndoToast(message, onUndo, durationMs = 8000) {
+    return showToast(message, { type: "info", durationMs, onUndo });
   }
 
   function handleUndoClick(toastId) {

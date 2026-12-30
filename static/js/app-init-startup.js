@@ -56,10 +56,8 @@
       getNavigationActions().renderTodayLabel();
     }
 
-    if (getSessionFeature().loadTelegramLoginConfig) {
-      await getSessionFeature().loadTelegramLoginConfig();
-    }
-
+    // The public login widget must not block validation of an existing session.
+    const loginConfig = getSessionFeature().loadTelegramLoginConfig?.();
     if (state.token) {
       getSessionFeature().bootstrapApp?.().catch((err) => {
         const message = err instanceof Error ? err.message : String(err);
@@ -74,6 +72,7 @@
       return;
     }
 
+    await loginConfig;
     if (getSessionFeature().tryAutoTelegramLogin) {
       try {
         const loggedIn = await getSessionFeature().tryAutoTelegramLogin();

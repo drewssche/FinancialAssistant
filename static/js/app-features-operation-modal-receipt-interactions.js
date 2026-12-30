@@ -769,7 +769,9 @@
     }
     return {
       receiptCatalog: {
-        load: loadReceiptTemplateHints,
+        // OCR compares every row with the catalog, including abbreviated and misspelled names.
+        load: () => loadReceiptTemplateHints({ allPages: true }),
+        searchCategories: pickerFeature.searchCategoryProducts,
         suggestions: pickerFeature.getReceiptScanSuggestions,
         renderOptions: pickerFeature.renderReceiptProductOptions,
         status: pickerFeature.getReceiptCatalogStatus,

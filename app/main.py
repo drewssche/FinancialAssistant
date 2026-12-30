@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
@@ -68,7 +69,7 @@ app.include_router(api_router)
 
 class FrontendStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
-        if not (path.startswith("js/app-runtime-") and path.endswith(".js")):
+        if not re.fullmatch(r"(?:js/app-runtime-[a-f0-9]{20}\.js|app-styles-[a-f0-9]{20}\.css)", path):
             return await super().get_response(path, scope)
         accepted = Headers(scope=scope).get("accept-encoding", "").lower().split(",")
         use_gzip = any(item.strip() == "gzip" for item in accepted)
@@ -76,7 +77,7 @@ class FrontendStaticFiles(StaticFiles):
         response.headers["Vary"] = "Accept-Encoding"
         if use_gzip:
             response.headers["Content-Encoding"] = "gzip"
-            response.headers["Content-Type"] = "application/javascript"
+            response.headers["Content-Type"] = "text/css; charset=utf-8" if path.endswith(".css") else "application/javascript"
         return response
 
 

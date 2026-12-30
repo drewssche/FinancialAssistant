@@ -95,7 +95,6 @@
   const renderReceiptItems = receipt.renderReceiptItems || (() => {});
   const applySavedTemplateToReceiptDrafts = receipt.applySavedTemplateToReceiptDrafts || (() => false);
   const renderReceiptSummary = receipt.renderReceiptSummary || (() => {});
-  const loadReceiptTemplateHints = receipt.loadReceiptTemplateHints || (async () => {});
   const handleReceiptItemsListInput = receipt.handleReceiptItemsListInput || (() => {});
   const handleReceiptItemsListFocusOut = receipt.handleReceiptItemsListFocusOut || (() => {});
   const handleReceiptItemsListFocusIn = receipt.handleReceiptItemsListFocusIn || (() => {});
@@ -510,7 +509,6 @@
     await setCreateEntryMode(initialEntryMode);
     renderCreateCategoryPicker();
     renderDebtCounterpartyPicker();
-    loadReceiptTemplateHints().catch(() => {});
     renderReceiptItems();
     renderReceiptSummary();
     updateCreatePreview();

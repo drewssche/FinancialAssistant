@@ -109,6 +109,7 @@ class OperationMoneyFlowService:
         item_template_id: int | None = None,
         product_id: int | None = None,
         brand_id: int | None = None,
+        base_currency: str | None = None,
     ) -> list[dict]:
         if date_from and date_to and date_from > date_to:
             raise ValueError("date_from must be less than or equal to date_to")
@@ -121,7 +122,7 @@ class OperationMoneyFlowService:
             or product_id is not None
             or brand_id is not None
         )
-        base_currency = self.operations._get_user_base_currency(user_id)
+        base_currency = base_currency or self.operations._get_user_base_currency(user_id)
         items: list[dict] = []
 
         def include_direction(flow_direction: str) -> bool:
@@ -177,24 +178,8 @@ class OperationMoneyFlowService:
                 limit=self.MAX_IN_MEMORY_FLOW_ITEMS + 1,
             )
             self._ensure_dataset_size(operations)
-            receipt_by_operation = self.repo.list_receipt_items_for_operations(
-                user_id=user_id,
-                operation_ids=[int(item.id) for item in operations],
-            )
-            source_plan_ids = self.repo.list_source_plan_ids_for_operations(
-                user_id=user_id,
-                operation_ids=[int(item.id) for item in operations],
-            )
-            for operation in operations:
-                item = self._operation_to_money_flow_item(
-                    user_id=user_id,
-                    operation=operation,
-                    receipt_items=receipt_by_operation.get(int(operation.id), []),
-                    source_plan_id=source_plan_ids.get(int(operation.id)),
-                )
-                # The repository already checked receipt products/brands/categories.
-                # A second filter on the short display title can discard valid hits.
-                self._append_bounded(items, item)
+            # The repository already matched the full receipt, including codes and tags.
+            items.extend(self._operation_flow_items(user_id=user_id, rows=operations))
 
         if not operations_only_filter and normalized_source in {"all", "debt"}:
             from app.services.debt_service import DebtService
@@ -338,19 +323,18 @@ class OperationMoneyFlowService:
             items.sort(key=lambda item: search_rank(self._query_text(item), q))
         return items
 
-    def _operation_to_money_flow_item(
-        self,
-        *,
-        user_id: int,
-        operation,
-        receipt_items: list,
-        source_plan_id: int | None = None,
-    ) -> dict:
-        payload = self.operations._serialize_operation(
-            user_id=user_id,
-            operation=operation,
-            receipt_items=receipt_items,
+    def _operation_flow_items(self, *, user_id: int, rows: list) -> list[dict]:
+        payloads = self.operations._serialize_operations(user_id=user_id, items=rows)
+        source_plan_ids = self.repo.list_source_plan_ids_for_operations(
+            user_id=user_id, operation_ids=[int(row.id) for row in rows],
         )
+        return [
+            self._operation_to_money_flow_item(row, payload, source_plan_ids.get(int(row.id)))
+            for row, payload in zip(rows, payloads, strict=True)
+        ]
+
+    @staticmethod
+    def _operation_to_money_flow_item(operation, payload: dict, source_plan_id: int | None) -> dict:
         flow_direction = "inflow" if payload["kind"] == "income" else "outflow"
         if operation.paid_by_other:
             flow_direction = "noncash"
@@ -430,23 +414,7 @@ class OperationMoneyFlowService:
             currency_scope=self.operations._normalize_currency_scope(currency_scope),
             base_currency=base_currency,
         )
-        receipt_by_operation = self.repo.list_receipt_items_for_operations(
-            user_id=user_id,
-            operation_ids=[int(item.id) for item in rows],
-        )
-        source_plan_ids = self.repo.list_source_plan_ids_for_operations(
-            user_id=user_id,
-            operation_ids=[int(item.id) for item in rows],
-        )
-        return [
-            self._operation_to_money_flow_item(
-                user_id=user_id,
-                operation=operation,
-                receipt_items=receipt_by_operation.get(int(operation.id), []),
-                source_plan_id=source_plan_ids.get(int(operation.id)),
-            )
-            for operation in rows
-        ], total
+        return self._operation_flow_items(user_id=user_id, rows=rows), total
 
     def _list_mixed_flow_page(
         self,
@@ -489,23 +457,7 @@ class OperationMoneyFlowService:
             currency_scope=normalized_currency_scope,
             base_currency=base_currency,
         )
-        receipt_by_operation = self.repo.list_receipt_items_for_operations(
-            user_id=user_id,
-            operation_ids=[int(item.id) for item in operation_rows],
-        )
-        source_plan_ids = self.repo.list_source_plan_ids_for_operations(
-            user_id=user_id,
-            operation_ids=[int(item.id) for item in operation_rows],
-        )
-        items = [
-            self._operation_to_money_flow_item(
-                user_id=user_id,
-                operation=operation,
-                receipt_items=receipt_by_operation.get(int(operation.id), []),
-                source_plan_id=source_plan_ids.get(int(operation.id)),
-            )
-            for operation in operation_rows
-        ]
+        items = self._operation_flow_items(user_id=user_id, rows=operation_rows)
         non_operation_items = self._build_dataset(
             user_id=user_id,
             sort_by=sort_by,
@@ -515,6 +467,7 @@ class OperationMoneyFlowService:
             q=None,
             direction=direction,
             source="debt",
+            base_currency=base_currency,
             currency_scope=currency_scope,
         )
         non_operation_items.extend(
@@ -527,6 +480,7 @@ class OperationMoneyFlowService:
                 q=None,
                 direction=direction,
                 source="fx",
+                base_currency=base_currency,
                 currency_scope=currency_scope,
             )
         )
@@ -547,6 +501,16 @@ class OperationMoneyFlowService:
             start=Decimal("0"),
         )
         return income_total, expense_total, len(items)
+
+    def summarize_complete_items(self, items: list[dict]) -> dict:
+        """The same totals for search and for a complete single-page journal."""
+        income_total, expense_total, total = self._summarize_items(items)
+        return {
+            "income_total": self.operations._money(income_total),
+            "expense_total": self.operations._money(expense_total),
+            "balance": self.operations._money(income_total - expense_total),
+            "total": total,
+        }
 
     def _summarize_operations(
         self,
@@ -761,10 +725,4 @@ class OperationMoneyFlowService:
             product_id=product_id,
             brand_id=brand_id,
         )
-        income_total, expense_total, total = self._summarize_items(items)
-        return {
-            "income_total": self.operations._money(income_total),
-            "expense_total": self.operations._money(expense_total),
-            "balance": self.operations._money(income_total - expense_total),
-            "total": total,
-        }
+        return self.summarize_complete_items(items)

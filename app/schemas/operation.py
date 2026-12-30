@@ -321,6 +321,7 @@ class MoneyFlowItemOut(BaseModel):
 
 class MoneyFlowListOut(BaseModel):
     items: list[MoneyFlowItemOut]
+    summary: OperationSummaryOut | None = None
     total: int
     page: int = Field(ge=1)
     page_size: int = Field(ge=1)

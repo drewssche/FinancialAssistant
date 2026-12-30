@@ -10,6 +10,7 @@ function createPlansDashboardFeature({
   summarizePlans,
   renderPlanCard,
   loadPlans,
+  loadForecast,
 }) {
   let forecastGeneration = 0;
   function closeDashboardPlansPeriodPopover() {
@@ -45,7 +46,7 @@ function createPlansDashboardFeature({
     if (days === null) {
       el.dashboardPlansKpi.innerHTML += core.renderPlansForecastKpi({ income_total: summary.potentialIncome, expense_total: summary.potentialExpense, occurrences_count: summary.activeCount, overdue_count: summary.overdueCount }, { showDates: false });
     } else {
-      core.requestJson(`/api/v1/plans/forecast?days=${days}`, { headers: core.authHeaders() }).then(data => {
+      loadForecast(days).then(data => {
         if (generation !== forecastGeneration || owner !== state.token) return;
         if (data.date_from && data.date_to && el.dashboardPlansPeriodLabel) {
           el.dashboardPlansPeriodLabel.textContent = `${core.formatDateRu(data.date_from)} — ${core.formatDateRu(data.date_to)}`;

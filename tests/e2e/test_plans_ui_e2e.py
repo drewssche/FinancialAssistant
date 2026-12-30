@@ -598,6 +598,30 @@ def _wait_for_history_pref(mock_state: dict, expected: str, timeout_sec: float =
 
 
 @pytest.mark.e2e
+def test_dashboard_reuses_forecast_and_defers_history_until_opened(static_server_url, page_with_plans_api_mock):
+    page, _ = page_with_plans_api_mock
+    requests = []
+
+    def track(request):
+        url = urlparse(request.url)
+        if url.path.startswith("/api/v1/plans/"):
+            requests.append((url.path.rsplit("/", 1)[-1], url.query))
+
+    page.on("request", track)
+    _login_and_open_dashboard(page, static_server_url)
+    page.wait_for_function("window.App.state.dashboardPlansHydrated")
+    page.click('button[data-section="plans"]')
+    page.wait_for_function("window.App.state.plansSectionHydrated")
+    page.wait_for_selector("#plansForecast > *")
+    assert requests == [("forecast", "days=30")]
+    page.click('button[data-plan-tab="history"]')
+    page.wait_for_selector("#plansList .panel")
+    assert requests.count(("history", "")) == 1
+    page.evaluate("window.App.getRuntimeModule('plans').loadPlans({force:true})")
+    assert requests.count(("history", "")) == 2
+
+
+@pytest.mark.e2e
 def test_plans_ui_creates_weekly_multiweekday_plan(static_server_url: str, page_with_plans_api_mock):
     page, mock_state = page_with_plans_api_mock
     _login_and_open_plans(page, static_server_url)

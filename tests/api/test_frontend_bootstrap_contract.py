@@ -1,12 +1,44 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INDEX_HTML = REPO_ROOT / "static" / "index.html"
 MANIFEST_JS = REPO_ROOT / "static" / "js" / "app-manifest.js"
+
+
+def test_built_styles_and_preload_are_versioned_and_serve_the_same_bytes(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import FrontendStaticFiles
+    from scripts.build_frontend import build
+
+    static = tmp_path / "static"
+    shutil.copytree(REPO_ROOT / "static", static)
+    original = (static / "styles.css").read_text()
+    bundle = build(static)
+    html = (static / "index.html").read_text()
+    version = re.search(r'const assetVersion = "([^"]+)"', (static / "js/app-bootstrap.js").read_text())[1]
+    assert f'rel="preload" as="script" href="/static/js/{bundle.name}?v={version}"' in html
+    styles = next(static.glob("app-styles-*.css"))
+    assert f'rel="stylesheet" href="/static/{styles.name}?v={version}"' in html
+    expected = re.sub(
+        r'@import url\("(.+?)\?.*?"\);',
+        lambda m: (static / m[1].removeprefix("/static/")).read_text(), original,
+    )
+    assert styles.read_text() == expected and "@import" not in expected
+    client = TestClient(FrontendStaticFiles(directory=str(static)))
+    for path, mime in [(styles, "text/css"), (bundle, "application/javascript")]:
+        url = "/" + str(path.relative_to(static))
+        compressed = client.get(url, headers={"Accept-Encoding": "gzip"})
+        raw = client.get(url, headers={"Accept-Encoding": "identity"})
+        assert compressed.content == raw.content == path.read_bytes()
+        assert compressed.headers["content-encoding"] == "gzip"
+        assert compressed.headers["content-type"].startswith(mime)
+        assert "content-encoding" not in raw.headers
+        assert raw.headers["vary"] == "Accept-Encoding"
 
 
 def test_index_html_uses_manifest_bootstrap_pair():

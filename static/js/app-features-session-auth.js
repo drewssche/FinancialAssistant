@@ -489,6 +489,12 @@
     window.App.getRuntimeModule?.("receipt-scan")?.reset?.();
     window.App.getRuntimeModule?.("work-payouts")?.reset?.();
     state.currentUserId = null;
+    state.receiptTemplateHints = [];
+    state.receiptProductHints = [];
+    state.itemBrands = [];
+    state.itemSources = [];
+    state.itemBrandsLoaded = false;
+    state.itemSourcesLoaded = false;
     stopSessionMonitor();
     hideSessionRecovery();
     state.preferences = null;
@@ -531,11 +537,7 @@
     window.App.getRuntimeModule?.("activity")?.closeActivityCenter?.();
     core.closeConfirm();
     core.closeAllMenus();
-    el.toastArea.innerHTML = "";
-    for (const [, toast] of state.toasts) {
-      clearTimeout(toast.timeoutId);
-    }
-    state.toasts.clear();
+    for (const id of state.toasts.keys()) core.dismissToast(id);
     core.applyUiScale(100);
     core.applyMoneyInputs(core.resolveCurrencyConfig("BYN", "suffix"));
     if (preserveLoginAlert) {

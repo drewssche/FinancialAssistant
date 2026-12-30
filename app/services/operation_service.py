@@ -385,28 +385,7 @@ class OperationService:
             currency_scope=normalized_currency_scope,
             base_currency=base_currency,
         )
-        operation_ids = [int(item.id) for item in items]
-        receipt_by_operation = self.repo.list_receipt_items_for_operations(
-            user_id=user_id,
-            operation_ids=operation_ids,
-        )
-        brand_meta_map = self._get_brand_meta_map(
-            user_id=user_id,
-            template_ids=[
-                row.template_id
-                for rows in receipt_by_operation.values()
-                for row in rows
-            ],
-        )
-        result = [
-            self._serialize_operation(
-                user_id=user_id,
-                operation=item,
-                receipt_items=receipt_by_operation.get(int(item.id), []),
-                brand_meta_map=brand_meta_map,
-            )
-            for item in items
-        ]
+        result = self._serialize_operations(user_id=user_id, items=items)
         set_json(
             cache_key,
             {"items": result, "total": total},
@@ -1217,6 +1196,36 @@ class OperationService:
     def delete_all_item_templates(self, *, user_id: int) -> int:
         return self.item_templates.delete_all_item_templates(user_id=user_id)
 
+    def _serialize_operations(self, *, user_id: int, items: list) -> list[dict]:
+        """Load receipt metadata once per result set, including mixed money-flow pages."""
+        operation_ids = [int(item.id) for item in items]
+        receipt_by_operation = self.repo.list_receipt_items_for_operations(
+            user_id=user_id,
+            operation_ids=operation_ids,
+        )
+        brand_meta_map = self._get_brand_meta_map(
+            user_id=user_id,
+            template_ids=[
+                row.template_id
+                for rows in receipt_by_operation.values()
+                for row in rows
+            ],
+        )
+        category_meta_map = self._get_category_meta_map(
+            [item.category_id for item in items]
+            + [row.category_id for rows in receipt_by_operation.values() for row in rows]
+        )
+        return [
+            self._serialize_operation(
+                user_id=user_id,
+                operation=item,
+                receipt_items=receipt_by_operation.get(int(item.id), []),
+                brand_meta_map=brand_meta_map,
+                category_meta_map=category_meta_map,
+            )
+            for item in items
+        ]
+
     def _serialize_operation(
         self,
         *,
@@ -1224,6 +1233,7 @@ class OperationService:
         operation,
         receipt_items: list | None = None,
         brand_meta_map: dict[int, dict] | None = None,
+        category_meta_map: dict[int, dict] | None = None,
     ) -> dict:
         loaded_items = receipt_items
         if loaded_items is None:
@@ -1232,7 +1242,10 @@ class OperationService:
                 operation_ids=[int(operation.id)],
             )
             loaded_items = loaded.get(int(operation.id), [])
-        category_meta_map = self._get_category_meta_map([row.category_id for row in loaded_items or []] + [operation.category_id])
+        if category_meta_map is None:
+            category_meta_map = self._get_category_meta_map(
+                [row.category_id for row in loaded_items or []] + [operation.category_id]
+            )
         if brand_meta_map is None:
             brand_meta_map = self._get_brand_meta_map(
                 user_id=user_id,
