@@ -1,0 +1,15 @@
+[Unit]
+Description=Retry pending FinancialAssistant encrypted uploads without another dump
+Wants=network-online.target
+After=network-online.target
+ConditionPathExistsGlob=/var/lib/financialassistant-backups/financialassistant-*.dump.enc
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/FinancialAssistant
+EnvironmentFile=/root/.config/financialassistant-backup.env
+ExecStart=/usr/bin/python3 -B scripts/backup_queue.py --retry
+TimeoutStartSec=75min
+UMask=0077
+Nice=15
+IOSchedulingClass=idle

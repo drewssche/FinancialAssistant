@@ -12,6 +12,7 @@ services:
       PYTHONPATH: /app
       RECEIPT_OCR_URL: http://receipt-ocr:8080
       SECURITY_EVENT_LOG_PATH: /var/log/financialassistant/security.jsonl
+      FINASSIST_OPS_SOCKET: /var/log/financialassistant/operations.sock
     volumes:
       - security_logs:/var/log/financialassistant
     networks: [default, receipt_ocr]
@@ -28,11 +29,20 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)"]
-      interval: 10s
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8000
+          printf 'GET /ready HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -rt 5 protocol status reason <&3
+          [[ $$protocol == HTTP/* && $$status == 200 ]]
+      interval: 30s
       timeout: 6s
-      retries: 12
-      start_period: 20s
+      retries: 4
+      start_interval: 5s
+      start_period: 120s
     # Preserve the socket peer so only explicit SECURITY_TRUSTED_PROXY_IPS can
     # supply client metadata. Nginx overwrites those headers at the edge.
     command: sh -lc "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --no-access-log"
@@ -59,8 +69,17 @@ services:
     pids_limit: 64
     stop_grace_period: 10s
     healthcheck:
-      test: ["CMD", "python", "-S", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=2)"]
-      interval: 30s
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /ready HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -rt 3 protocol status reason <&3
+          [[ $$protocol == HTTP/* && $$status == 200 ]]
+      interval: 60s
+      start_interval: 5s
       timeout: 5s
       retries: 3
       start_period: 20s
@@ -127,7 +146,9 @@ services:
         max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 10s
+      interval: 30s
+      start_interval: 5s
+      start_period: 30s
       timeout: 5s
       retries: 5
 
@@ -146,7 +167,9 @@ services:
         max-file: "3"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 30s
+      start_interval: 5s
+      start_period: 15s
       timeout: 5s
       retries: 5
 

@@ -23,6 +23,7 @@ from app.core.metrics import record_http_request, record_http_response_size
 from app.core.security_observation import SecurityJournal, SecurityObserver, documentation_options, normalized_path
 from app.db.session import get_db
 from app.services.security_alert_service import SecurityAlerts
+from app.services.host_checks import host_checks
 
 settings = get_settings()
 settings.validate_runtime_requirements()
@@ -45,11 +46,14 @@ def record_security_event(event):
 
 @asynccontextmanager
 async def lifespan(app):
-    if security_alerts:
-        security_alerts.start()
-    yield
-    if security_alerts:
-        security_alerts.stop()
+    async with host_checks(settings, security_alerts):
+        if security_alerts:
+            security_alerts.start()
+        try:
+            yield
+        finally:
+            if security_alerts:
+                security_alerts.stop()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan, **documentation_options(settings.is_production))

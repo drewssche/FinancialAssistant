@@ -53,8 +53,12 @@ def test_saved_pause_channels_time_and_resume_affect_actual_runner(db,tmp_path):
     save_report_preferences(db,1,ReportPreferences(enabled=False))
     assert run(s,datetime(2020,10,26,11,tzinfo=ZONE),factory,t)['status']=='paused'
     save_report_preferences(db,1,ReportPreferences(email=False,send_time='10:15'))
+    assert run(s,datetime(2020,10,26,10,14,tzinfo=ZONE),factory,t,check_only=True)['status']=='idle'
+    assert run(s,datetime(2020,10,26,10,15,tzinfo=ZONE),factory,t,check_only=True)['status']=='due'
+    assert not t.calls
     assert run(s,datetime(2020,10,26,10,14,tzinfo=ZONE),factory,t)['status']=='not_due'
     assert run(s,datetime(2020,10,26,10,15,tzinfo=ZONE),factory,t)['channels']=={'telegram':'sent'}
+    assert run(s,datetime(2020,10,26,10,16,tzinfo=ZONE),factory,t,check_only=True)['status']=='idle'
     assert t.calls==['telegram']
     save_report_preferences(db,1,ReportPreferences())
     run(s,datetime(2020,10,26,10,30,tzinfo=ZONE),factory,t)

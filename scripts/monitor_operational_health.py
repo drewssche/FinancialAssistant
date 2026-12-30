@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 from scripts.check_backup_health import check_backup_health
+from scripts.host_timer import request
 
 
 def backup_status(spool):
@@ -31,6 +32,10 @@ def bot_status():
 
 def main():
     sample = {'backup': backup_status(Path('/var/lib/financialassistant-backups')), 'bot': bot_status()}
+    if request({'sample': sample}) == 'recorded':
+        print('operational_sample=recorded via=socket backup=' + sample['backup']
+              + ' bot=' + ('healthy' if sample['bot']['healthy'] else 'unhealthy'))
+        return 0
     try:
         result = subprocess.run(['docker', 'compose', 'exec', '-T', 'app', 'python', '-m',
             'scripts.record_operational_health'], input=json.dumps(sample), capture_output=True, text=True, timeout=40)

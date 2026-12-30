@@ -81,7 +81,7 @@ Backups are opt-in and require an `rclone` destination outside the VPS. The scri
 ```bash
 BACKUP_REMOTE_DIR=remote:financialassistant/postgres \
 BACKUP_ENCRYPTION_PASSWORD_FILE=/secure/financialassistant-backup.pass \
-BACKUP_RETENTION_DAYS=7 \
+BACKUP_RETENTION_DAYS=3 BACKUP_REMOTE_MAX_MB=100 BACKUP_SPOOL_MAX_MB=75 BACKUP_SPOOL_MAX_AGE_DAYS=3 \
 ./scripts/backup_postgres.sh
 ```
 
@@ -93,10 +93,10 @@ BACKUP_ENCRYPTION_PASSWORD_FILE=/secure/financialassistant-backup.pass \
 ./scripts/verify_postgres_restore.sh
 ```
 
-Production deployment status (2026-07-19):
+Production settings (2026-12-30):
 - remote: Yandex Disk via root-only `rclone` config
 - schedule: `financialassistant-backup.timer`, daily at `04:15 Europe/Minsk`
-- retention: 7 days with permanent deletion of expired backup objects
+- retention: latest 3 snapshot dates, at most 100 decimal MB in the dedicated remote folder, 75 MB in the encrypted retry queue
 - recovery key copy outside the VPS: `~/.config/financialassistant/backup-encryption.pass`
 - first restore drill: passed against a disposable PostgreSQL database with 23 public tables
 
@@ -115,17 +115,26 @@ The timer environment `/root/.config/financialassistant-backup.env` selects
 `RCLONE_CONFIG=/root/.config/financialassistant-webdav.conf` and
 `BACKUP_REMOTE_DIR=yandex_backup_webdav:ФинАсист/PostgreSQL`. Keep the original
 REST configuration and a private copy of the timer environment for rollback.
-The destination folder and 04:15 Minsk schedule are unchanged. Retention was reduced to seven days on 6 November 2026.
+The destination folder and 04:15 Minsk schedule are unchanged. On 30 December the retention window was reduced to three days.
 
 The provider may return 500 or time out before its uploaded object becomes
 visible. Each transfer now requires downloading the encrypted body and comparing
 SHA-256 before removing the queued source. Verification makes at most three
-attempts (15/45-second pauses, 90-second command deadlines). A late upload error
+attempts (15/45-second pauses, 360-second command deadlines). A late upload error
 is accepted only if the downloaded content matches; otherwise the archive stays
 queued and the run fails. `last-upload.json` records `verification=sha256_readback`
 and the digest. Newest snapshots are sent first, and retrying older ones never
 replaces the latest-snapshot evidence. This verifies file integrity, not database
 restorability; restore drills remain a separate requirement.
+
+Only exact timestamped archive names in the dedicated directory qualify for
+rotation. Read-back of the newest archive is mandatory before cloud cleanup.
+A listing with a newer archive, wrong size, or duplicate name blocks deletion.
+The local cap applies to queued files after a run. Temporary working space
+is separate. A single oversize snapshot fails without discarding the last copy.
+Use the systemd retry timer in `deploy/systemd` to process pending uploads at
+12:23 and 20:23 Minsk. It never starts pg_dump. To retry now with the configured
+destination, use `systemctl start financialassistant-backup-retry.service`.
 
 Verified restore evidence: `financialassistant-20261023T223235829323Z.dump.enc`
 (24 October 01:32 Minsk), 3,092,464 bytes, SHA-256

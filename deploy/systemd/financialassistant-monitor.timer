@@ -3,8 +3,8 @@ Description=Sample FinancialAssistant backup and bot health every minute
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=60s
-AccuracySec=5s
+OnCalendar=*-*-* *:*:30
+AccuracySec=2s
 Unit=financialassistant-monitor.service
 
 [Install]

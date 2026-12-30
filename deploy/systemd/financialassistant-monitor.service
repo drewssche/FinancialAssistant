@@ -5,7 +5,8 @@ After=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/root/FinancialAssistant
+Environment=FINASSIST_OPS_SOCKET=/var/lib/docker/volumes/financialassistant_security_logs/_data/operations.sock
 ExecStart=/usr/bin/python3 -m scripts.monitor_operational_health
-TimeoutStartSec=60
+TimeoutStartSec=90
 UMask=0077
 Nice=10

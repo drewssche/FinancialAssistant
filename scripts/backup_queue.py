@@ -1,6 +1,6 @@
 """Encrypted backup queue. Invoked by backup_postgres.sh after loading its env.
 
-Only encrypted archives persist. A failed upload never removes an archive.
+Only encrypted archives persist. Keep the newest on failures within the spool budget.
 No remote/provider credentials or subprocess output are written to status/logs.
 """
 from __future__ import annotations
@@ -19,6 +19,16 @@ from time import time, sleep
 
 
 PREFIX = "financialassistant-"
+ARCHIVE_NAME = re.compile(r'financialassistant-(\d{8}T\d{6}(?:\d{6})?Z)\.dump\.enc')
+
+
+def archive_time(name: str) -> datetime:
+    match = ARCHIVE_NAME.fullmatch(name)
+    if not match:
+        raise ValueError("Unexpected archive name")
+    stamp = match[1]
+    fmt = "%Y%m%dT%H%M%S%fZ" if len(stamp) > 16 else "%Y%m%dT%H%M%SZ"
+    return datetime.strptime(stamp, fmt).replace(tzinfo=timezone.utc)
 
 
 def positive_env(name: str, default: int) -> int:
@@ -38,8 +48,8 @@ def atomic_json(path: Path, data: dict) -> None:
     temp.replace(path)
 
 
-def run_command(args: list[str], *, timeout: int = 300, **kwargs) -> None:
-    subprocess.run(args, check=True, timeout=timeout, stderr=subprocess.PIPE, **kwargs)
+def run_command(args: list[str], *, timeout: int = 300, **kwargs) -> subprocess.CompletedProcess:
+    return subprocess.run(args, check=True, timeout=timeout, stderr=subprocess.PIPE, **kwargs)
 
 
 def failure_reason(exc: Exception) -> str:
@@ -54,7 +64,68 @@ def failure_reason(exc: Exception) -> str:
 
 
 def archives(spool: Path) -> list[Path]:
-    return sorted(p for p in spool.glob(f"{PREFIX}*.dump.enc") if p.is_file() and not p.is_symlink())
+    return sorted((p for p in spool.glob(f"{PREFIX}*.dump.enc")
+                   if p.is_file() and not p.is_symlink() and ARCHIVE_NAME.fullmatch(p.name)),
+                  key=lambda p: archive_time(p.name))
+
+
+def remote_expired(files: dict[str, int], latest: str, *, days: int, limit: int) -> list[str]:
+    """Oldest first. Pin the verified object and reject ambiguous listings."""
+    if latest not in files or not 0 < files[latest] <= limit or days < 1:
+        raise ValueError("Verified archive missing or over budget")
+    anchor = archive_time(latest)
+    remaining = limit
+    expired = []
+    for name in sorted(files, key=archive_time, reverse=True):
+        stamp = archive_time(name)
+        size = files[name]
+        if stamp > anchor or type(size) is not int or size <= 0:
+            raise ValueError("Unexpected remote listing")
+        if (anchor.date() - stamp.date()).days >= days or size > remaining:
+            expired.append(name)
+            remaining = 0
+        else:
+            remaining -= size
+    if latest in expired:
+        raise ValueError("Cannot expire verified object")
+    return expired[::-1]
+
+
+def remote_inventory(remote: str) -> dict[str, int]:
+    if ':' not in remote or not remote.split(':', 1)[1].strip('/'):
+        raise ValueError("A dedicated remote folder is required")
+    result = run_command([
+        'rclone', 'lsjson', remote, '--files-only', '--max-depth', '1',
+        '--include', f'{PREFIX}*.dump.enc', '--retries', '2', '--timeout', '60s',
+    ], stdout=subprocess.PIPE)
+    items = json.loads(result.stdout)
+    files = {}
+    for item in items:
+        name = item.get('Name', '')
+        if not ARCHIVE_NAME.fullmatch(name) or item.get('Path') != name or item.get('IsDir'):
+            continue
+        if name in files:
+            raise ValueError("Duplicate archive name")
+        files[name] = item['Size']
+    return files
+
+
+def prune_remote(remote: str, latest: str, size: int, *, days: int, limit: int) -> int:
+    files = remote_inventory(remote)
+    if files.get(latest) != size:
+        raise ValueError("Verified copy not visible in current folder")
+    expired = remote_expired(files, latest, days=days, limit=limit)
+    if expired:
+        # A single exact allowlist, never a wildcard delete or a bucket purge.
+        run_command([
+            'rclone', 'delete', remote, '--files-from-raw', '-', '--max-delete', str(len(expired)),
+            '--checkers', '2', '--transfers', '1', '--retries', '1',
+            '--low-level-retries', '2', '--contimeout', '15s', '--timeout', '60s',
+        ], input=('\n'.join(expired) + '\n').encode('ascii'), stdout=subprocess.DEVNULL, timeout=600)
+        remaining = remote_inventory(remote)
+        if remaining.get(latest) != size or remote_expired(remaining, latest, days=days, limit=limit):
+            raise ValueError("Remote retention not confirmed")
+    return len(expired)
 
 
 def trim_queue(spool: Path, *, max_bytes: int, max_age_days: int) -> int:
@@ -132,8 +203,8 @@ def verify_remote_archive(path: Path, remote_object: str) -> tuple[bool, str]:
                     downloaded.chmod(0o600)
                     run_command([
                         'rclone', 'cat', remote_object, '--retries', '1',
-                        '--low-level-retries', '1', '--contimeout', '15s', '--timeout', '30s',
-                    ], timeout=90, stdout=stream)
+                        '--low-level-retries', '1', '--contimeout', '20s', '--timeout', '120s',
+                    ], timeout=360, stdout=stream)
             except (subprocess.SubprocessError, OSError) as exc:
                 error = failure_reason(exc)
             # A transfer may report a late error after returning the full body.
@@ -153,8 +224,8 @@ def upload_queue(spool: Path, remote: str, status: dict) -> bool:
             run_command([
                 "rclone", "copyto", str(path), remote_object,
                 "--retries", "1", "--low-level-retries", "1",
-                "--contimeout", "15s", "--timeout", "60s",
-            ], timeout=180, stdout=subprocess.DEVNULL)
+                "--ignore-existing", "--contimeout", "20s", "--timeout", "240s",
+            ], timeout=540, stdout=subprocess.DEVNULL)
         except (subprocess.SubprocessError, OSError) as exc:
             upload_error = failure_reason(exc)
         verified, verification_error = verify_remote_archive(path, remote_object)
@@ -177,41 +248,54 @@ def upload_queue(spool: Path, remote: str, status: dict) -> bool:
                 "object": path.name, "uploaded_at": time(), "verification": "sha256_readback",
                 "sha256": archive_hash(path),
             })
+        status.setdefault("verified_latest", path.name)
+        status.setdefault("verified_bytes", path.stat().st_size)
         path.unlink()  # Only after verified read-back and a durable record.
         status["uploaded_count"] += 1
     status["upload"] = "ok"
     return True
 
 
-def backup(spool: Path) -> int:
-    max_bytes = positive_env("BACKUP_SPOOL_MAX_MB", 512) * 1024 * 1024
-    max_age = positive_env("BACKUP_SPOOL_MAX_AGE_DAYS", 7)
-    retention = positive_env("BACKUP_RETENTION_DAYS", 7)
+def backup(spool: Path, *, retry=False) -> int:
+    max_bytes = positive_env("BACKUP_SPOOL_MAX_MB", 75) * 1_000_000
+    retention = positive_env("BACKUP_RETENTION_DAYS", 3)
+    remote_limit = positive_env("BACKUP_REMOTE_MAX_MB", 100) * 1_000_000
+    max_age = min(positive_env("BACKUP_SPOOL_MAX_AGE_DAYS", 3), retention)
     remote = os.environ["BACKUP_REMOTE_DIR"]
     if not remote.strip():
         raise ValueError("BACKUP_REMOTE_DIR must not be empty")
+    if retry and not archives(spool):
+        # No new pg_dump and no change to the last successful run.
+        return 0
     status = {"started_at": time(), "creation": "pending", "upload": "not_run", "retention": "not_run", "uploaded_count": 0}
     exit_code = 1
     try:
         # Keep headroom while creating a new encrypted archive before pruning.
         if shutil.disk_usage(spool).free < 2 * max_bytes + 64 * 1024 * 1024:
             raise ValueError("Insufficient free space for safe backup creation")
-        created = create_archive(spool, max_bytes=max_bytes)
+        if retry:
+            queued = archives(spool)
+            if not 0 <= time() - archive_time(queued[-1].name).timestamp() < 36 * 3600:
+                raise ValueError("A recent pending snapshot is required")
+            created = queued[-1]
+            if not 32 < created.stat().st_size <= min(max_bytes, remote_limit):
+                raise ValueError("Existing archive is empty or over budget")
+        else:
+            created = create_archive(spool, max_bytes=min(max_bytes, remote_limit))
         status.update(creation="ok", created_object=created.name)
         removed = trim_queue(spool, max_bytes=max_bytes, max_age_days=max_age)
         status["expired_pending_count"] = removed
         if removed:
             print(f"backup event=pending_expired count={removed}", flush=True)
-        if upload_queue(spool, remote, status):
+        complete = upload_queue(spool, remote, status)
+        if status.get("verified_latest") == created.name:
             try:
-                run_command([
-                    "rclone", "delete", remote, "--include", f"{PREFIX}*.dump.enc",
-                    "--min-age", f"{retention}d", "--retries", "2", "--low-level-retries", "2",
-                    "--contimeout", "15s", "--timeout", "60s",
-                ], stdout=subprocess.DEVNULL)
+                status["remote_expired_count"] = prune_remote(
+                    remote, created.name, status["verified_bytes"], days=retention, limit=remote_limit,
+                )
                 status["retention"] = "ok"
-                exit_code = 0
-            except (subprocess.SubprocessError, OSError) as exc:
+                exit_code = 0 if complete else 1
+            except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as exc:
                 status["retention"] = "failed"
                 status["retention_error"] = failure_reason(exc)
     except (subprocess.SubprocessError, OSError, ValueError) as exc:
@@ -227,6 +311,10 @@ def backup(spool: Path) -> int:
 
 
 def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--retry', action='store_true', help='Retry a recent encrypted queue without creating a new dump')
+    args = parser.parse_args()
     os.umask(0o077)
     spool = Path(os.environ.get("BACKUP_SPOOL_DIR", "/var/lib/financialassistant-backups"))
     spool.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -238,7 +326,7 @@ def main() -> int:
         except BlockingIOError:
             print("backup event=already_running")
             return 0
-        return backup(spool)
+        return backup(spool, retry=args.retry)
 
 
 if __name__ == "__main__":

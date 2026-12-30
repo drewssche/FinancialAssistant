@@ -6,7 +6,8 @@ Requires=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/root/FinancialAssistant
-ExecStart=/usr/bin/docker compose exec -T app python -m scripts.run_financial_reports
+Environment=FINASSIST_OPS_SOCKET=/var/lib/docker/volumes/financialassistant_security_logs/_data/operations.sock
+ExecStart=/usr/bin/python3 -m scripts.host_timer
 TimeoutStartSec=10min
 UMask=0077
 Nice=10

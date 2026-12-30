@@ -4,7 +4,7 @@ set -euo pipefail
 ENV_FILE="${ENV_FILE:-.env}"
 BACKUP_REMOTE_DIR="${BACKUP_REMOTE_DIR:-}"
 BACKUP_ENCRYPTION_PASSWORD_FILE="${BACKUP_ENCRYPTION_PASSWORD_FILE:-}"
-BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
+BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-3}"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
   echo "Environment file not found: ${ENV_FILE}" >&2
@@ -36,4 +36,4 @@ command -v rclone >/dev/null
 command -v python3 >/dev/null
 
 export BACKUP_REMOTE_DIR BACKUP_ENCRYPTION_PASSWORD_FILE BACKUP_RETENTION_DAYS
-exec python3 "$(dirname "${BASH_SOURCE[0]}")/backup_queue.py"
+exec python3 "$(dirname "${BASH_SOURCE[0]}")/backup_queue.py" "$@"

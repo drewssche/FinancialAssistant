@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry pending FinancialAssistant uploads twice a day
+
+[Timer]
+OnCalendar=*-*-* 12,20:23:00 Europe/Minsk
+AccuracySec=1min
+Unit=financialassistant-backup-retry.service
+
+[Install]
+WantedBy=timers.target

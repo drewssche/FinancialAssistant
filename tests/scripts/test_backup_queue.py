@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -46,8 +46,14 @@ def commands(*, fail_upload=False, fail_retention=False, fail_dump=False, late_e
             if args[2] not in remote:
                 raise subprocess.CalledProcessError(1, 'rclone', stderr=b'404')
             kwargs['stdout'].write(b'corrupt' if corrupt else remote[args[2]])
-        elif args[:2] == ["rclone", "delete"] and fail_retention:
-            raise subprocess.CalledProcessError(1, "rclone")
+        elif args[:2] == ["rclone", "lsjson"]:
+            if fail_retention:
+                raise subprocess.CalledProcessError(1, "rclone")
+            rows = [{"Name": Path(k).name, "Path": Path(k).name, "Size": len(data)} for k, data in remote.items()]
+            return Mock(stdout=json.dumps(rows))
+        elif args[:2] == ["rclone", "delete"]:
+            for name in kwargs['input'].decode().splitlines():
+                del remote[args[2]+'/'+name]
     return run
 
 
@@ -75,6 +81,71 @@ def test_retention_failure_does_not_hide_uploaded_backup(spool, monkeypatch):
     assert status["retention"] == "failed"
     assert (spool / "last-upload.json").exists()
     assert check_backup_health(spool) == (False, "external_backup=recent retention=failed")
+
+
+def test_retry_preserves_status_when_queue_empty_and_never_creates_new_dump(spool, monkeypatch):
+    failed = commands(fail_upload=True)
+    monkeypatch.setattr(backup, 'run_command', failed)
+    assert backup.backup(spool) == 1
+    queued, = backup.archives(spool)
+    monkeypatch.setattr(backup, 'create_archive', lambda *a, **kw: pytest.fail('unexpected dump'))
+    monkeypatch.setattr(backup, 'run_command', commands())
+    assert backup.backup(spool, retry=True) == 0
+    status = (spool / 'last-run.json').read_bytes()
+    assert json.loads(status)['verified_latest'] == queued.name
+    assert not queued.exists()
+    assert backup.backup(spool, retry=True) == 0
+    assert (spool / 'last-run.json').read_bytes() == status
+
+
+def test_cloud_retention_is_bounded_by_day_and_decimal_size():
+    names = [f"financialassistant-202612{day}T011500000001Z.dump.enc" for day in range(24, 31)]
+    files = dict.fromkeys(names, 25_000_000)
+    assert backup.remote_expired(files, names[-1], days=3, limit=100_000_000) == names[:-3]
+    files[names[-1]] = 50_000_001
+    assert backup.remote_expired(files, names[-1], days=3, limit=100_000_000) == names[:-2]
+    for latest in (names[-2], 'missing'):
+        with pytest.raises(ValueError):
+            backup.remote_expired(files, latest, days=3, limit=100_000_000)
+    with pytest.raises(ValueError):
+        backup.remote_expired(files, names[-1], days=3, limit=50_000_000)
+
+
+def test_cloud_delete_is_exact_and_guarded_by_verified_source(monkeypatch):
+    old = 'financialassistant-20261225T011500Z.dump.enc'
+    recent = 'financialassistant-20261230T011500Z.dump.enc'
+    names = [old, recent, 'subfolder/'+old, 'holiday.dump.enc', 'financialassistant-unknown.dump.enc']
+    deleted = []
+
+    def run(args, **kwargs):
+        if args[1] == 'lsjson':
+            return Mock(stdout=json.dumps([dict(Name=Path(n).name, Path=n, Size=44) for n in names if n not in deleted]))
+        assert args[1] == 'delete' and '--files-from-raw' in args and '--include' not in args
+        deleted.extend(kwargs['input'].decode().splitlines())
+
+    monkeypatch.setattr(backup, "run_command", run)
+    with pytest.raises(ValueError):
+        backup.prune_remote('test:backups', recent, 99, days=3, limit=100)
+    assert not deleted
+    assert backup.prune_remote('test:backups', recent, 44, days=3, limit=100) == 1
+    assert deleted == [old]
+
+
+def test_failed_old_retry_still_prunes_after_verified_new_copy(spool, monkeypatch):
+    old = spool / ('financialassistant-' + datetime.now(timezone.utc).strftime('%Y%m%dT000000Z') + '.dump.enc')
+    old.write_bytes(b'old')
+    run = commands()
+
+    def commands_with_old_error(args, **kwargs):
+        if args[0] == 'rclone' and any(value.endswith(old.name) for value in args):
+            raise subprocess.CalledProcessError(1, 'rclone')
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(backup, 'run_command', commands_with_old_error)
+    assert backup.backup(spool) == 1
+    result = json.loads((spool/'last-run.json').read_text())
+    assert result['retention'] == 'ok' and result['upload'] == 'failed'
+    assert old.exists()
 
 
 def test_failed_dump_keeps_existing_queue_and_removes_plaintext(spool, monkeypatch):
@@ -133,7 +204,8 @@ def test_successful_upload_with_corrupt_readback_keeps_source(spool, monkeypatch
 def test_newest_snapshot_is_sent_first_and_stays_latest_evidence(spool, monkeypatch):
     older = spool / 'financialassistant-20261022T010000Z.dump.enc'
     newer = spool / 'financialassistant-20261023T010000Z.dump.enc'
-    older.write_bytes(b'old'); newer.write_bytes(b'new')
+    older.write_bytes(b'old')
+    newer.write_bytes(b'new')
     sent = []
     run = commands()
     def observe(args, **kwargs):
