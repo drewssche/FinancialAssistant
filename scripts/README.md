@@ -85,7 +85,7 @@ BACKUP_RETENTION_DAYS=3 BACKUP_REMOTE_MAX_MB=100 BACKUP_SPOOL_MAX_MB=75 BACKUP_S
 ./scripts/backup_postgres.sh
 ```
 
-Verify one uploaded archive by restoring it into a disposable database:
+Use the same remote and protected config as the timer. Verify an uploaded archive by restoring it into a disposable database:
 
 ```bash
 BACKUP_OBJECT=remote:financialassistant/postgres/financialassistant-YYYYMMDDTHHMMSSZ.dump.enc \
@@ -108,14 +108,13 @@ systemctl status financialassistant-backup.service
 journalctl -u financialassistant-backup.service -n 50 --no-pager
 ```
 
-Yandex recovery (24 October 2026): the REST remote returns HTTP 410. The replacement
-uses the official HTTPS WebDAV endpoint with a dedicated **Files WebDAV** app
-password, stored only in `/root/.config/financialassistant-webdav.conf` (0600).
-The timer environment `/root/.config/financialassistant-backup.env` selects
-`RCLONE_CONFIG=/root/.config/financialassistant-webdav.conf` and
-`BACKUP_REMOTE_DIR=yandex_backup_webdav:ФинАсист/PostgreSQL`. Keep the original
-REST configuration and a private copy of the timer environment for rollback.
-The destination folder and 04:15 Minsk schedule are unchanged. On 30 December the retention window was reduced to three days.
+Yandex transport (30 December 2026): the configured native Yandex remote
+is operational again. The root-only backup service settings select that remote
+for both timers. The earlier WebDAV connection is retained as a fallback.
+In October the native transport returned HTTP 410. In December WebDAV could
+list and download objects but a fresh upload repeatedly timed out. Check the
+actual destination by read-back before switching transports. Do not print
+service environment files or copy any credentials into Git.
 
 The provider may return 500 or time out before its uploaded object becomes
 visible. Each transfer now requires downloading the encrypted body and comparing
@@ -146,15 +145,14 @@ The temporary cluster was stopped and removed. Production database was not a
 restore target. Older objects can still be unavailable while Yandex restores its
 service; a successful new copy does not establish the health of every old backup.
 
-**Operational result, 24 October:** the manual round-trip/restore above succeeded,
+**Historical result, 24 October 2026:** the manual round-trip/restore above succeeded,
 but the subsequent scheduled-service test did **not** recover reliable delivery.
 Creation succeeded; upload returned HTTP 500 and the new object remained 404 on
 direct HEAD/GET after bounded retries. Eight encrypted archives stayed queued;
 retention did not run. The 10 October archive was listed but its download failed.
 WebDAV authentication and directory listing work; replacing the password again is
-not currently indicated. The timer now selects WebDAV and keeps its normal daily
-schedule, but is not to be reported healthy until a full service run succeeds.
-No application containers were restarted. The private server
+not currently indicated. At that time the timer selected WebDAV and retained the daily schedule.
+No application containers were restarted. The historical server
 `last-restore.json` records the successful manual restore independently of the
 failed `last-run.json`; it must not be treated as successful automatic delivery.
 
