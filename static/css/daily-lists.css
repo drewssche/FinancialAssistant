@@ -135,10 +135,6 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 #plansSection .plans-financial-kpi-value, #plansSection .plans-financial-kpi-delta, #plansSection .plans-financial-kpi-meta { font-size: 16px; font-weight: 650; line-height: 1.4; padding: 0; margin: 0; border: 0; background: none; }
 #plansSection .plans-status-chips { margin: 0; gap: 12px; }
 #plansSection .plans-status-chips > span { border: 0; background: none; padding: 0; }
-#plansSection .plans-toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-#plansSection .plans-toolbar .segmented { flex: 0 1 auto; width: fit-content; }
-#plansSection .plans-toolbar .segmented-btn { flex: 0 1 auto; }
-#plansSection .plans-search-row { margin: 12px 0; }
 #plansSection .plans-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 :is(#plansSection, #dashboardPlansList) .plan-card { padding: 14px 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
 :is(#plansSection, #dashboardPlansList) .plan-card-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .5fr); gap: 14px; align-items: center; }
@@ -151,16 +147,11 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 :is(#plansSection, #dashboardPlansList) .plan-card-top-meta { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 6px; }
 :is(#plansSection, #dashboardPlansList) .plan-card-actions { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; width: auto; margin: 0; }
 /* Debts: one group per person, flat records within it. */
-#debtsSection .debt-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#debtsSection .debt-toolbar-search { flex: 1 1 250px; width: auto; }
-#debtsSection .debt-toolbar .segmented { width: fit-content; flex: 0 1 auto; }
-#debtsSection .debt-toolbar .segmented-btn { flex: 0 1 auto; }
 :is(#debtsSection, #dashboardDebtsList) .debt-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 :is(#debtsSection, #dashboardDebtsList) .debt-card { padding: 12px 0 0; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
 :is(#debtsSection, #dashboardDebtsList) .debt-card-children-wrap { margin-top: 8px; border: 0; border-radius: 0; }
 :is(#debtsSection, #dashboardDebtsList) .debt-card h3 { font-size: 16px; overflow-wrap: anywhere; }
 :is(#debtsSection, #dashboardDebtsList) .debt-card .table td { vertical-align: top; }
-:is(#debtsSection, #dashboardDebtsList) .debt-direct-actions { max-width: 180px; min-width: 134px; margin-left: auto; }
 .debt-list-maintenance { display: flex; justify-content: flex-end; margin-top: 24px; }
 @media (max-width: 640px) {
   #debtsSection .debts-section-kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 12px 0; }
@@ -169,35 +160,23 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
   #operationsSection .mobile-actions-cell::before { display: none; }
   #operationsSection .record-icon-actions { justify-content: flex-end; min-width: 0; }
   #plansSection .plans-financial-kpi-card { gap: 8px 18px; }
-  #plansSection .plans-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  #plansSection .plans-toolbar .segmented { width: 100%; display: flex; flex-wrap: wrap; }
-  #plansSection .plans-toolbar .segmented-btn { flex: 1 1 auto; min-height: 44px; padding: 8px; }
   :is(#plansSection, #dashboardPlansList) .plan-card-row, :is(#plansSection, #dashboardPlansList) .plan-card-summary { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   :is(#plansSection, #dashboardPlansList) .plan-card-date { display: block; }
   :is(#plansSection, #dashboardPlansList) .plan-card-side { justify-items: start; gap: 10px; }
   :is(#plansSection, #dashboardPlansList) .plan-card-amount-block { align-items: flex-start; text-align: left; }
   :is(#plansSection, #dashboardPlansList) .plan-card-actions { justify-content: flex-start; }
-  #debtsSection .debt-toolbar { flex-direction: row; }
-  #debtsSection .debt-toolbar-search { flex: 1 1 100%; width: 100%; }
-  #debtsSection .debt-toolbar .segmented { display: flex; width: 100%; }
-  #debtsSection .debt-toolbar .segmented-btn { flex: 1; min-height: 44px; }
   :is(#debtsSection, #dashboardDebtsList) .debt-mobile-entry { padding: 12px 10px; min-width:0; grid-template-columns:minmax(0,1fr); background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
   :is(#debtsSection, #dashboardDebtsList) .debt-mobile-entry-head { display: block; }
   :is(#debtsSection, #dashboardDebtsList) .debt-mobile-entry-body { margin: 8px 0; padding: 0; border: 0; }
-  :is(#debtsSection, #dashboardDebtsList) .debt-direct-actions { max-width: none; min-width: 0; justify-content: flex-start; margin: 8px 0 0; }
 }
 #plansSection > .panel > .panel-head, #debtsSection > .panel > .panel-head { display: none; }
 #plansSection .plans-status-chips { display: flex; flex-direction: row; flex-wrap: wrap; }
-#debtsSection .debt-toolbar { justify-content: flex-start; }
-#debtsSection .debt-toolbar > * { margin: 0; }
 :is(#debtsSection, #dashboardDebtsList) .debt-card-children-wrap { padding: 0; border-left: 0; }
 :is(#debtsSection, #dashboardDebtsList) .debt-card tr.debt-record-row { background: none; }
 @media (min-width: 641px) and (max-width: 1200px) {
-  #debtsSection .debt-toolbar-search { flex-basis: 100%; }
   :is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(1), :is(#debtsSection, #dashboardDebtsList) .debt-card td:nth-child(1),
   :is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(3), :is(#debtsSection, #dashboardDebtsList) .debt-card td:nth-child(3),
   :is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(4), :is(#debtsSection, #dashboardDebtsList) .debt-card td:nth-child(4) { display: none; }
-  :is(#debtsSection, #dashboardDebtsList) .debt-direct-actions { max-width: 138px; }
   :is(#debtsSection, #dashboardDebtsList) .debt-card .table { min-width: 0; width: 100%; }
   :is(#debtsSection, #dashboardDebtsList) .debt-card td { padding: 10px 6px; white-space: normal; }
   #debtsSection .debt-due-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -215,16 +194,7 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
   :is(#debtsSection, #dashboardDebtsList) .debt-mobile-entry-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 }
 :is(#plansSection, #dashboardPlansList) .plan-card-actions { min-width: 0; max-width: none; }
-#plansSection .plans-toolbar { justify-content: flex-start; }
-#debtsSection .debt-toolbar { flex-direction: row; }
-.main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .topbar { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px; }
 .main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) #sectionSubtitle { display: none; }
-.main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .top-actions { width: auto; margin-left: auto; }
-.main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .cta-row { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 640px) {
-  .main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .top-actions { margin-right: 48px; }
-  #plansSection #plansTabTabs { display: grid; grid-template-columns: 1fr 1fr; }
-}
 
 /* A plan is a compact card in both its section and the dashboard. */
 :is(#plansList, #dashboardPlansList):has(.plan-card-row) {
@@ -283,10 +253,8 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 /* Dashboard rows share the section table; the short action set stays together. */
 #dashboardDebtsList .debt-card .table {min-width:0;width:100%;}
 #dashboardDebtsList .debt-card td {white-space:normal;overflow-wrap:anywhere;}
-#dashboardDebtsList .debt-direct-actions {flex-wrap:nowrap;}
+#dashboardDebtsList .debt-direct-actions {flex-wrap:nowrap; margin-left:auto;}
 #dashboardDebtsList .debt-card .debt-mobile-entry {padding-left:10px;}
-
-#dashboardPlansPanel .panel-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 
 /* Separate counterparty tables share column sizes, independent of their content. */
 :is(#debtsSection, #dashboardDebtsList) .debt-card {min-width:0;overflow-wrap:anywhere;}
@@ -296,7 +264,7 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 :is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(3),
 :is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(4),
 :is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(5) {width:12%;}
-:is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(7) {width:160px;}
+:is(#debtsSection, #dashboardDebtsList) .debt-card th:nth-child(7) {width:200px;}
 #dashboardDebtsList .debt-card th:nth-child(7) {width:104px;}
 :is(#debtsSection, #dashboardDebtsList) .debt-card td {overflow-wrap:anywhere;}
 :is(#debtsSection, #dashboardDebtsList) .debt-card :is(.debt-amount-principal,.debt-amount-repaid,.debt-amount-outstanding) {white-space:normal;overflow-wrap:anywhere;}
@@ -314,8 +282,79 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 
 :is(#addOperationCta, #scanReceiptCta) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 :is(#addOperationCta, #scanReceiptCta) svg { width: 18px; height: 18px; flex: none; }
+
+/* Plans and debts keep their filter groups intact, even beside the desktop rail. */
+#plansSection .plans-toolbar,
+#debtsSection .debt-toolbar {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+#plansSection .plans-toolbar .segmented,
+#debtsSection .debt-toolbar .segmented { width: 100%; }
+#plansSection .plans-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+#plansSearchQ, #debtsSection .debt-toolbar-search {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 48px;
+  margin: 0;
+}
+#plansSection #plansKindTabs { width: 144px; }
+#plansKindTabs svg { width: 19px; height: 19px; }
+[data-plan-kind="income"] svg { color: var(--text-positive); }
+[data-plan-kind="expense"] svg { color: var(--text-negative); }
+#debtsSection .debt-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+#debtsSection .debt-direct-actions { display: grid; grid-template-columns: repeat(4, 42px); gap: 4px; justify-content: end; }
+#debtsSection .debt-direct-actions .btn > span { display: none; }
+#deleteAllDebtsBtn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; white-space: normal; }
+@container workspace (width < 65rem) {
+  #plansSection .plans-toolbar { grid-template-columns: minmax(0, 1fr); }
+  #debtsSection .debt-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #debtsSection .debt-toolbar-search { grid-column: 1 / -1; }
+}
+@container workspace (width < 39rem) {
+  #debtsSection .debt-toolbar { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 640px) {
-  .main:has(:is(#dashboardSection, #operationsSection):not(.hidden)) > .topbar .top-actions { width: 100%; margin: 0; }
-  .main:has(:is(#dashboardSection, #operationsSection):not(.hidden)) > .topbar .cta-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  :is(#addOperationCta, #scanReceiptCta) { min-width: 0; padding-inline: 9px; }
+  #plansSection #plansHorizonTabs { width: 100%; }
+  #plansSection #plansKpiGrid { margin-top: 0; gap: 8px; }
+  #plansSection #plansForecast { margin-top: 0; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #plansSection #plansForecast article { min-height: 0; padding: 8px; grid-column: auto; }
+  #plansSection #plansForecast strong { font-size: clamp(13px, 4cqi, 15px); white-space: normal; overflow-wrap: anywhere; }
+  #plansSection #plansForecast.long-totals { grid-template-columns: minmax(0, 1fr); }
+  #plansSection #plansForecast.long-totals article {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 9px;
+  }
+  #plansSection #plansSearchQ { height: 52px; }
+  #plansSection #plansKindTabs .segmented-btn { padding: 0; }
+  #debtsSection .debt-mobile-entry .debt-direct-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 3px;
+    justify-content: space-between;
+    margin-top: 8px;
+  }
+  #debtsSection .debt-direct-actions .btn { width: 44px; height: 44px; }
+  #debtsSection .debt-mobile-entry .debt-direct-actions .btn:nth-child(-n+2) {
+    flex: 1 1 calc(50% - 3px);
+    width: auto;
+    max-width: none;
+    gap: 4px;
+    white-space: normal;
+    font-size: 13px;
+  }
+  #debtsSection .debt-direct-actions .btn > span { display: inline; }
 }

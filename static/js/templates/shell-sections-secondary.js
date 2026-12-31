@@ -5,7 +5,7 @@
 
         <section id="workSection" class="section-block hidden">
           <section class="panel">
-            <div class="segmented work-view-tabs" id="workViewTabs" role="tablist" aria-label="Разделы работы">
+            <div class="segmented choice-grid work-view-tabs" id="workViewTabs" role="group" aria-label="Разделы работы">
               <button class="segmented-btn active" data-work-view="timesheet" type="button">Табель</button>
               <button class="segmented-btn" data-work-view="payments" type="button">Выплаты</button>
               <button class="segmented-btn" data-work-view="statistics" type="button">Статистика</button>
@@ -16,7 +16,7 @@
 
             <div id="workStatisticsView" class="hidden">
               <div class="work-statistics-toolbar">
-                <div id="workStatisticsPeriodTabs" class="segmented" role="tablist" aria-label="Период рабочей статистики">
+                <div id="workStatisticsPeriodTabs" class="segmented choice-grid" role="group" aria-label="Период рабочей статистики">
                   <button class="segmented-btn active" data-work-stat-period="month" type="button">Месяц</button>
                   <button class="segmented-btn" data-work-stat-period="year" type="button">Год</button>
                   <button class="segmented-btn" data-work-stat-period="all_time" type="button">Всё время</button>
@@ -186,7 +186,7 @@
               </div>
             </div>
             <div id="plansKpiGrid" class="plans-kpi-shell">
-              <div id="plansHorizonTabs" class="segmented" role="group" aria-label="Период планов">
+              <div id="plansHorizonTabs" class="segmented choice-grid" role="group" aria-label="Период планов">
                 <button type="button" class="segmented-btn" data-plans-horizon="7" aria-pressed="false">7 дней</button>
                 <button type="button" class="segmented-btn active" data-plans-horizon="30" aria-pressed="true">30 дней</button>
                 <button type="button" class="segmented-btn" data-plans-horizon="all" aria-pressed="false">Все планы</button>
@@ -195,24 +195,19 @@
             </div>
             <div class="plans-controls-row">
               <div class="toolbar section-action-toolbar search-toolbar plans-toolbar">
-                <div class="segmented" id="plansTabTabs" role="tablist" aria-label="Вкладки планов">
+                <div class="segmented choice-grid" id="plansTabTabs" role="group" aria-label="Вкладки планов">
                   <button class="segmented-btn active" data-plan-tab="due" type="button">К подтверждению</button>
                   <button class="segmented-btn" data-plan-tab="oneoff" type="button">Разовые</button>
                   <button class="segmented-btn" data-plan-tab="recurring" type="button">Регулярные</button>
                   <button class="segmented-btn" data-plan-tab="history" type="button">История</button>
                 </div>
-                <div class="segmented" id="plansKindTabs" role="tablist" aria-label="Тип планов">
-                  <button class="segmented-btn active" data-plan-kind="all" type="button">Все</button>
-                  <button class="segmented-btn" data-plan-kind="expense" type="button">Расход</button>
-                  <button class="segmented-btn" data-plan-kind="income" type="button">Доход</button>
-                </div>
-                <div class="segmented" id="plansStatusTabs" role="tablist" aria-label="Статус сроков планов">
+                <div class="segmented choice-grid" id="plansStatusTabs" role="group" aria-label="Статус сроков планов">
                   <button class="segmented-btn active" data-plan-status="all" type="button">Все сроки</button>
                   <button class="segmented-btn" data-plan-status="overdue" type="button">Просрочено</button>
                   <button class="segmented-btn" data-plan-status="due" type="button">Сегодня</button>
                   <button class="segmented-btn" data-plan-status="upcoming" type="button">Впереди</button>
                 </div>
-                <div class="segmented hidden" id="plansHistoryEventTabs" role="tablist" aria-label="Тип событий истории планов">
+                <div class="segmented choice-grid hidden" id="plansHistoryEventTabs" role="group" aria-label="Тип событий истории планов">
                   <button class="segmented-btn active" data-plan-history-event="all" type="button">Все события</button>
                   <button class="segmented-btn" data-plan-history-event="confirmed" type="button">Подтверждения</button>
                   <button class="segmented-btn" data-plan-history-event="skipped" type="button">Пропуски</button>
@@ -221,7 +216,12 @@
               </div>
             </div>
             <div class="table-search-row plans-search-row">
-              <input id="plansSearchQ" class="table-search-input plans-search-input" type="text" placeholder="Поиск по категории/комментарию" />
+              <input id="plansSearchQ" class="table-search-input plans-search-input" type="text" placeholder="Поиск планов" aria-label="Поиск планов по категории или комментарию" />
+              <div class="segmented choice-grid" id="plansKindTabs" role="group" aria-label="Тип планов">
+                <button class="segmented-btn active" data-plan-kind="all" type="button" aria-pressed="true" aria-label="Все типы планов" data-quick-tip>Все</button>
+                <button class="segmented-btn" data-plan-kind="expense" type="button" aria-pressed="false" aria-label="Расход" data-quick-tip>${window.App.icons.svg("outflow")}</button>
+                <button class="segmented-btn" data-plan-kind="income" type="button" aria-pressed="false" aria-label="Доход" data-quick-tip>${window.App.icons.svg("inflow")}</button>
+              </div>
             </div>
             <section class="work-payouts hidden" id="plansPayouts" aria-label="Премии и отпускные"></section>
             <div id="plansList" class="plans-list"></div>
@@ -237,13 +237,13 @@
             </div>
             <div class="table-search-row">
               <div class="toolbar section-action-toolbar debt-toolbar">
-                <input id="debtSearchQ" class="table-search-input debt-toolbar-search" type="text" placeholder="Поиск по контрагенту/комментарию" />
-                <div class="segmented debt-toolbar-status" id="debtStatusTabs" role="tablist" aria-label="Статус долгов">
+                <input id="debtSearchQ" class="table-search-input debt-toolbar-search" type="text" placeholder="Поиск долгов" aria-label="Поиск по контрагенту или комментарию" />
+                <div class="segmented choice-grid debt-toolbar-status" id="debtStatusTabs" role="group" aria-label="Статус долгов">
                   <button class="segmented-btn active" data-debt-status="active" type="button">Активные</button>
                   <button class="segmented-btn" data-debt-status="all" type="button">Все</button>
                   <button class="segmented-btn" data-debt-status="closed" type="button">Закрытые</button>
                 </div>
-                <div class="segmented debt-toolbar-sort" id="debtSortTabs" role="tablist" aria-label="Сортировка долгов">
+                <div class="segmented choice-grid debt-toolbar-sort" id="debtSortTabs" role="group" aria-label="Сортировка долгов">
                   <button class="segmented-btn active" data-debt-sort="priority" type="button">Приоритет</button>
                   <button class="segmented-btn" data-debt-sort="amount" type="button">По сумме</button>
                   <button class="segmented-btn" data-debt-sort="name" type="button">По имени</button>
@@ -253,7 +253,9 @@
             </div>
             <div id="debtsSectionKpi" class="analytics-kpi-grid section-kpi-grid debts-section-kpi" aria-label="Итоги долгов"></div>
             <div id="debtsCards" class="debt-cards"></div>
-            <div class="debt-list-maintenance"><button id="deleteAllDebtsBtn" class="btn btn-danger btn-icon" type="button" aria-label="Удалить все долги текущей выборки" title="Удалить все долги текущей выборки">${window.App.icons.svg("trash")}</button></div>
+            <div class="debt-list-maintenance">
+              <button id="deleteAllDebtsBtn" class="btn btn-danger" type="button">${window.App.icons.svg("trash")} Удалить все долги текущей выборки</button>
+            </div>
             <div id="debtsInfiniteSentinel" class="infinite-sentinel" aria-hidden="true"></div>
           </section>
         </section>
@@ -314,12 +316,12 @@
               <summary>История курсов</summary>
               <div class="toolbar fx-chart-period">
                 <div id="analyticsCurrencyTabs" class="segmented" role="tablist" aria-label="Фильтр валютной аналитики"></div>
-                <div id="analyticsCurrencyPeriodTabs" class="segmented" role="tablist" aria-label="Период валютной аналитики">
-                  <button class="segmented-btn" data-analytics-currency-period="7d" type="button">7 дней</button>
-                  <button class="segmented-btn active" data-analytics-currency-period="30d" type="button">30 дней</button>
-                  <button class="segmented-btn" data-analytics-currency-period="90d" type="button">3 месяца</button>
-                  <button class="segmented-btn" data-analytics-currency-period="365d" type="button">12 месяцев</button>
-                  <button class="segmented-btn" data-analytics-currency-period="all_time" type="button">Все время</button>
+                <div id="analyticsCurrencyPeriodTabs" class="segmented choice-grid" role="group" aria-label="Период валютной аналитики">
+                  <button class="segmented-btn" data-analytics-currency-period="7d" type="button" aria-label="7 дней" data-quick-tip><span class="period-full">7 дней</span><span class="period-short">7 дн.</span></button>
+                  <button class="segmented-btn active" data-analytics-currency-period="30d" type="button" aria-label="30 дней" data-quick-tip><span class="period-full">30 дней</span><span class="period-short">30 дн.</span></button>
+                  <button class="segmented-btn" data-analytics-currency-period="90d" type="button" aria-label="3 месяца" data-quick-tip><span class="period-full">3 месяца</span><span class="period-short">3 мес.</span></button>
+                  <button class="segmented-btn" data-analytics-currency-period="365d" type="button" aria-label="12 месяцев" data-quick-tip><span class="period-full">12 месяцев</span><span class="period-short">1 год</span></button>
+                  <button class="segmented-btn" data-analytics-currency-period="all_time" type="button" aria-label="Всё время" data-quick-tip><span class="period-full">Всё время</span><span class="period-short">Всё</span></button>
                 </div>
                 <div id="analyticsCurrencyPeriodPopover" class="app-popover app-popover-floating period-control-popover hidden" role="dialog" aria-label="Быстрый выбор периода валютной аналитики">
                   <div id="analyticsCurrencyPeriodOptions" class="settings-picker-options"></div>
@@ -398,11 +400,11 @@
               <p class="muted-small">По записанным обменам за всё время</p>
               <div id="currencyExchangeResult" aria-live="polite"></div>
             <div class="toolbar analytics-currency-chart-toolbar">
-              <div id="currencyPerformancePeriodTabs" class="segmented" role="tablist" aria-label="Период графика валютного результата">
-                <button class="segmented-btn" data-currency-performance-period="30d" type="button">30 дней</button>
-                <button class="segmented-btn active" data-currency-performance-period="90d" type="button">3 месяца</button>
-                <button class="segmented-btn" data-currency-performance-period="365d" type="button">12 месяцев</button>
-                <button class="segmented-btn" data-currency-performance-period="all_time" type="button">Все время</button>
+              <div id="currencyPerformancePeriodTabs" class="segmented choice-grid" role="group" aria-label="Период графика валютного результата">
+                <button class="segmented-btn" data-currency-performance-period="30d" type="button" aria-label="30 дней" data-quick-tip><span class="period-full">30 дней</span><span class="period-short">30 дн.</span></button>
+                <button class="segmented-btn active" data-currency-performance-period="90d" type="button" aria-label="3 месяца" data-quick-tip><span class="period-full">3 месяца</span><span class="period-short">3 мес.</span></button>
+                <button class="segmented-btn" data-currency-performance-period="365d" type="button" aria-label="12 месяцев" data-quick-tip><span class="period-full">12 месяцев</span><span class="period-short">1 год</span></button>
+                <button class="segmented-btn" data-currency-performance-period="all_time" type="button" aria-label="Всё время" data-quick-tip><span class="period-full">Всё время</span><span class="period-short">Всё</span></button>
               </div>
               <div id="currencyPerformancePeriodPopover" class="app-popover app-popover-floating period-control-popover hidden" role="dialog" aria-label="Быстрый выбор периода графика валют">
                 <div id="currencyPerformancePeriodOptions" class="settings-picker-options"></div>
@@ -417,7 +419,7 @@
         </section>
 
         <section id="itemCatalogSection" class="section-block hidden">
-          <div id="itemCatalogViewTabs" class="segmented item-catalog-view-tabs" role="tablist" aria-label="Разделы каталога">
+          <div id="itemCatalogViewTabs" class="segmented choice-grid item-catalog-view-tabs" role="tablist" aria-label="Разделы каталога">
             <button class="segmented-btn active" data-item-catalog-view="products" type="button">Товары</button>
             <button class="segmented-btn" data-item-catalog-view="changes" type="button">Изменения цен</button>
             <button class="segmented-btn" data-item-catalog-view="purchases" type="button">Покупки</button>
@@ -441,11 +443,11 @@
                 </div>
                 <div class="analytics-switch-group">
                   <span class="muted-small">Метрика</span>
-                  <div id="analyticsCommerceMetricTabs" class="segmented" role="tablist" aria-label="Метрика ценовой аналитики"></div>
+                  <div id="analyticsCommerceMetricTabs" class="segmented choice-grid" role="group" aria-label="Метрика ценовой аналитики"></div>
                 </div>
               </div>
             </div>
-            <div id="analyticsCommerceDiscountTypeTabs" class="segmented analytics-commerce-discount-types hidden" role="tablist" aria-label="Тип скидки">
+            <div id="analyticsCommerceDiscountTypeTabs" class="segmented choice-grid analytics-commerce-discount-types hidden" role="group" aria-label="Тип скидки">
               <button class="segmented-btn active" data-analytics-commerce-discount-type="all" type="button">Все</button>
               <button class="segmented-btn" data-analytics-commerce-discount-type="promo" type="button">Акции</button>
               <button class="segmented-btn" data-analytics-commerce-discount-type="coupon" type="button">Купоны</button>
@@ -492,14 +494,14 @@
                 </div>
                 <div class="analytics-switch-group">
                   <span class="muted-small">Метрика</span>
-                  <div class="segmented" id="analyticsPositionsMetricTabs" role="tablist" aria-label="Метрика позиций">
+                  <div class="segmented choice-grid" id="analyticsPositionsMetricTabs" role="group" aria-label="Метрика позиций">
                     <button class="segmented-btn active" data-analytics-positions-metric="purchases" type="button">Покупки</button>
-                    <button class="segmented-btn" data-analytics-positions-metric="pieces" type="button">Шт. товара</button>
-                    <button class="segmented-btn" data-analytics-positions-metric="packs" type="button">Упаковки</button>
+                    <button class="segmented-btn" data-analytics-positions-metric="amount" type="button">Сумма</button>
                     <button class="segmented-btn" data-analytics-positions-metric="mass_kg" type="button">Вес, кг</button>
                     <button class="segmented-btn" data-analytics-positions-metric="volume_l" type="button">Объём, л</button>
+                    <button class="segmented-btn" data-analytics-positions-metric="pieces" type="button">Шт. товара</button>
+                    <button class="segmented-btn" data-analytics-positions-metric="packs" type="button">Упаковки</button>
                     <button class="segmented-btn" data-analytics-positions-metric="content_pieces" type="button">Шт. внутри</button>
-                    <button class="segmented-btn" data-analytics-positions-metric="amount" type="button">Сумма</button>
                   </div>
                 </div>
               </div>
@@ -608,13 +610,14 @@
               <input id="itemCatalogSearchQ" class="table-search-input" type="search" placeholder="Источник, бренд, товар, штрихкод или артикул" />
               <div class="toolbar section-action-toolbar search-toolbar item-catalog-controls">
                 <label class="item-catalog-brand-filter-field">
+                  ${window.App.icons.svg("search")}
                   <span class="sr-only">Фильтр по бренду</span>
-                  <select id="itemCatalogBrandFilter" aria-label="Фильтр позиций по бренду">
+                  <select id="itemCatalogBrandFilter" aria-haspopup="dialog" data-quick-tip aria-label="Фильтр позиций по бренду">
                     <option value="all">Все бренды</option>
                     <option value="unassigned">Без бренда</option>
                   </select>
                 </label>
-                <div class="segmented" id="itemCatalogSortTabs" role="tablist" aria-label="Сортировка каталога позиций">
+                <div class="segmented choice-grid" id="itemCatalogSortTabs" role="group" aria-label="Сортировка каталога позиций">
                   <button class="segmented-btn active" data-item-sort="usage" type="button">Частота</button>
                   <button class="segmented-btn" data-item-sort="recent" type="button">Недавние</button>
                   <button class="segmented-btn" data-item-sort="name" type="button">Имя</button>
@@ -646,7 +649,7 @@
                     <th>Бренд</th>
                     <th>Позиция</th>
                     <th>Категория</th>
-                    <th>Последняя цена</th>
+                    <th aria-label="Последняя цена">Цена</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -705,7 +708,7 @@
               <div id="settings-general" data-settings-panel="general" class="settings-page">
               <section class="settings-block">
                 <h3>Оформление</h3>
-                <div class="segmented theme-choices" role="group" aria-label="Тема приложения">
+                <div class="segmented choice-grid theme-choices" role="group" aria-label="Тема приложения">
                   <button class="segmented-btn" type="button" data-theme-choice="light">Светлая</button>
                   <button class="segmented-btn" type="button" data-theme-choice="dark">Тёмная</button>
                   <button class="segmented-btn" type="button" data-theme-choice="system">Системная</button>
@@ -898,7 +901,7 @@
                               inputmode="decimal"
                               step="0.0001"
                               min="0"
-                              placeholder="Например 3.5000"
+                              placeholder="3.5000"
                               data-currency-alert="${currency}"
                               data-currency-alert-kind="above"
                             />
@@ -910,7 +913,7 @@
                               inputmode="decimal"
                               step="0.0001"
                               min="0"
-                              placeholder="Например 3.1000"
+                              placeholder="3.1000"
                               data-currency-alert="${currency}"
                               data-currency-alert-kind="below"
                             />
@@ -994,7 +997,7 @@
                 <h3>Управление доступом</h3>
               </div>
             </div>
-            <div class="segmented" id="adminUserStatusTabs" role="tablist" aria-label="Статус пользователей">
+            <div class="segmented choice-grid" id="adminUserStatusTabs" role="group" aria-label="Статус пользователей">
               <button class="segmented-btn active" data-admin-user-status="pending" type="button">Ожидают</button>
               <button class="segmented-btn" data-admin-user-status="approved" type="button">Одобрены</button>
               <button class="segmented-btn" data-admin-user-status="rejected" type="button">Отклонены</button>

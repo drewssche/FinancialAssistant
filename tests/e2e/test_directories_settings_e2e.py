@@ -150,3 +150,51 @@ def test_settings_hidden_validation_and_failed_save_keep_draft(directory_page):
     page.unroute('**/api/v1/preferences')
     with page.expect_response(lambda r: '/api/v1/preferences' in r.url and r.request.method == 'PUT' and r.status == 200):
         page.locator('#saveSettingsBtn').click()
+
+
+@pytest.mark.e2e
+def test_compact_source_search_and_brand_filter(directory_page):
+    page, *_ = directory_page
+    page.evaluate('window.App.getRuntimeModule("navigation").switchSection("item_catalog")')
+    page.click('[data-item-catalog-view="sources"]')
+    expect(page.locator("#itemCatalogBody")).to_contain_text("Prowine")
+    for width in (1440, 1181, 1180, 1024, 960, 901, 768, 390, 320):
+        page.set_viewport_size({"width": width, "height": 844})
+        rows = page.locator("#itemCatalogViewTabs > button").evaluate_all(
+            "buttons => buttons.map(b => b.getBoundingClientRect().top)"
+        )
+        assert len(rows) == 6 and len({rows.count(y) for y in rows}) == 1
+        controls = page.locator(".item-catalog-controls").bounding_box()
+        assert controls["height"] <= (56 if width >= 1024 else 118)
+        assert controls["x"] + controls["width"] <= width
+        if width == 1024:
+            assert page.locator("#itemCatalogBody").bounding_box()["y"] < 430
+    page.locator("#itemCatalogBrandFilter").click()
+    page.locator("#appChoiceDialog").get_by_role("button", name="Без бренда").click()
+    expect(page.locator("#itemCatalogBrandFilter")).to_have_value("unassigned")
+    expect(page.locator("#itemCatalogViewTabs [data-item-catalog-view=sources]")).to_be_visible()
+
+
+@pytest.mark.e2e
+def test_medium_settings_inputs_and_admin_actions_fit(directory_page):
+    page, *_ = directory_page
+    page.set_viewport_size({"width": 960, "height": 844})
+    page.evaluate("document.documentElement.style.setProperty('--ui-scale', 1.15)")
+    page.click('[data-settings-view="alerts"]')
+    pair = page.locator("#settings-alerts .settings-alert-row-fields").first
+    expect(pair).to_be_visible()
+    assert pair.evaluate("""row => {
+        const [a, b] = Array.from(row.querySelectorAll('input'), n => n.getBoundingClientRect());
+        return (a.right < b.left || a.bottom < b.top) && b.right <= row.getBoundingClientRect().right + 1;
+    }""")
+    page.evaluate('window.App.getRuntimeModule("navigation").switchSection("admin")')
+    expect(page.locator("#adminUsersBody")).to_contain_text("pending —")
+    actions = page.locator("#adminUsersBody .admin-row-actions").first
+    for width in (641, 768, 901, 960, 1024):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert actions.evaluate("""row => {
+            const frame = row.closest('.table-wrap').getBoundingClientRect();
+            const buttons = Array.from(row.querySelectorAll('button'), b => b.getBoundingClientRect());
+            return buttons.length === 3 && buttons.every(b => b.width >= 42 && b.right <= frame.right
+                && b.left >= frame.left && b.top === buttons[0].top);
+        }"""), width

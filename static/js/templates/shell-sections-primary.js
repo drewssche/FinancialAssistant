@@ -50,7 +50,7 @@
                 <p id="dashboardPlansPeriodLabel" class="subtitle">Планы за выбранный период</p>
               </div>
               <div class="panel-controls">
-                <div class="segmented" id="dashboardPlansPeriodTabs" role="tablist" aria-label="Период планов на дашборде">
+                <div class="segmented choice-grid" id="dashboardPlansPeriodTabs" role="group" aria-label="Период планов на дашборде">
                   <button class="segmented-btn" data-dashboard-plans-period="week" type="button">7 дней</button>
                   <button class="segmented-btn active" data-dashboard-plans-period="month" type="button">30 дней</button>
                   <button class="segmented-btn" data-dashboard-plans-period="all_time" type="button">Все планы</button>
@@ -84,11 +84,11 @@
                 <p id="dashboardStructurePeriodLabel" class="subtitle">Распределение расходов в выбранном периоде</p>
               </div>
               <div class="toolbar">
-                <div class="segmented" id="dashboardBreakdownLevelTabs" role="tablist" aria-label="Уровень структуры дашборда">
+                <div class="segmented choice-grid" id="dashboardBreakdownLevelTabs" role="group" aria-label="Уровень структуры дашборда">
                   <button class="segmented-btn active" data-dashboard-breakdown-level="category" type="button">Категории</button>
                   <button class="segmented-btn" data-dashboard-breakdown-level="group" type="button">Группы</button>
                 </div>
-                <div class="segmented" id="dashboardCategoryKindTabs" role="tablist" aria-label="Тип структуры дашборда">
+                <div class="segmented choice-grid" id="dashboardCategoryKindTabs" role="group" aria-label="Тип структуры дашборда">
                   <button class="segmented-btn active" data-dashboard-category-kind="expense" type="button">Расход</button>
                   <button class="segmented-btn" data-dashboard-category-kind="income" type="button">Доход</button>
                   <button class="segmented-btn" data-dashboard-category-kind="all" type="button">Все</button>
@@ -128,7 +128,7 @@
 
         <section id="analyticsSection" class="section-block hidden">
           <section class="panel">
-            <div class="segmented" id="analyticsViewTabs" role="tablist" aria-label="Вкладки аналитики">
+            <div class="segmented choice-grid" id="analyticsViewTabs" role="group" aria-label="Вкладки аналитики">
               <button class="segmented-btn" data-analytics-tab="calendar" type="button">Календарь</button>
               <button class="segmented-btn active" data-analytics-tab="structure" type="button">Структура</button>
             </div>
@@ -171,12 +171,12 @@
               </div>
               <div class="toolbar">
                 <button id="analyticsBreakdownShowAllBtn" class="btn btn-secondary btn-icon" type="button" aria-label="Показать все категории" title="Показать все категории">${window.App.icons.svg("eye")}</button>
-                <div class="segmented" id="analyticsBreakdownLevelTabs" role="tablist" aria-label="Уровень структуры">
+                <div class="segmented choice-grid" id="analyticsBreakdownLevelTabs" role="group" aria-label="Уровень структуры">
                   <button class="segmented-btn active" data-analytics-breakdown-level="category" type="button">Категории</button>
                   <button class="segmented-btn" data-analytics-breakdown-level="group" type="button">Группы</button>
                   <button class="segmented-btn" data-analytics-breakdown-level="brand" type="button">Бренды</button>
                 </div>
-                <div class="segmented" id="analyticsCategoryKindTabs" role="tablist" aria-label="Тип категорий">
+                <div class="segmented choice-grid" id="analyticsCategoryKindTabs" role="group" aria-label="Тип категорий">
                   <button class="segmented-btn active" data-analytics-category-kind="expense" type="button">Расход</button>
                   <button class="segmented-btn" data-analytics-category-kind="income" type="button">Доход</button>
                   <button class="segmented-btn" data-analytics-category-kind="all" type="button">Все</button>
@@ -214,7 +214,7 @@
               <div class="toolbar">
                 <div class="analytics-switch-group">
                   <span class="muted-small">Вид сетки</span>
-                  <div class="segmented" id="analyticsCalendarViewTabs" role="tablist" aria-label="Вид календарной сетки">
+                  <div class="segmented choice-grid" id="analyticsCalendarViewTabs" role="group" aria-label="Вид календарной сетки">
                     <button class="segmented-btn active" data-analytics-calendar-view="month" type="button">Месяц</button>
                     <button class="segmented-btn" data-analytics-calendar-view="year" type="button">Год</button>
                     <button class="segmented-btn" data-analytics-calendar-view="all_time" type="button">За всё время</button>

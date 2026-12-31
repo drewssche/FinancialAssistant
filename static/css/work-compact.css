@@ -34,7 +34,7 @@
 #workDayModal .work-day-editor-grid > .field:first-child { grid-column: span 2; }
 #workSection .settings-actions { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 #workSection .work-statistics-toolbar { flex-direction: row; flex-wrap: wrap; gap: 12px; }
-#workSection #workStatisticsKpi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+#workSection #workStatisticsKpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 #workSection #workStatisticsKpi > article { min-height: 0; }
 #workSection #workStatisticsKpi > article > strong { font-size: 17px; }
 #workSection .work-statistics-progress-card { background: none; border: 0; padding: 12px 0; }
@@ -67,7 +67,6 @@
   #workDayModal .work-day-editor-grid { grid-template-columns: 1fr 1fr; }
   #workDayModal .work-day-editor-grid > .field:first-child { grid-column: 1 / -1; }
   #workDayModal .work-day-editor .field input, #workDayModal .work-day-editor .field select { width: 100%; min-width: 0; }
-  #workSection #workStatisticsKpi { grid-template-columns: 1fr 1fr; gap: 14px; }
   #workSection .work-statistics-toolbar .work-month-control strong { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
   #workSection .work-payroll-sidebar { border-top: 1px solid var(--border); padding-top: 18px; }
   #workSection .work-payment-candidate-controls { grid-template-columns: 1fr 1fr; }
@@ -118,4 +117,19 @@ body:has(#workDayModal:not(.hidden)) { overflow: hidden; }
 @media(max-width:640px){
  #workSection .work-contract-card {grid-template-columns:minmax(0,1fr);padding:14px;gap:14px;}
  #workSection .work-contract-side {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
+}
+
+@container workspace (width < 50rem) {
+  #workSection #workStatisticsKpi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@container workspace (width < 29rem) {
+  #workSection .work-month-control { gap: 4px; width: 100%; }
+  #workSection #workMonthTrigger {
+    min-width: 0;
+    padding-inline: 2px;
+    text-transform: none;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: normal;
+  }
 }

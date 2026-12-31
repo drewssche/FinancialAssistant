@@ -2,7 +2,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.test_analytics_mobile_e2e import (
-    static_server_url, page_with_analytics_api_mock, _login_analytics,
+    static_server_url, page_with_analytics_api_mock, _login_analytics, _open_context_report,
 )
 
 
@@ -37,7 +37,7 @@ def test_comparable_metrics_currency_choice_and_legacy_preference(static_server_
     }))
     page.goto(f'{static_server_url}/static/index.html')
     _login_analytics(page)
-    page.evaluate("async () => { await window.App.actions.switchSection('analytics'); window.App.actions.setAnalyticsTab('positions'); await window.App.actions.loadAnalyticsPositions({force: true}); }")
+    _open_context_report(page, "positions")
     page.wait_for_selector('#analyticsPositionsPanel:not(.hidden)')
     expect(page.locator('#analyticsPositionsRankingTitle')).to_have_text('Чаще всего покупали')
     expect(page.locator('#analyticsPositionsSummary')).to_contain_text('Чеков с товарами')

@@ -216,8 +216,8 @@
     if (dashboard) return `<div class="record-icon-actions debt-direct-actions"><button class="btn btn-repay btn-icon" type="button" data-dashboard-repay-debt-id="${debt.id}" aria-label="Погасить долг" title="Погасить долг" ${Number(debt.outstanding_total)<=0?'disabled':''}>${window.App.icons.svg('repay')}</button><button class="btn btn-secondary btn-icon" type="button" data-dashboard-history-debt-id="${debt.id}" aria-label="Движения долга" title="Движения долга">${window.App.icons.svg('history')}</button></div>`;
     const disabled = Number(debt.outstanding_total) <= 0 ? "disabled" : "";
     return `<div class="record-icon-actions debt-direct-actions">
-      <button class="btn btn-repay btn-icon" type="button" data-repay-debt-id="${debt.id}" ${disabled} aria-label="Погашение" title="Погашение">${window.App.icons.svg("repay")}</button>
-      <button class="btn btn-secondary btn-icon" type="button" data-add-debt-issuance-id="${debt.id}" aria-label="Добавить сумму" title="Добавить сумму">${window.App.icons.svg("plus")}</button>
+      <button class="btn btn-repay btn-icon" type="button" data-repay-debt-id="${debt.id}" ${disabled} aria-label="Погасить долг" data-quick-tip>${window.App.icons.svg("repay")}<span>Погасить</span></button>
+      <button class="btn btn-secondary btn-icon" type="button" data-add-debt-issuance-id="${debt.id}" aria-label="Добавить сумму" data-quick-tip>${window.App.icons.svg("plus")}<span>Добавить сумму</span></button>
       <button class="btn btn-secondary btn-icon" type="button" data-history-debt-id="${debt.id}" aria-label="Движения" title="Движения">${window.App.icons.svg("receipt")}</button>
       <button class="btn btn-secondary btn-icon" type="button" data-edit-debt-id="${debt.id}" aria-label="Редактировать" title="Редактировать">${window.App.icons.svg("edit")}</button>
       <button class="btn btn-secondary btn-icon" type="button" data-activity-entity-type="debt" data-activity-entity-id="${debt.id}" aria-label="Заметки и изменения" title="Заметки и изменения">${window.App.icons.svg("history")}</button>

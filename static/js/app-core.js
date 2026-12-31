@@ -146,7 +146,9 @@
     for (const btn of buttons) {
       const selected = btn.getAttribute(dataAttr) === value;
       btn.classList.toggle("active", selected);
-      if (btn.hasAttribute("aria-pressed")) btn.setAttribute("aria-pressed", String(selected));
+      if (btn.hasAttribute("aria-pressed") || container.classList.contains("choice-grid")) {
+        btn.setAttribute("aria-pressed", String(selected));
+      }
     }
   }
 

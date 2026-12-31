@@ -2067,3 +2067,31 @@ def test_income_bucket_is_editable_for_income_categories_only(page_with_analytic
     expect(page.locator("#submitEditCategoryBtn")).to_be_enabled()
     expect(page.locator("#editCategoryModal")).to_be_visible()
     expect(edit).to_have_value("regular")
+
+
+@pytest.mark.e2e
+def test_calendar_navigation_fits_at_sidebar_breakpoints(static_server_url, page_with_analytics_api_mock):
+    page = page_with_analytics_api_mock
+    _open_desktop_app(page, static_server_url)
+    page.evaluate("window.App.getRuntimeModule('navigation').switchSection('analytics')")
+    page.click("[data-analytics-tab=calendar]")
+    for width in (320, 390, 640, 641, 768, 900, 901, 960, 1024, 1180, 1181):
+        page.set_viewport_size({"width": width, "height": 844})
+        for scale in (1, 1.15):
+            page.evaluate("s => document.documentElement.style.setProperty('--ui-scale', s)", scale)
+            bounds = page.locator("#analyticsCalendarPanel").evaluate("""panel => {
+                const frame = panel.getBoundingClientRect();
+                const ids = ['analyticsPrevGridBtn', 'analyticsGridMonthTrigger', 'analyticsNextGridBtn', 'analyticsTodayGridBtn'];
+                const boxes = ids.map(id => document.getElementById(id).getBoundingClientRect());
+                return boxes.map((b, i) => b.width >= 40 && b.left >= frame.left && b.right <= frame.right
+                    && b.right <= innerWidth && Math.abs(b.top - boxes[0].top) < 2
+                    && (!i || b.left > boxes[i-1].right));
+            }""")
+            assert all(bounds), (width, scale, bounds)
+    page.set_viewport_size({"width": 768, "height": 844})
+    page.click("#analyticsNextGridBtn")
+    page.click("#analyticsTodayGridBtn")
+    page.click("[data-analytics-calendar-view=year]")
+    page.wait_for_selector("#analyticsGridYearTrigger")
+    page.click("[data-analytics-calendar-view=all_time]")
+    assert not page.locator("#analyticsTodayGridBtn").is_visible()

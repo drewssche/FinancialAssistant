@@ -1,0 +1,96 @@
+/* The rail and sidebar change the available width independently of the viewport. */
+.main > .topbar {
+  container: section-header / inline-size;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 6px;
+}
+.topbar .topbar-title-block { flex: 1 1 auto; width: auto; }
+.topbar .top-actions { width: auto; margin-left: auto; }
+.topbar .top-actions:not(:has(.cta-row > button:not(.hidden))) { display: none; }
+.topbar .top-actions .cta-row { width: auto; flex-flow: row nowrap; gap: 8px; }
+.topbar :is(#addOperationCta, #scanReceiptCta) {
+  width: auto;
+  min-width: 0;
+  padding-inline: 14px;
+  min-height: 48px;
+}
+@media (max-width: 900px) {
+  .topbar .top-actions { margin-right: 48px; }
+}
+@container section-header (width < 39rem) {
+  .topbar .top-actions:has(#addOperationCta:not(.hidden)) { width: 100%; margin: 0; }
+  .topbar .top-actions .cta-row { width: 100%; }
+  .topbar .cta-row :is(#addOperationCta, #scanReceiptCta) {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 44px;
+    padding-inline: 6px;
+    white-space: normal;
+  }
+}
+
+@container section-header (width < 24rem) {
+  #addOperationCta .cta-object { display: none; }
+  .topbar .cta-row :is(#addOperationCta, #scanReceiptCta) { font-size: 13px; }
+}
+#analyticsViewTabs { --choices: 2; width: 100%; }
+.section-block { container: workspace / inline-size; min-width: 0; }
+
+/* Lay out a whole choice group at once, preserving the reading and keyboard order. */
+#appShell .section-block .choice-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--choices, 3), minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+#appShell .section-block .choice-grid > .segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 7px;
+  white-space: normal;
+  line-height: 1.2;
+}
+:is(#plansTabTabs, #plansStatusTabs, #plansHistoryEventTabs, #workStatisticsPeriodTabs, #adminUserStatusTabs,
+    #currencyPerformancePeriodTabs, #analyticsCommerceDiscountTypeTabs) { --choices: 4; }
+#analyticsCurrencyPeriodTabs { --choices: 5; }
+:is(#workViewTabs, #itemCatalogViewTabs) { --choices: 6; width: 100%; }
+@container workspace (width < 43rem) {
+  #workViewTabs { --choices: 3; }
+}
+@container workspace (width < 38rem) {
+  #itemCatalogViewTabs { --choices: 3; }
+}
+@container workspace (width < 31rem) {
+  :is(#plansTabTabs, #plansStatusTabs, #plansHistoryEventTabs, #workStatisticsPeriodTabs, #adminUserStatusTabs, #analyticsCommerceDiscountTypeTabs) {
+    --choices: 2;
+    width: 100%;
+  }
+}
+@container workspace (width < 21rem) {
+  :is(#workViewTabs, #itemCatalogViewTabs) { --choices: 2; }
+}
+@media (max-width: 640px) {
+  #appShell .section-block .choice-grid > button.segmented-btn { min-height: 44px; padding-inline: 4px; }
+}
+
+:is(#analyticsCurrencyPeriodTabs, #currencyPerformancePeriodTabs) .period-short { display: none; }
+@container workspace (width < 32rem) {
+  :is(#analyticsCurrencyPeriodTabs, #currencyPerformancePeriodTabs) { width: 100%; }
+  :is(#analyticsCurrencyPeriodTabs, #currencyPerformancePeriodTabs) .period-short { display: inline; }
+  :is(#analyticsCurrencyPeriodTabs, #currencyPerformancePeriodTabs) .period-full { display: none; }
+  #appShell :is(#analyticsCurrencyPeriodTabs, #currencyPerformancePeriodTabs) > .segmented-btn { padding-inline: 1px; }
+}
+
+@container workspace (width >= 38rem) {
+  #itemCatalogSection #itemCatalogViewTabs { grid-template-columns: 1fr 1.5fr 1fr 1fr 1.5fr 1fr; }
+}
+@container workspace (width >= 31rem) {
+  #plansSection #plansTabTabs { grid-template-columns: 1.4fr .9fr 1fr .8fr; }
+}

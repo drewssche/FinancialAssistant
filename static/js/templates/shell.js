@@ -83,8 +83,8 @@
           </div>
           <div class="top-actions">
             <div class="cta-row">
-              <button id="addOperationCta" class="btn btn-cta" type="button">${window.App.icons.svg("plus")}<span>Добавить операцию</span></button>
-              <button id="scanReceiptCta" class="btn btn-secondary" type="button">${window.App.icons.svg("receipt")}<span>Сканировать чек</span></button>
+              <button id="addOperationCta" class="btn btn-cta" aria-label="Добавить операцию" data-quick-tip type="button">${window.App.icons.svg("plus")}<span>Добавить<span class="cta-object"> операцию</span></span></button>
+              <button id="scanReceiptCta" class="btn btn-secondary" data-quick-tip type="button">${window.App.icons.svg("receipt")}<span>Сканировать чек</span></button>
               <button id="addPlanCta" class="btn btn-cta hidden btn-icon" type="button" aria-label="Создать план" title="Создать план">${window.App.icons.svg("plus")}</button>
               <button id="addDebtCta" class="btn btn-cta hidden btn-icon" type="button" aria-label="Новый долг" title="Новый долг">${window.App.icons.svg("plus")}</button>
               <button id="addCategoryCta" class="btn btn-cta hidden" type="button">+ Создать категорию</button>

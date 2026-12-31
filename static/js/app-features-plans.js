@@ -253,6 +253,8 @@
       if (token !== forecastGeneration || owner !== state.token) return;
       if (data.income_total == null) { host.textContent = "Нет данных прогноза"; return; }
       host.innerHTML = core.renderPlansForecastKpi(data);
+      host.classList.toggle("long-totals",
+        Array.from(host.querySelectorAll("strong")).some((amount) => amount.textContent.length > 9));
     } catch (error) {
       if (token === forecastGeneration && owner === state.token) host.textContent = "Не удалось загрузить прогноз";
     }

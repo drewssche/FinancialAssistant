@@ -110,3 +110,64 @@
 #settingsSection .report-email-controls p, #settingsSection .report-telegram-help { font-size:12px; overflow-wrap:anywhere; }
 #settingsSection #reportEmailVerification:not(.hidden) { display:grid; gap:10px; }
 #settingsSection .report-telegram-help a { color:var(--text); text-underline-offset:3px; }
+
+#categoriesSection .categories-search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+#categoriesSection #categorySearchQ { width: 100%; min-width: 0; max-width: none; }
+#categoriesSection .category-group-controls { width: auto; flex-wrap: nowrap; }
+:is(#categoriesKpiGrid, #itemCatalogSection .catalog-compact-kpis):has(> :nth-child(4)):not(:has(> :nth-child(5))) {
+  display: grid;
+  grid-template-columns: repeat(var(--kpi-columns, 4), minmax(0, 1fr));
+  gap: 8px;
+}
+@container workspace (width < 41rem) {
+  #categoriesKpiGrid, #itemCatalogSection .catalog-compact-kpis { --kpi-columns: 2; }
+}
+#settings-alerts .settings-alert-row { container: alert / inline-size; min-width: 0; }
+#settings-alerts .settings-alert-row-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#settings-alerts .settings-alert-row-fields :is(.field, input) { width: 100%; max-width: 100%; min-width: 0; }
+@container alert (width < 17rem) {
+  #settings-alerts .settings-alert-row-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  #settingsSection .settings-navigation { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  #settingsSection .settings-navigation > button { grid-column: span 3; }
+  #settingsSection .settings-navigation > button:nth-child(n+5) { grid-column: span 4; }
+}
+@container workspace (width < 38rem) {
+  #settingsSection .settings-workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #settingsSection .settings-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #settingsSection .settings-navigation > button.segmented-btn { grid-column: auto; padding: 6px 3px; text-align: center; }
+  #settingsSection .settings-navigation > button:last-child { grid-column: 1 / -1; }
+}
+
+/* Keep moderation actions visible between the mobile layout and the full table. */
+@media (min-width: 641px) {
+  @container workspace (width < 55rem) {
+    #adminSection .admin-users-table,
+    #adminSection .admin-users-table tbody { display: block; width: 100%; min-width: 0; }
+    #adminSection .admin-users-table thead { display: none; }
+    #adminSection .admin-users-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding-block: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    #adminSection .admin-users-table td {
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    #adminSection .admin-users-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 4px;
+      font-size: .8rem;
+      color: var(--muted);
+    }
+    #adminSection .admin-users-table td.mobile-actions-cell { grid-column: 1 / -1; width: auto; }
+    #adminSection .admin-users-table td.mobile-actions-cell::before { display: none; }
+    #adminSection .admin-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+  }
+}

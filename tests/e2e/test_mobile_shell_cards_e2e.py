@@ -386,8 +386,13 @@ def test_mobile_card_kebab_stays_top_right_and_menu_escapes_card(static_server_u
             page.locator("#mobileNavToggleBtn").evaluate("node => node.click()")
             page.locator("button[data-section='item_catalog']").click()
             page.locator('[data-item-catalog-view="sources"]').click()
-            item_card = page.locator(".item-catalog-mobile-group-card").first
-            item_trigger = page.locator(".item-catalog-mobile-group-card .mobile-card-kebab-trigger").first
+            source_actions = page.locator(".item-catalog-mobile-group-card").first.locator(".catalog-directory-actions button")
+            expect(source_actions).to_have_count(3)
+            for action in source_actions.all():
+                expect(action).to_be_visible()
+                assert action.get_attribute("aria-label")
+            item_card = page.locator(".item-catalog-mobile-item-card").first
+            item_trigger = page.locator(".item-catalog-mobile-item-card .mobile-card-kebab-trigger").first
             item_trigger.wait_for(state="visible")
             item_card_box = item_card.bounding_box()
             item_trigger_box = item_trigger.bounding_box()
@@ -401,11 +406,11 @@ def test_mobile_card_kebab_stays_top_right_and_menu_escapes_card(static_server_u
             assert item_card_box is not None and item_menu_box is not None
             assert item_menu_box["y"] >= 0
             assert item_menu_box["y"] + item_menu_box["height"] <= page.viewport_size["height"]
-            assert page.locator(".item-catalog-mobile-group-row").first.evaluate("node => getComputedStyle(node).overflow") == "visible"
-            assert page.locator(".item-catalog-mobile-group-cell").first.evaluate("node => getComputedStyle(node).overflow") == "visible"
+            assert page.locator(".item-catalog-mobile-item-row").first.evaluate("node => getComputedStyle(node).overflow") == "visible"
+            assert page.locator(".item-catalog-mobile-item-cell").first.evaluate("node => getComputedStyle(node).overflow") == "visible"
             page.locator("#itemCatalogViewTabs").click(position={"x": 2, "y": 2})
             page.wait_for_timeout(100)
-            assert "mobile-card-menu-open" not in (page.locator(".item-catalog-mobile-group-card").first.get_attribute("class") or "")
+            assert "mobile-card-menu-open" not in (page.locator(".item-catalog-mobile-item-card").first.get_attribute("class") or "")
 
             page.locator("#mobileNavToggleBtn").evaluate("node => node.click()")
             page.locator("button[data-section='debts']").click()

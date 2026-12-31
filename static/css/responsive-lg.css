@@ -1,19 +1,13 @@
 @media (max-width: 1180px) {
-  .topbar,
   .row.between,
   .toolbar,
-  .table-search-row,
-  .cta-row {
+  .table-search-row {
     flex-direction: column;
     align-items: stretch;
   }
 
   .topbar-title-block {
     align-items: center;
-  }
-
-  .top-actions {
-    justify-items: stretch;
   }
 
   .panel-controls {

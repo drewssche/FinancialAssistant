@@ -529,7 +529,7 @@
       window.App.icons.apply(el.addItemTemplateCta, "plus", activeView === "products" ? "Добавить товар" : "Создать позицию");
       el.addItemTemplateCta.classList.toggle("hidden", ["brands", "changes", "purchases", "discounts"].includes(activeView));
     }
-    window.App.icons.apply(el.addItemSourceCta, "plus", "Создать источник");
+    window.App.icons.apply(el.addItemSourceCta, "storePlus", "Создать источник");
     if (el.addItemSourceCta) {
       el.addItemSourceCta.classList.toggle("hidden", activeView !== "sources");
     }

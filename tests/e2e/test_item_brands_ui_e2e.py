@@ -111,6 +111,7 @@ def test_brand_catalog_assignment_detail_and_analytics_drilldown(static_server_u
     templates = [
         {
             "id": 1,
+            "source_id": 1,
             "shop_name": "Green",
             "name": "Крабовые палочки",
             "brand_id": 1,
@@ -124,6 +125,7 @@ def test_brand_catalog_assignment_detail_and_analytics_drilldown(static_server_u
         },
         {
             "id": 2,
+            "source_id": 1,
             "shop_name": "Green",
             "name": "Минеральная вода",
             "brand_id": None,
@@ -137,6 +139,7 @@ def test_brand_catalog_assignment_detail_and_analytics_drilldown(static_server_u
         },
         {
             "id": 3,
+            "source_id": 1,
             "shop_name": "Green",
             "name": "Legacy item",
             "brand_id": 99,
@@ -188,6 +191,10 @@ def test_brand_catalog_assignment_detail_and_analytics_drilldown(static_server_u
                     "last_purchase_date": "2026-08-24",
                 },
             )
+        if path == "/api/v1/operations/item-sources" and method == "GET":
+            return _json_response(route, {
+                "items": [{"id": 1, "name": "Green", "is_archived": False}], "total": 1, "page": 1, "page_size": 500,
+            })
         if path == "/api/v1/operations/item-templates" and method == "GET":
             brand_id = int(query.get("brand_id", [0])[0] or 0)
             items = [item for item in templates if not brand_id or int(item.get("brand_id") or 0) == brand_id]

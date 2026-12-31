@@ -1923,3 +1923,36 @@ def test_plan_tags_mobile_desktop(static_server_url, page_with_plans_api_mock, w
     box = dialog.bounding_box()
     assert 0 <= box["x"] and box["x"] + box["width"] <= width + 1
     dialog.get_by_role("button", name="Закрыть сводку", exact=True).click()
+
+
+@pytest.mark.e2e
+def test_plan_direction_beside_search_and_keyboard_hints(static_server_url, page_with_plans_api_mock):
+    page, _ = page_with_plans_api_mock
+    _login_and_open_plans(page, static_server_url)
+    page.set_viewport_size({"width": 390, "height": 844})
+    expense = page.locator('#plansKindTabs [data-plan-kind="expense"]')
+    income = page.locator('#plansKindTabs [data-plan-kind="income"]')
+    hint = page.locator(".quick-tip.is-visible")
+    expense.hover()
+    sync_api.expect(hint).to_have_text("Расход", timeout=500)
+    expense.locator("svg").click()
+    sync_api.expect(expense).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Tab")
+    sync_api.expect(income).to_be_focused()
+    sync_api.expect(hint).to_have_text("Доход")
+    page.keyboard.press("Space")
+    sync_api.expect(income).to_have_attribute("aria-pressed", "true")
+    sync_api.expect(expense).to_have_attribute("aria-pressed", "false")
+    for width in (320, 390, 641, 901, 1024, 1440):
+        page.set_viewport_size({"width": width, "height": 844})
+        search = page.locator("#plansSearchQ").bounding_box()
+        group = page.locator("#plansKindTabs").bounding_box()
+        assert abs(search["y"] - group["y"]) < 2
+        assert search["x"] + search["width"] < group["x"]
+        assert group["x"] + group["width"] <= width
+        for selector in ("#plansTabTabs", "#plansStatusTabs"):
+            rows = page.locator(selector + " > button").evaluate_all(
+                "buttons => buttons.map(b => b.getBoundingClientRect().top)"
+            )
+            assert len(rows) == 4
+            assert rows[0] == rows[1] and rows[2] == rows[3]
