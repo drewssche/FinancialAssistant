@@ -2048,19 +2048,19 @@ def test_income_bucket_is_editable_for_income_categories_only(page_with_analytic
     page.route("**/api/v1/categories/910", lambda r: r.fulfill(json={"id": 910, **r.request.post_data_json}))
     page.evaluate("() => window.App.getRuntimeModule('category-actions').openCreateCategoryModal()")
     field = page.locator("#categoryIncomeBucket")
-    expect(field).to_be_hidden()
+    expect(page.locator('[data-choice-for="categoryIncomeBucket"]')).to_be_hidden()
     page.locator("[data-cat-create-kind=income]").click()
     expect(field).to_have_value("")
-    field.select_option("additional")
+    page.locator('[data-choice-for="categoryIncomeBucket"] [data-choice="additional"]').click()
     page.locator("[data-cat-create-kind=expense]").click()
-    expect(field).to_be_hidden()
+    expect(page.locator('[data-choice-for="categoryIncomeBucket"]')).to_be_hidden()
     page.locator("#closeCreateCategoryModalBtn").click()
     page.evaluate("""() => window.App.getRuntimeModule('category-actions').openEditCategoryModal({
         id:910, name:'Авторские', kind:'income', income_bucket:'additional'
     })""")
     edit = page.locator("#editCategoryIncomeBucket")
     expect(edit).to_have_value("additional")
-    edit.select_option("regular")
+    page.locator('[data-choice-for="editCategoryIncomeBucket"] [data-choice="regular"]').click()
     with page.expect_request("**/api/v1/categories/910", timeout=5000) as request:
         page.locator("#submitEditCategoryBtn").click()
     assert request.value.post_data_json["income_bucket"] == "regular"

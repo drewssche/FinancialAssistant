@@ -18,7 +18,7 @@ def test_website_history_separates_packages_and_receipt_total(static_server_url,
     p.route('**/catalog-watches/401/offers/501/history*', lambda r: r.fulfill(json={'items': rows, 'next_cursor': None}))
     setup(p, static_server_url, width)
     p.locator('[data-product-tab=prices]').click()
-    p.locator('#catalogProductPriceMode').select_option('website')
+    p.locator('[data-choice-for="catalogProductPriceMode"] [data-choice="website"]').click()
     expect(p.locator('.product-price-chart')).to_be_visible()
     expect(p.locator('.product-price-summary')).to_contain_text('повышений: 1 · снижений: 1')
     expect(p.locator('#catalogProductPricesList [data-product-purchase-id]')).to_have_count(0)

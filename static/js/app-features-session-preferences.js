@@ -55,16 +55,6 @@
       select: () => el.currencySelect,
       button: () => el.currencyPickerBtn,
     },
-    currency_position: {
-      title: "Позиция символа",
-      select: () => el.currencyPositionSelect,
-      button: () => el.currencyPositionPickerBtn,
-    },
-    dashboard_operations_limit: {
-      title: "Строк планов на дашборде",
-      select: () => el.dashboardOperationsLimitSelect,
-      button: () => el.dashboardOperationsLimitPickerBtn,
-    },
   };
 
   function normalizeStructureHidden(raw) {
@@ -326,6 +316,8 @@
   }
 
   function syncSettingsPickerButtons() {
+    window.App.fixedChoices.sync(el.currencyPositionSelect);
+    window.App.fixedChoices.sync(el.dashboardOperationsLimitSelect);
     for (const config of Object.values(SETTINGS_PICKER_CONFIGS)) {
       const selectNode = config.select();
       const buttonNode = config.button();

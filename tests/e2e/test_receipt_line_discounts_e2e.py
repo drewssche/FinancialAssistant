@@ -32,7 +32,7 @@ def test_weighted_line_discount_modes_and_edit_roundtrip(static_server_url, page
     row.locator('[data-receipt-discount-type="coupon"]').click()
     expect(row.locator('[data-receipt-discount-type="coupon"]')).to_have_attribute('aria-pressed', 'true')
     row.locator('[data-receipt-field="regular_unit_price"]').fill('15.64')
-    row.locator('[data-receipt-field="discount_mode"]').select_option('amount')
+    row.locator('[data-choice-for="discount_mode"] [data-choice="amount"]').click()
     row.locator('[data-receipt-field="discount_value"]').fill('0.13')
     expect(row.locator('.receipt-line-total strong')).to_contain_text('3,65')
     expect(row.locator('[data-receipt-field="unit_price"]')).to_have_attribute('readonly', '')
@@ -43,18 +43,18 @@ def test_weighted_line_discount_modes_and_edit_roundtrip(static_server_url, page
     assert abs(Decimal(payload['unit_price']) - Decimal('3.65') / Decimal('0.242')) < Decimal('0.000001')
     # FX settlement and preview must use the exact line total as well.
     expect(page.locator('#createPreviewBody')).to_contain_text('3,65')
-    row.locator('[data-receipt-field="discount_mode"]').select_option('percent')
+    row.locator('[data-choice-for="discount_mode"] [data-choice="percent"]').click()
     row.locator('[data-receipt-field="discount_value"]').fill('10')
     expect(row.locator('.receipt-line-total strong')).to_contain_text('3,40')
     row.locator('[data-receipt-field="quantity"]').fill('0.484')
     expect(row.locator('.receipt-line-total strong')).to_contain_text('6,81')
-    row.locator('[data-receipt-field="discount_mode"]').select_option('final')
+    row.locator('[data-choice-for="discount_mode"] [data-choice="final"]').click()
     row.locator('[data-receipt-field="discount_value"]').fill('3.65')
     row.locator('[data-receipt-field="quantity"]').fill('0.242')
     expect(row.locator('.receipt-line-total strong')).to_contain_text('3,65')
     expect(row.locator('.receipt-pricing-explanation')).to_contain_text('Итог фиксирован.')
     payload = page.evaluate("window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()[0]")
-    for control in row.locator('.receipt-discount-calculation input, .receipt-discount-calculation select').all():
+    for control in row.locator('.receipt-discount-calculation input, .receipt-discount-calculation [data-choice]').all():
         box = control.bounding_box()
         assert box['x'] >= 0
         assert box['x'] + box['width'] <= width
@@ -84,7 +84,7 @@ def test_weighted_line_discount_modes_and_edit_roundtrip(static_server_url, page
     expect(saved.locator('.receipt-pricing-explanation')).to_contain_text('неизвестна')
     expect(saved.locator('.receipt-line-total strong')).to_contain_text('3,65')
     # Invalid discount stays visible/in payload, never silently drops the receipt line.
-    saved.locator('[data-receipt-field="discount_mode"]').select_option('amount')
+    saved.locator('[data-choice-for="discount_mode"] [data-choice="amount"]').click()
     expect(saved.locator('.receipt-pricing-explanation')).to_contain_text('Укажите цену')
     assert len(page.evaluate("window.App.getRuntimeModule('operation-modal').getEditReceiptPayload()")) == 1
     tiny = page.evaluate("""() => window.App.getRuntimeModule('operation-modal').createReceiptDraft({

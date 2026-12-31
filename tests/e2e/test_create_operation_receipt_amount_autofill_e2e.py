@@ -303,7 +303,7 @@ def test_create_operation_receipt_discount_math_and_type_payload(static_server_u
             unit_price = first_row.locator('[data-receipt-field="unit_price"]')
             unit_price.fill("129.90-15")
             first_row.locator('button[data-receipt-discount-toggle]').click()
-            first_row.locator('[data-receipt-field="discount_mode"]').select_option("")
+            first_row.locator('[data-choice-for="discount_mode"] [data-choice=""]').click()
             first_row.locator('button[data-receipt-discount-type="coupon"]').click()
             regular_price = first_row.locator('[data-receipt-field="regular_unit_price"]')
             regular_price.fill("129.90+0")

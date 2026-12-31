@@ -312,9 +312,6 @@
         if (!btn) {
           return;
         }
-        if (state.operationSortPreset === btn.dataset.opSort) {
-          return;
-        }
         core.runAction({
           errorPrefix: "Ошибка применения сортировки",
           action: () => actions.setOperationsSortPreset(btn.dataset.opSort),

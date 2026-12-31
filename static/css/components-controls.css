@@ -277,6 +277,47 @@ textarea {
   font-weight: 600;
 }
 
+/* Explicitly limited to fixed choices. Native values still participate in FormData. */
+select[data-choices][hidden] { display: none !important; }
+.choice-strip { min-width: 0; width: 100%; container: choices / inline-size; }
+.choice-strip > .segmented {
+  width: 100%;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+}
+.choice-strip > .segmented > .segmented-btn {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 4px;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  font-size: .8125rem;
+}
+.choice-strip button:disabled { opacity: .48; cursor: default; }
+@container choices (width < 300px) {
+  .choice-strip > .segmented.text-labels:has(:nth-child(4)),
+  .choice-strip > .segmented.wide-labels:has(:nth-child(3)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .choice-strip > .segmented.wide-labels > :last-child:nth-child(3) { grid-column: 1 / -1; }
+}
+@container choices (width < 210px) {
+  .choice-strip > .segmented.wide-labels { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .choice-strip > .segmented > .segmented-btn { min-height: 44px; }
+}
+.receipt-entity-tooltip.quick-tip { font-size: 12px; font-weight: 500; transition-duration: 90ms, 100ms, 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .receipt-entity-tooltip.quick-tip { transition: none; transform: none; }
+}
+
 .segmented.theme-choices {
   flex-wrap: wrap;
   max-width: 100%;

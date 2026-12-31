@@ -91,6 +91,7 @@
     }
 
     function syncPlanRecurrenceUi() {
+      window.App.fixedChoices.sync(el.planRecurrenceFrequency);
       const enabled = (el.planScheduleMode?.value || "oneoff") === "recurring";
       el.planRecurrenceFields?.classList.toggle("hidden", !enabled);
       const frequency = el.planRecurrenceFrequency?.value || "monthly";

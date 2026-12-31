@@ -138,7 +138,7 @@ def test_outdated_preview_cannot_overwrite_latest_schedule_or_new_form(static_se
         ? new Promise(resolve => window.resumePreviews.push(resolve)) : original(url, options);
     }""")
     page.click('[data-plan-schedule-mode="recurring"]')
-    page.locator("#planRecurrenceFrequency").select_option("yearly")
+    page.locator('[data-choice-for="planRecurrenceFrequency"] [data-choice="yearly"]').click()
     page.wait_for_function("window.resumePreviews.length === 2")
     page.evaluate("window.resumePreviews[1]({scheduled_date: '2027-08-28'})")
     expect(page.locator("#planResumeDate")).to_have_value("2027-08-28")

@@ -155,7 +155,7 @@
     el.currencyFilterTabs.innerHTML = tabs.map((item) => {
       const isActive = state.currencyFilter === item;
       const label = item === "all" ? "Все" : item;
-      return `<button class="segmented-btn ${isActive ? "active" : ""}" data-currency-filter="${item}" type="button">${label}</button>`;
+      return `<button class="segmented-btn ${isActive ? "active" : ""}" data-currency-filter="${item}" aria-pressed="${isActive}" type="button">${label}</button>`;
     }).join("");
   }
 
@@ -302,6 +302,7 @@
     ++quotesRequest;
     syncFilterTabs();
     document.getElementById("currencyTradesPeriod").value = state.currencyTradesPeriod;
+    window.App.fixedChoices.sync(document.getElementById("currencyTradesPeriod"));
     const trades = loadCurrencyTradesPage(1, { reset: true }).then(bindCurrencyTradesInfiniteScroll);
     await Promise.all([trades, loadExchangeResult()]);
   }

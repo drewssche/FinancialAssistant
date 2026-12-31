@@ -15,7 +15,7 @@
   dialog.id='receiptScanDialog';dialog.className='receipt-scan-dialog';dialog.setAttribute('aria-labelledby','receiptScanTitle');
   const iconButton=(id,icon,label)=>`<button id="${id}" type="button" class="btn btn-secondary btn-icon" aria-label="${label}" title="${label}">${icons.svg(icon)}</button>`;
   dialog.innerHTML=`<header>${iconButton('scanBack','back','Изменить фото и распознать заново')}<h3 id="receiptScanTitle" tabindex="-1">Сканировать чек</h3>${iconButton('scanClose','close','Закрыть сканирование')}</header>
-    <label class="field scan-engine-choice"><span>Распознавание</span><select id="scanEngine"><option value="local">Tesseract · на устройстве</option><option value="rapid" disabled>RapidOCR · на сервере</option></select></label>
+    <div class="field scan-engine-choice"><span>Распознавание</span><select id="scanEngine" data-choices="Распознавание"><option value="local">Tesseract · на устройстве</option><option value="rapid" disabled>RapidOCR · на сервере</option></select></div>
     <p class="muted-small" id="scanPrivacy">Фото обрабатывается на устройстве.</p>
     <button type="button" id="scanDropzone" class="scan-dropzone">${icons.svg('upload')}<strong>Выберите или перетащите фото чека</strong><span>Или вставьте из буфера: <kbd>Ctrl+V</kbd> / <kbd>⌘V</kbd></span><small>JPG, PNG, WebP · до 20 МБ</small></button>
     <div class="scan-toolbar" id="scanPhotoTools">${iconButton('scanUpload','upload','Загрузить фото чека')}${iconButton('scanRotate','refresh','Повернуть фото')}${iconButton('scanReset','expand','Сбросить углы')}<input id="scanFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><span id="scanStep" class="muted-small">Загрузите фото или вставьте Ctrl+V / ⌘V · до 20 МБ</span></div>
@@ -38,7 +38,7 @@
         </div>
         <label class="field"><span>Магазин</span><input id="scanShop" maxlength="160" placeholder="Выбрать или ввести магазин" autocomplete="off" required></label>
       </div>
-      <label class="field"><span>Итого по чеку</span><input id="scanTotal" inputmode="decimal" aria-describedby="scanMathHint" required></label><label class="field"><span>Валюта</span><select id="scanCurrency"><option>BYN</option><option>RUB</option><option>USD</option><option>EUR</option></select></label></div>
+      <label class="field"><span>Итого по чеку</span><input id="scanTotal" inputmode="decimal" aria-describedby="scanMathHint" required></label><div class="field"><span>Валюта</span><select id="scanCurrency" data-choices="Валюта чека"><option>BYN</option><option>RUB</option><option>USD</option><option>EUR</option></select></div></div>
     <section id="scanDiscountReview" aria-label="Сверка скидок" hidden>
       <dl class="scan-discount-totals">
         <div><dt>До скидок</dt><dd id="scanGrossSum"></dd></div>
@@ -63,6 +63,7 @@
     <dialog id="scanPhotoDialog" class="choice-dialog" aria-labelledby="scanPhotoTitle"><header><h3 id="scanPhotoTitle">Фото чека</h3>${iconButton('scanPhotoClose','close','Вернуться к позициям')}</header></dialog>
     <dialog id="scanTextDialog" class="choice-dialog task-dialog"><header><h3>Распознанный текст</h3>${iconButton('scanTextClose','close','Закрыть текст')}</header><div class="segmented" id="scanTextModes"><button type="button" class="segmented-btn active" data-text-mode="edited">Уточнённый</button><button type="button" class="segmented-btn" data-text-mode="original">Исходный</button></div><textarea id="scanText" rows="15" maxlength="80000" aria-label="Распознанный текст"></textarea><button id="scanReparse" class="btn btn-primary btn-icon" type="button" aria-label="Разобрать исправленный текст" title="Разобрать исправленный текст">${icons.svg("refresh")}</button></dialog>`;
   document.body.append(dialog);
+  dialog.querySelectorAll("select[data-choices]").forEach(window.App.fixedChoices.sync);
   const scrollNav = node('scanScrollNav');
   const scrollTopButton = node('scanScrollTop');
   const scrollBottomButton = node('scanScrollBottom');
@@ -99,6 +100,7 @@
     option.textContent=available?'RapidOCR · на сервере':'RapidOCR · недоступен';
     if(!available)node('scanEngine').value='local';
     else if(!engineChosen)node('scanEngine').value='rapid';
+    window.App.fixedChoices.sync(node('scanEngine'));
     updatePrivacy();
   }
   let source=null, points=[], draft=null, job=null, generation=0, transferred=false, originalText='', busy=false, pendingPaste=null;
@@ -143,6 +145,7 @@
     setBusy(false);
   }
   function renderDraft(){
+    window.App.fixedChoices.sync(node('scanCurrency'));
     dialog.dataset.stage='review';node('scanReview').hidden=false;
     node('scanDate').value=draft.date||'';node('scanShop').value=draft.shop||'';node('scanTotal').value=decimal(draft.total);
     payment.reset(draft.receipt_adjustments, draft.review_payment);
@@ -214,6 +217,7 @@
   function setBusy(value){
     busy=value;
     for(const id of ['scanRun','scanUpload','scanRotate','scanReset','scanEngine'])node(id).disabled=value || (!['scanUpload','scanEngine'].includes(id)&&!source);
+    window.App.fixedChoices.sync(node('scanEngine'));
     node('scanCancel').hidden=!value;
     for(const id of ['scanBack','scanAddRow','scanShowText','scanConfirmed'])node(id).disabled=value;
     node('scanRetry').hidden=value||!source;
@@ -459,7 +463,7 @@
     node('scanRows').replaceChildren();
     draft.rows.forEach((row,index)=>{
       const el=document.createElement('details');el.className='scan-row';
-      el.innerHTML=`<div class="scan-name"><label class="field"><span>Товар ${index+1}</span><input data-scan-field="name" maxlength="160" placeholder="Найти или ввести товар" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="scanCatalog${index}" required></label><div id="scanCatalog${index}" class="scan-catalog-list receipt-name-picker app-popover hidden" role="listbox" hidden></div></div><div class="scan-row-actions">${iconButton('', 'trash', 'Удалить позицию '+(index+1))}</div><div class="scan-match"></div><div class="scan-codes-host"></div><div class="field scan-category"><span>Категория</span><select data-scan-category aria-label="Категория позиции"></select></div><label class="field scan-brand"><span>Бренд</span><select data-scan-brand aria-label="Бренд товара"></select></label><div class="scan-sale-units" role="group" aria-label="Единица цены и количества"></div><div class="scan-catalog-reference" role="status" hidden></div><div class="scan-row-numbers">${[['price','Цена за ед.'],['quantity','Кол-во'],['discount','Скидка на всю позицию'],['total','Оплачено']].map(([field,label])=>`<label class="field"><span>${label}</span><input data-scan-field="${field}" inputmode="decimal" aria-describedby="scanMathHint" required></label>`).join('')}</div><p class="scan-row-calculation muted-small" hidden></p><p class="scan-row-error scan-error" id="scanRowError${index}" role="status" hidden></p><label class="field scan-discount-type"><span>Тип скидки</span><select data-scan-field="discount_type"><option value="promo">Акция</option><option value="loyalty_points">Баллы</option><option value="coupon">Купон</option></select></label>`;
+      el.innerHTML=`<div class="scan-name"><label class="field"><span>Товар ${index+1}</span><input data-scan-field="name" maxlength="160" placeholder="Найти или ввести товар" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="scanCatalog${index}" required></label><div id="scanCatalog${index}" class="scan-catalog-list receipt-name-picker app-popover hidden" role="listbox" hidden></div></div><div class="scan-row-actions">${iconButton('', 'trash', 'Удалить позицию '+(index+1))}</div><div class="scan-match"></div><div class="scan-codes-host"></div><div class="field scan-category"><span>Категория</span><select data-scan-category aria-label="Категория позиции"></select></div><label class="field scan-brand"><span>Бренд</span><select data-scan-brand aria-label="Бренд товара"></select></label><div class="scan-sale-units" role="group" aria-label="Единица цены и количества"></div><div class="scan-catalog-reference" role="status" hidden></div><div class="scan-row-numbers">${[['price','Цена за ед.'],['quantity','Кол-во'],['discount','Скидка на всю позицию'],['total','Оплачено']].map(([field,label])=>`<label class="field"><span>${label}</span><input data-scan-field="${field}" inputmode="decimal" aria-describedby="scanMathHint" required></label>`).join('')}</div><p class="scan-row-calculation muted-small" hidden></p><p class="scan-row-error scan-error" id="scanRowError${index}" role="status" hidden></p><div class="field scan-discount-type"><span>Тип скидки</span><select data-scan-field="discount_type" data-choices="Тип скидки"><option value="promo">Акция</option><option value="loyalty_points">Баллы</option><option value="coupon">Купон</option></select></div>`;
       const fields = document.createElement('div');
       fields.className = 'scan-row-fields';
       fields.append(...el.children);
@@ -642,6 +646,7 @@
       el.addEventListener('focusout',()=>setTimeout(()=>{if(!el.querySelector('.scan-name').contains(document.activeElement)){setCatalogOpen(list,false);}},0));
       for(const field of ['price','quantity','discount','total']){const input=el.querySelector(`[data-scan-field=${field}]`);input.value=field==='quantity'?row.quantity??'':decimal(row[field]);input.placeholder='Не распознано';}
       el.querySelector('[data-scan-field=discount_type]').value=row.discount_type||'promo';el.querySelector('.scan-discount-type').hidden=!row.discount;
+      window.App.fixedChoices.sync(el.querySelector('[data-scan-field=discount_type]'));
       el.addEventListener('input',e=>{
         const field=e.target.dataset.scanField;if(!field)return;
         const previousQuantity=row.quantity;

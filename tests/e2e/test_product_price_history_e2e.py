@@ -36,7 +36,7 @@ def test_price_graph_filters_receipt_link_and_draft(static_server_url, page_with
     page.locator('[data-product-tab="prices"]').click()
     expect(page.locator('#catalogProductPriceMode')).to_have_value('purchases')
     expect(page.locator('.product-price-summary')).to_contain_text('0%')
-    expect(page.locator('.product-price-events')).to_contain_text('+33,33%')
+    expect(page.locator('.product-price-events')).to_contain_text('+33,3%')
     expect(page.locator('.product-price-events')).to_contain_text('-25%')
     expect(page.locator('.product-price-chart circle')).to_have_count(3)
     for selector in ['.product-price-chart', '#catalogProductHistoryControls', '.product-price-events']:
@@ -51,7 +51,7 @@ def test_price_graph_filters_receipt_link_and_draft(static_server_url, page_with
     }""")
     chart.focus();chart.press('ArrowRight')
     tip=page.locator('.product-price-chart-host .analytics-chart-tooltip')
-    expect(tip).to_be_visible();expect(tip).to_contain_text('+33,33%')
+    expect(tip).to_be_visible();expect(tip).to_contain_text('+33,3%')
     chart.press('End');expect(tip).to_contain_text('-25%')
     chart.press('Escape');expect(tip).to_have_class('analytics-chart-tooltip hidden')
     bounds=chart.bounding_box()
@@ -60,7 +60,7 @@ def test_price_graph_filters_receipt_link_and_draft(static_server_url, page_with
     expect(tip).to_be_visible();expect(tip).to_contain_text('-25%')
     # Nearest purchase is selected across the full chart, without aiming at a dot.
     chart.hover(position={'x':chart.bounding_box()['width']/2,'y':20})
-    expect(tip).to_contain_text('+33,33%')
+    expect(tip).to_contain_text('+33,3%')
     box=tip.bounding_box();host=page.locator('.product-price-chart-host').bounding_box()
     assert box['x']>=host['x'] and box['x']+box['width']<=host['x']+host['width']+1
     page.screenshot(path=f'/tmp/fa-price-history-{width}.png',full_page=False)
@@ -73,13 +73,13 @@ def test_price_graph_filters_receipt_link_and_draft(static_server_url, page_with
     expect(page.locator('[data-product-purchase-id="3"]')).to_be_focused()
     expect(page.locator('#catalogProductPriceSeries')).to_have_value('1')
     page.click('#catalogProductConditionsButton')
-    page.locator('#catalogProductPriceBasis').select_option('normalized')
+    page.locator('[data-choice-for="catalogProductPriceBasis"] [data-choice="normalized"]').click()
     page.locator('#catalogProductPriceFrom').fill('2026-10-02')
     page.locator('#catalogProductPriceTo').fill('2026-10-03')
     page.locator('#catalogProductPriceTo').blur()
     page.wait_for_function("document.querySelector('.product-price-chart') !== null")
     assert queries[-1]['basis']==['normalized'] and queries[-1]['date_from']==['2026-10-02'] and queries[-1]['date_to']==['2026-10-03']
-    page.locator('#catalogProductPriceKind').select_option('regular')
+    page.locator('[data-choice-for="catalogProductPriceKind"] [data-choice="regular"]').click()
     page.locator('#catalogProductConditionsDialog').get_by_role('button',name='Закрыть настройки').click()
     expect(page.locator('#catalogProductPricesList')).to_contain_text('Нет покупок')
     expect(page.locator('#catalogProductPricesList')).to_contain_text('Не показано позиций: 3')

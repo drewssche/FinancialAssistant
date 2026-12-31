@@ -481,8 +481,6 @@
     const pickerButtons = [
       [el.timezonePickerBtn, "timezone"],
       [el.currencyPickerBtn, "currency"],
-      [el.currencyPositionPickerBtn, "currency_position"],
-      [el.dashboardOperationsLimitPickerBtn, "dashboard_operations_limit"],
     ];
     for (const [buttonNode, pickerKey] of pickerButtons) {
       if (buttonNode && getSessionFeature().openSettingsPickerModal) {

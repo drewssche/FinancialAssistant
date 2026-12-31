@@ -40,6 +40,17 @@
     return items.slice().sort((a, b) => compare(value(a), value(b), column.type, choice.dir));
   }
 
+  function toggle(table, by) {
+    const options = bindings.get(table)?.options;
+    if (!options?.columns.some((column) => column?.key === by)) return;
+    const { key, columns, fallback, onChange } = options;
+    const previous = get(key, fallback);
+    const next = { by, dir: previous?.by === by && previous.dir === "asc" ? "desc" : "asc" };
+    set(key, next);
+    draw(table, key, columns, fallback);
+    return Promise.resolve().then(() => onChange(next));
+  }
+
   function bind(table, options) {
     if (!table) return;
     let binding = bindings.get(table);
@@ -50,12 +61,7 @@
         const header = event.target.closest("th[data-sort-key]");
         if (!header || header.closest("table") !== table || event.target.closest(".catalog-column-resizer, input, select")) return;
         if (event.target.closest("button:not(.table-sort-button), a")) return;
-        const { key, columns, fallback, onChange } = binding.options;
-        const previous = get(key, fallback);
-        const next = { by: header.dataset.sortKey, dir: previous?.by === header.dataset.sortKey && previous.dir === "asc" ? "desc" : "asc" };
-        set(key, next);
-        draw(table, key, columns, fallback);
-        Promise.resolve().then(() => onChange(next)).catch((error) => window.App.core.setStatus(String(error)));
+        toggle(table, header.dataset.sortKey)?.catch((error) => window.App.core.setStatus(String(error)));
       });
     }
     binding.options = options;
@@ -86,10 +92,10 @@
       header.setAttribute("aria-sort", active ? (choice.dir === "asc" ? "ascending" : "descending") : "none");
       button.querySelector(".table-sort-arrow").textContent = active ? (choice.dir === "asc" ? "↑" : "↓") : "↕";
       const next = active && choice.dir === "asc" ? "убыванию" : "возрастанию";
-      button.title = `Сортировать по ${next}${column.hint ? `. ${column.hint}` : ""}`;
-      button.setAttribute("aria-label", `${button.firstElementChild.textContent.trim()}: ${button.title.toLowerCase()}`);
+      button.dataset.quickTip = `Сортировать по ${next}${column.hint ? `. ${column.hint}` : ""}`;
+      button.setAttribute("aria-label", `${button.firstElementChild.textContent.trim()}: ${button.dataset.quickTip.toLowerCase()}`);
     });
   }
 
-  window.App.registerRuntimeModule?.("table-sort", { bind, sort, compare, get, set });
+  window.App.registerRuntimeModule?.("table-sort", { bind, toggle, sort, compare, get, set });
 })();

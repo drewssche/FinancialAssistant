@@ -1021,6 +1021,7 @@
     nodes.workContractPosition.value = item.position || "";
     nodes.workContractSalary.value = item.salary_amount == null ? "" : Number(item.salary_amount);
     nodes.workContractCurrency.value = item.currency || "BYN";
+    window.App.fixedChoices.sync(nodes.workContractCurrency);
     nodes.workContractNote.value = item.note || "";
     nodes.workContractFormHeading.textContent = "Редактировать период работы";
     nodes.workContractFormSubtitle.textContent = "Компания и должность обновятся в табеле.";

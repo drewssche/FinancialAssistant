@@ -352,7 +352,11 @@ def test_operations_section_is_money_flow_first_without_bulk_select():
     assert 'class="operations-controls-grid control-section-grid"' in shell_primary
     assert 'class="control-section operations-period-section"' in shell_primary
     assert 'class="control-section operations-filter-section"' in shell_primary
-    assert 'class="control-section operations-sort-section"' in shell_primary
+    assert 'class="control-section operations-sort-section"' not in shell_primary
+    assert shell_primary.index('id="filterQ"') < shell_primary.index('id="operationsSortTabs"')
+    assert 'data-operations-source="fx"' in shell_primary
+    assert 'aria-label="Обмены валют" data-quick-tip' in shell_primary
+    assert "container: journal / inline-size" in operations_css
     assert 'id="operationsPeriodTrigger"' in shell_primary
     assert 'id="operationsPeriodControlLabel"' in shell_primary
     assert 'class="segmented hidden" data-period-tabs' in shell_primary
@@ -370,7 +374,7 @@ def test_operations_section_is_money_flow_first_without_bulk_select():
     assert "gap: 10px;" in operations_css
     assert ".period-control {" in operations_css
     assert "grid-template-columns: 2.25rem minmax(10rem, 1fr) 2.25rem;" in operations_css
-    assert '@import url("/static/css/components-operation-controls.css?v=20261221-daylight");' in styles
+    assert '@import url("/static/css/components-operation-controls.css?v=' in styles
     assert styles.index("components-operation-controls.css") < styles.index("components-analytics-summary.css")
     assert ".period-control {" not in analytics_css
     assert ".operations-controls-grid {" not in analytics_css

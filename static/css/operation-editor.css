@@ -60,7 +60,7 @@
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-remove-btn { min-height: 36px; height: 36px; width: 36px; min-width: 36px; margin-top: 20px; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-calculation { display: none; grid-area: discount; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .discount-open .receipt-discount-calculation { display: block; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
-:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-calculation .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+:is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-calculation .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); margin-top: 0; align-items: end; }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-regular-price-field { display: grid; grid-area: auto; gap: 4px; font-size: .8rem; color: var(--muted); }
 :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-discount-type-row { display: flex; margin: 0 0 12px; gap: 8px; }
 :is(#createModal, #editModal).operation-editor .receipt-discount-type-chip { min-height: 32px; padding: 6px 12px; font-size: .75rem; }
@@ -225,7 +225,13 @@
 .receipt-codes-host[hidden] {display:none !important;}
 .receipt-codes {min-width:0;font-size:13px;}
 .receipt-code-fields {display:grid;gap:8px;}
-.receipt-code-line {display:grid;grid-template-columns:minmax(0,1fr) 130px 40px;gap:8px;align-items:center;}
+.receipt-code-field { container: receipt-code / inline-size; }
+.receipt-code-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 54%) 44px; gap: 8px; align-items: center; }
+@container receipt-code (width < 530px) {
+  .receipt-code-line { grid-template-columns: minmax(0, 1fr) 44px; }
+  .receipt-code-line .choice-strip { grid-row: 2; grid-column: 1 / -1; }
+  .receipt-code-line > .btn { grid-row: 1; grid-column: 2; }
+}
 .receipt-code-line input,.receipt-code-line select {min-width:0;width:100%;}
 .receipt-code-actions {display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;}
 .receipt-code-results {display:grid;gap:8px;}
@@ -248,7 +254,7 @@ button.receipt-code-result strong { text-decoration: underline dotted; text-unde
 .code-match-actions:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
 .code-match-target { flex-basis: 100%; overflow-wrap: anywhere; }
 @media (pointer: coarse) { button.receipt-code-result, .code-match-toggle { min-height: 44px; } .code-match-toggle { flex-basis: 44px; } }
-@media(max-width:480px){.receipt-code-line {grid-template-columns:minmax(0,1fr) 40px;}.receipt-code-line select{grid-row:2;grid-column:1 / -1;}.receipt-code-line .btn{grid-row:1;grid-column:2;}}
+
 
 .receipt-codes .muted-small {margin:8px 0;line-height:1.4;}
 

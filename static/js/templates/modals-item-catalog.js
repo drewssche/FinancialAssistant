@@ -178,11 +178,11 @@
         </section>
         <section data-product-panel="prices" class="catalog-product-detail-panel hidden">
           <label class="field"><span>Предложение магазина</span><select id="catalogProductPriceOffer" aria-label="Предложение для истории цен"></select></label>
-          <label class="field"><span>История</span><select id="catalogProductPriceMode"><option value="purchases">По покупкам</option>
-                    <option value="website">На сайте магазина</option><option value="offers">Сохранённые цены предложения</option></select></label>
+          <div class="field"><span>История</span><select id="catalogProductPriceMode" data-choices="История цен"><option value="purchases" data-short="Покупки">По покупкам</option>
+                    <option value="website" data-short="Сайт магазина">На сайте магазина</option><option value="offers" data-short="Сохранённые">Сохранённые цены предложения</option></select></div>
           <section id="catalogProductHistoryControls"><div class="product-price-controls">
-            <label class="field"><span>Цена</span><select id="catalogProductPriceKind"><option value="paid">Фактически оплаченная</option><option value="regular">Обычная, если указана</option></select></label>
-            <label class="field"><span>Сравнение</span><select id="catalogProductPriceBasis"><option value="unit">За единицу продажи / упаковку</option><option value="normalized">За кг / л / штуку содержимого</option></select></label>
+            <div class="field"><span>Цена</span><select id="catalogProductPriceKind" data-choices="Цена"><option value="paid" data-short="Оплаченная">Фактически оплаченная</option><option value="regular" data-short="Обычная">Обычная, если указана</option></select></div>
+            <div class="field"><span>Сравнение</span><select id="catalogProductPriceBasis" data-choices="Сравнение"><option value="unit" data-short="За единицу">За единицу продажи / упаковку</option><option value="normalized" data-short="За кг / л / шт.">За кг / л / штуку содержимого</option></select></div>
             <label class="field"><span>С даты</span><input id="catalogProductPriceFrom" type="date"></label>
             <label class="field"><span>По дату</span><input id="catalogProductPriceTo" type="date"></label>
           </div></section>

@@ -70,7 +70,7 @@ def test_simple_and_receipt_editors_keep_main_path_short(static_server_url, page
     payload = page.evaluate("() => window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()")
     assert '3,65' in first.locator('.receipt-line-total strong').inner_text()
     assert payload[0]['shop_name'] == 'Соседи'
-    first.locator('[data-receipt-field="discount_mode"]').select_option('final')
+    first.locator('[data-choice-for="discount_mode"] [data-choice="final"]').click()
     first.locator('[data-receipt-field="discount_value"]').fill('3.50')
     first.locator('[data-receipt-field="quantity"]').fill('0.3')
     assert first.locator('.receipt-discount-calculation').is_visible()

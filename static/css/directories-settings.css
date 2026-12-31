@@ -6,7 +6,7 @@
 #settingsSection .settings-page { min-width: 0; display: grid; gap: 24px; }
 #settingsSection .settings-block { border: 0; padding: 0; background: none; border-radius: 0; gap: 14px; }
 #settingsSection .settings-block + .settings-block { padding-top: 20px; border-top: 1px solid var(--border); }
-#settingsSection .settings-block h3 { font-size: 16px; margin: 0; }
+#settingsSection .settings-block h3 { font-size: 1rem; margin: 0; }
 #settingsSection .settings-actions { display: flex; flex-direction: row; justify-content: flex-end; }
 #settingsSection .settings-actions .btn-icon { width: 42px; min-width: 42px; }
 #settingsSection .settings-switch-row { min-height: 44px; padding: 4px 0; }

@@ -2,6 +2,12 @@
 
 Обязательные правила для изменений интерфейса: [контракт визуальной консистентности](UI_VISUAL_CONTRACT.md).
 
+## Короткие списки и быстрые подсказки
+
+Для 2–4 фиксированных вариантов используйте видимые кнопки `.segmented` с состоянием `aria-pressed`. Для формы с существующим `select` добавьте `data-choices="Название группы"` и при необходимости `data-short` на варианты. Полная подпись доступна при наведении и с клавиатуры. Значение формы и события `input` и `change` остаются у исходного поля. После программной смены значения, доступности или добавления поля в DOM вызовите `window.App.fixedChoices.sync(select)`. Динамические справочники с меняющимся набором вариантов используют свои компоненты поиска.
+
+Общий обработчик `app-choice-controls.js` показывает подсказки у `button.btn-icon[aria-label]` и `[data-quick-tip]`. Пустой атрибут берёт текст из доступного имени. Подсказка открывается сразу, закрывается по Escape, при прокрутке и потере фокуса. Учитывайте режим уменьшения движения.
+
 ## Operation entry, October 2026
 
 - Creating/editing an operation uses an adaptive layout: short stacked mobile fields and a wider desktop receipt grid. Header history/session/receipt/preview actions are directly accessible as icon buttons alongside the calculator; no «Ещё» menu.

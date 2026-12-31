@@ -1,19 +1,7 @@
 /* Daily lists: controls and totals support the records, without nested panels. */
-#operationsSection .operations-controls-grid { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; }
-#operationsSection .control-section { border: 0; border-radius: 0; background: none; padding: 0; gap: 5px; }
-#operationsSection .operations-period-section { flex: 0 1 270px; }
-#operationsSection .period-control { width: 100%; grid-template-columns: 42px minmax(0, 1fr) 42px; min-height: 42px; padding: 0; }
-#operationsSection .period-step-btn { width: 42px; min-height: 42px; }
-#operationsSection .operations-filter-section { flex: 1 1 auto; display: flex; flex-direction: row-reverse; align-items: flex-end; justify-content: flex-end; gap: 8px; }
-#operationsSection .operations-filter-grid { display: flex; flex-wrap: wrap; gap: 10px; }
-#operationsSection .operations-control-card { align-self: auto; }
-#operationsSection .operations-sort-section { margin-left: auto; }
-#operationsSection .operations-sort-section .segmented { width: fit-content; }
-#operationsSection .operations-control-head { padding: 0; }
-#operationsSection .operations-summary-grid, #debtsSection .debts-section-kpi { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 14px 0; }
+#debtsSection .debts-section-kpi { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 14px 0; }
 #operationsSection .operations-summary-grid > article, #debtsSection .debts-section-kpi > article { min-height: 0; display: grid; gap: 3px; }
 #operationsSection .operations-summary-grid strong, #debtsSection .debts-section-kpi strong { font-size: 16px; line-height: 1.4; }
-#operationsSection .operations-search-row { padding: 0; border: 0; background: none; margin: 12px 0; }
 #operationsSection .receipt-search-preview { white-space: normal; overflow-wrap: anywhere; }
 #operationsSection button[data-search-all-dates] { margin-block: 4px; }
 @media (pointer: coarse) {
@@ -23,7 +11,8 @@
 .record-icon-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
 #operationsSection .record-icon-actions { min-width: 138px; }
 #operationsSection .table-kebab-cell { width: auto; }
-#operationsSection .operations-table td { vertical-align: middle; }
+#operationsSection .table-wrap { margin-inline: 0; padding-inline: 0; }
+#operationsSection .operations-table td { vertical-align: middle; white-space: normal; }
 .operation-date-number {
   display: inline-flex;
   flex-direction: column;
@@ -102,12 +91,39 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
   #operationsSection .operations-table .mobile-note-cell { width: 28%; }
   /* Size the column independently of the text while letting the row grow in height. */
   #operationsSection .operations-table .operation-comment { contain: inline-size; }
-  @container (max-width: 52rem) {
+  @container journal (width >= max(950px, 59rem)) {
+    #operationsSection .record-icon-actions:has(> :nth-child(4)) { min-width: 180px; }
+  }
+  @container journal (max(750px, 48rem) <= width < max(950px, 59rem)) {
     #operationsSection .operations-table :is(th, td) { padding-inline: var(--space-1); }
     #operationsSection .operations-table td[data-label="Контекст"] { white-space: normal; }
     #operationsSection .operations-table .mobile-note-cell { width: 24%; }
-    #operationsSection .operations-table th:last-child { width: 20%; min-width: 0; }
-    #operationsSection .record-icon-actions { min-width: 0; }
+    #operationsSection .operations-table th:last-child { width: 100px; min-width: 0; }
+    #operationsSection .record-icon-actions { min-width: 88px; max-width: 92px; }
+  }
+  /* With a sidebar the journal can be narrow even on a laptop. */
+  @container journal (width < max(750px, 48rem)) {
+    #operationsSection .operations-table { display: block; min-width: 0; }
+    #operationsSection .operations-table thead { display: none; }
+    #operationsSection .operations-table tbody { display: block; }
+    #operationsSection .operations-table tr {
+      display: grid;
+      grid-template-columns: 100px minmax(0, 1fr) 80px minmax(94px, auto);
+      gap: 6px 14px;
+      align-items: center;
+      padding: 12px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    #operationsSection .operations-table tr > td {
+      min-width: 0; width: auto; white-space: normal; overflow-wrap: anywhere;
+      border: 0; padding: 0;
+    }
+    #operationsSection .operations-table td:nth-child(3) { grid-row: 1; grid-column: 2; }
+    #operationsSection .operations-table td:nth-child(2) { grid-row: 1; grid-column: 3; }
+    #operationsSection .operations-table td:nth-child(5) { grid-row: 1; grid-column: 4; text-align: right; }
+    #operationsSection .operations-table td.mobile-actions-cell { grid-column: 3 / -1; width: 100% !important; }
+    #operationsSection .operations-table td[colspan] { grid-column: 1 / -1; }
+    #operationsSection .operations-table .record-icon-actions { flex-wrap: nowrap; }
   }
 }
 /* Plans: explicitly labelled summary and a single date per record. */
@@ -146,25 +162,8 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 :is(#debtsSection, #dashboardDebtsList) .debt-card .table td { vertical-align: top; }
 :is(#debtsSection, #dashboardDebtsList) .debt-direct-actions { max-width: 180px; min-width: 134px; margin-left: auto; }
 .debt-list-maintenance { display: flex; justify-content: flex-end; margin-top: 24px; }
-@media (max-width: 1100px) {
-  #operationsSection .operations-period-section { flex-basis: 240px; }
-  #operationsSection .operations-filter-section { flex: 1 1 100%; order: 2; }
-  #operationsSection .operations-sort-section { order: 1; }
-  #operationsSection .operations-filter-grid { flex: 1; }
-}
 @media (max-width: 640px) {
-  #operationsSection .operations-controls-grid { gap: 10px; }
-  #operationsSection .operations-period-section { flex: 1 1 100%; }
-  #operationsSection .period-control { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  #operationsSection .period-step-btn { width: 44px; min-height: 44px; }
-  #operationsSection .operations-filter-section { display: grid; grid-template-columns: minmax(0, 1fr) 44px; width: 100%; gap: 8px; }
-  #operationsSection .operations-filter-section > .control-section-head { grid-column: 2; grid-row: 1; align-self: end; }
-  #operationsSection .operations-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-column: 1; grid-row: 1; gap: 8px; }
-  #operationsSection .operations-control-head { display: none; }
-  #operationsSection .operations-filter-grid .segmented { width: 100%; display: flex; }
-  #operationsSection .operations-filter-grid .segmented-btn { flex: 1 1 auto; padding: 8px; min-height: 44px; }
-  #operationsSection .operations-sort-section { order: 3; margin: 0; }
-  #operationsSection .operations-summary-grid, #debtsSection .debts-section-kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 12px 0; }
+  #debtsSection .debts-section-kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 12px 0; }
   #operationsSection .operations-summary-grid strong, #debtsSection .debts-section-kpi strong { font-size: 15px; }
   #operationsSection .operations-table .mobile-actions-cell { position: static; display: block; width: auto; grid-column: 1 / -1; padding: 6px 0 0; }
   #operationsSection .mobile-actions-cell::before { display: none; }
@@ -204,9 +203,12 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
   #debtsSection .debt-due-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 @media (max-width: 640px) {
-  #operationsSection .operations-table tr[data-operation-row-id] { display: flex; flex-direction: column; gap: 4px; }
-  #operationsSection .operations-table tr[data-operation-row-id] > td.mobile-actions-cell { width: 100% !important; min-width: 0; max-width: none; margin: 6px 0 0; }
-  #operationsSection .operations-table tr[data-operation-row-id] > td[data-label] { width: 100%; margin: 0; }
+  #operationsSection .operations-table tbody { grid-template-columns: minmax(0, 1fr); }
+  #operationsSection .operations-table tbody tr { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  #operationsSection .operations-table tr > td.mobile-actions-cell { width: 100% !important; min-width: 0; max-width: none; margin: 6px 0 0; }
+  #operationsSection .operations-table tr > td[data-label] { width: 100%; margin: 0; overflow-wrap: anywhere; white-space: normal; }
+  #operationsSection .operations-table tr > td[data-label]:empty,
+  #operationsSection .operations-table td:has(> .money-flow-source-stack):not(:has(> .money-flow-source-stack > *)) { display: none; }
   #operationsSection .record-icon-actions { flex-direction: row; }
   #plansSection .plans-status-chips { gap: 6px 12px; }
   #plansSection .plans-status-chips > span { width: auto; flex: none; }
@@ -219,9 +221,7 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 .main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) #sectionSubtitle { display: none; }
 .main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .top-actions { width: auto; margin-left: auto; }
 .main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .cta-row { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
-#operationsSection .operations-sort-section { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 @media (max-width: 640px) {
-  #operationsSection .operations-filter-section, #operationsSection .operations-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
   .main:has(:is(#operationsSection, #plansSection, #debtsSection):not(.hidden)) .top-actions { margin-right: 48px; }
   #plansSection #plansTabTabs { display: grid; grid-template-columns: 1fr 1fr; }
 }
@@ -312,8 +312,6 @@ button.operation-number:is(:hover, :focus-visible) { color: var(--text-link); ba
 :is(#debtsSection, #dashboardDebtsList) .debt-closed-toggle {grid-column:1 / -1;max-width:100%;white-space:normal;}
 :is(#debtsSection, #dashboardDebtsList) .debt-mobile-entry-note {min-width:0;overflow-wrap:anywhere;}
 
-#operationsSection .operations-search-row { display: flex; align-items: center; gap: 8px; }
-#operationsSection .operations-search-row input { min-width: 0; flex: 1; }
 :is(#addOperationCta, #scanReceiptCta) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 :is(#addOperationCta, #scanReceiptCta) svg { width: 18px; height: 18px; flex: none; }
 @media (max-width: 640px) {

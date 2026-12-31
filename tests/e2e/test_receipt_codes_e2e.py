@@ -77,7 +77,7 @@ def test_receipt_compact_codes_selection_registration_and_cancel(static_server_u
     p.on('request',lambda r:writes.append(r.url) if r.method in ['PUT','PATCH','DELETE'] or (r.method=='POST' and not r.url.endswith(('/lookup-codes','/operations/entry-history'))) else None)
     row.get_by_role('button',name='Ещё код',exact=True).click()
     row.get_by_role('textbox',name='Код товара',exact=True).last.fill('000-42')
-    row.get_by_role('combobox',name='Тип кода').last.select_option('retailer')
+    row.get_by_role('group',name='Тип кода').last.locator('[data-choice="retailer"]').click()
     payload=p.evaluate("window.App.getRuntimeModule('operation-modal').getCreateReceiptPayload()[0]")
     assert payload['catalog_codes']==[{'kind':'barcode','code':CODE},{'kind':'retailer','code':'000-42'}]
     expect(row.locator('[data-receipt-field=category_search]')).to_have_value('Еда')

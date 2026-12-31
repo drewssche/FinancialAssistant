@@ -22,7 +22,7 @@ def static_server_url() -> str:
         port = s.getsockname()[1]
 
     process = subprocess.Popen(
-        [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
+        [sys.executable, "-m", "tests.e2e.static_server", str(port), "--bind", "127.0.0.1"],
         cwd=str(repo_root),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -198,7 +198,8 @@ def _open_app(page, static_server_url: str):
         """
     )
     page.evaluate("() => window.App.getRuntimeModule('session')?.refreshTelegramLoginUi?.()")
-    if page.locator("#loginScreen:not(.hidden)").count():
+    page.wait_for_selector("#appShell:not(.hidden), #telegramLoginBtn:visible")
+    if page.locator("#telegramLoginBtn").is_visible():
         page.click("#telegramLoginBtn")
     page.wait_for_selector("#appShell:not(.hidden)")
 
@@ -209,7 +210,7 @@ def test_operations_sort_preset_persists_after_reload(static_server_url: str, pa
     _open_app(page, static_server_url)
     page.click("button[data-section='operations']")
     page.wait_for_selector("#operationsSection:not(.hidden)")
-    page.locator("#operationsSortTabs button[data-op-sort='amount']").click(force=True)
+    page.locator("#operationsSection th[data-sort-key='amount'] button").click()
     page.wait_for_function(
         """
         () => document.querySelector('#operationsSortTabs .segmented-btn.active')?.dataset.opSort === 'amount'
@@ -287,7 +288,7 @@ def test_interface_currency_and_scale_persist_after_reload(static_server_url: st
 
     font_size_before = float(page.locator("#settingsSection .settings-block h3").first.evaluate("node => parseFloat(getComputedStyle(node).fontSize)"))
     page.select_option("#currencySelect", "USD")
-    page.select_option("#currencyPositionSelect", "prefix")
+    page.locator('[data-choice-for="currencyPositionSelect"] [data-choice="prefix"]').click()
     page.evaluate(
         """
         () => {

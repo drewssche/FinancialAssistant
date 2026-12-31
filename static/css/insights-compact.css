@@ -232,6 +232,28 @@
 .fx-workspace-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:14px; }
 .fx-workspace-head .toolbar, .fx-chart-period { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .fx-workspace-head select { width:auto; max-width:100%; }
+#currencyPortfolioView { container: exchanges / inline-size; }
+#currencyPortfolioView .fx-workspace-head {
+  display: grid;
+  grid-template-columns: fit-content(46%) minmax(0, 380px) minmax(max-content, 1fr);
+}
+#currencyPortfolioView .fx-workspace-head > .toolbar:first-child { display: contents; }
+#currencyPortfolioView .fx-workspace-head > .toolbar:last-child {
+  justify-self: end;
+  flex-flow: row nowrap;
+  width: max-content;
+}
+#currencyPortfolioView #currencyFilterTabs { flex-wrap: wrap; max-width: 100%; }
+#currencySection #currencyPortfolioView .choice-strip > .segmented { width: 100%; }
+@container exchanges (width < 730px) {
+  #currencyPortfolioView .fx-workspace-head { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  #currencyPortfolioView .fx-workspace-head .choice-strip { grid-column: 1 / -1; grid-row: 2; }
+}
+@container exchanges (width < 330px) {
+  #currencyPortfolioView .fx-workspace-head { grid-template-columns: minmax(0, 1fr); }
+  #currencyPortfolioView #currencyFilterTabs { width: 100%; }
+  #currencyFilterTabs button { flex: 1 1 auto; padding-inline: 6px; }
+}
 #currencySection .segmented { max-width:100%; flex-wrap:wrap; }
 #openCurrencyTradePanelBtn { display:inline-flex; align-items:center; gap:6px; }
 #openCurrencyTradePanelBtn svg { width:18px; height:18px; }

@@ -632,7 +632,7 @@ def test_plans_ui_creates_weekly_multiweekday_plan(static_server_url: str, page_
     page.fill("#opAmount", "20")
     page.fill("#opNote", "Спортзал")
     page.click('button[data-plan-schedule-mode="recurring"]')
-    page.select_option("#planRecurrenceFrequency", "weekly")
+    page.locator('[data-choice-for="planRecurrenceFrequency"] [data-choice="weekly"]').click()
     page.wait_for_function(
         "() => document.querySelector('#createPlanPreviewCard')?.textContent.includes('Еженедельно') && !document.querySelector('#createPlanPreviewCard')?.textContent.includes('Разовый')"
     )
@@ -662,7 +662,7 @@ def test_plans_ui_creates_month_end_plan_and_confirms_to_history(static_server_u
     page.fill("#opAmount", "50")
     page.fill("#opNote", "Подписка")
     page.click('button[data-plan-schedule-mode="recurring"]')
-    page.select_option("#planRecurrenceFrequency", "monthly")
+    page.locator('[data-choice-for="planRecurrenceFrequency"] [data-choice="monthly"]').click()
     if page.locator("#planRecurrenceMonthEnd").input_value() != "on":
         page.click('button[data-plan-month-end="on"]')
     page.click("#submitCreateOperationBtn")
@@ -914,7 +914,7 @@ def test_plans_ui_creates_daily_workdays_plan(static_server_url: str, page_with_
     page.fill("#opAmount", "15")
     page.fill("#opNote", "Кофе в офисе")
     page.click('button[data-plan-schedule-mode="recurring"]')
-    page.select_option("#planRecurrenceFrequency", "daily")
+    page.locator('[data-choice-for="planRecurrenceFrequency"] [data-choice="daily"]').click()
     page.click('button[data-plan-workdays-only="on"]')
     page.click("#submitCreateOperationBtn")
 

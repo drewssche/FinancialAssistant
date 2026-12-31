@@ -2,15 +2,15 @@
   window.App = window.App || {};
   window.App.templates = window.App.templates || {};
   const incomeBucketField = (id, creating = false) => `
-    <label class="field hidden">
+    <div class="field hidden">
       <span>В аналитике доходов</span>
-      <select id="${id}">
-        ${creating ? '<option value="">Определить по названию</option>' : ""}
-        <option value="regular">Регулярный заработок</option>
-        <option value="additional">Дополнительный заработок</option>
-        <option value="other">Прочие поступления</option>
+      <select id="${id}" data-choices="В аналитике доходов">
+        ${creating ? '<option value="" data-short="Авто">Определить по названию</option>' : ""}
+        <option value="regular" data-short="Регулярный">Регулярный заработок</option>
+        <option value="additional" data-short="Доп. заработок">Дополнительный заработок</option>
+        <option value="other" data-short="Прочее">Прочие поступления</option>
       </select>
-    </label>`;
+    </div>`;
   window.App.templates.modals = `
 
     <div id="createModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="createTitle">
@@ -163,15 +163,15 @@
             </div>
             <div id="planRecurrenceFields" class="category-modal-form hidden">
               <div class="plan-recurrence-grid">
-                <label class="plan-recurrence-field">
+                <div class="plan-recurrence-field">
                   <span class="muted-small">Частота</span>
-                  <select id="planRecurrenceFrequency" class="input">
-                    <option value="monthly">Ежемесячно</option>
-                    <option value="weekly">Еженедельно</option>
-                    <option value="daily">Ежедневно</option>
-                    <option value="yearly">Ежегодно</option>
+                  <select id="planRecurrenceFrequency" data-choices="Частота" class="input">
+                    <option value="monthly" data-short="Месяц">Ежемесячно</option>
+                    <option value="weekly" data-short="Неделя">Еженедельно</option>
+                    <option value="daily" data-short="День">Ежедневно</option>
+                    <option value="yearly" data-short="Год">Ежегодно</option>
                   </select>
-                </label>
+                </div>
                 <label class="plan-recurrence-field">
                   <span class="muted-small">Шаг</span>
                   <input id="planRecurrenceInterval" class="input" type="number" min="1" max="365" value="1" placeholder="Шаг повторения" />
@@ -356,8 +356,8 @@
           <button id="closeBulkEditOperationsModalBtn" class="btn btn-secondary modal-close-btn btn-icon" type="button" title="Закрыть" aria-label="Закрыть">${window.App.icons.svg("close")}</button>
         </div>
         <form id="bulkEditOperationsForm" class="category-modal-form">
-          <select id="bulkOpKind">
-            <option value="">Тип (не менять)</option>
+          <select id="bulkOpKind" data-choices="Тип операции">
+            <option value="" data-short="Как есть">Тип (не менять)</option>
             <option value="expense">Расход</option>
             <option value="income">Доход</option>
           </select>

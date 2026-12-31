@@ -767,9 +767,9 @@
             ${item.is_discounted || item.discount_expanded ? `<section class="receipt-discount-calculation">
               <div class="receipt-discount-type-row" role="group" aria-label="Тип скидки"><span class="muted-small">Тип скидки</span>${discountTypeButtons}</div>
               <div class="form-grid">
-                <label class="field"><span>Способ расчёта</span><select data-receipt-field="discount_mode" aria-label="Способ расчёта скидки">
-                  ${[["", "Цена за единицу"], ["amount", "Скидка на сумму"], ["percent", "Скидка в процентах"], ["final", "Оплаченный итог"]].map(([value, label]) => `<option value="${value}" ${(item.discount_mode || "") === value ? "selected" : ""}>${label}</option>`).join("")}
-                </select></label>
+                <div class="field"><span>Способ расчёта</span><select data-receipt-field="discount_mode" data-choices="Способ расчёта скидки">
+                  ${[["", "Цена за единицу", "Цена"], ["amount", "Скидка на сумму", "Сумма"], ["percent", "Скидка в процентах", "Процент"], ["final", "Оплаченный итог", "Итог"]].map(([value, label, short]) => `<option value="${value}" data-short="${short}" ${(item.discount_mode || "") === value ? "selected" : ""}>${label}</option>`).join("")}
+                </select></div>
                 ${item.discount_mode ? `<label class="field"><span>${item.discount_mode === "final" ? "Оплачено за позицию" : item.discount_mode === "percent" ? "Скидка, %" : "Скидка за всю позицию"}</span><input type="text" inputmode="decimal" data-receipt-field="discount_value" value="${esc(String(item.discount_value ?? 0))}" aria-label="Значение скидки или итог" /></label>` : ""}
               </div>
               <div class="muted-small receipt-pricing-explanation">${esc(receiptPricingExplanation(item, mode))}</div><button class="btn btn-secondary btn-xs btn-icon" type="button" title="Убрать скидку" aria-label="Убрать скидку" data-receipt-discount-remove="${item.draft_id}">${window.App.icons.svg("close")}</button>
@@ -798,6 +798,7 @@
         `;
       }).join("");
       window.App.getRuntimeModule?.("operation-layout")?.placeReceiptCurrency?.(mode);
+      ctx.listNode.querySelectorAll('select[data-choices]').forEach(window.App.fixedChoices.sync);
       ctx.listNode.querySelectorAll('.receipt-codes-host').forEach(host => {
         const id=Number(host.closest('[data-receipt-item-id]').dataset.receiptItemId);
         const item=getReceiptItems(mode).find(item=>item.draft_id===id);

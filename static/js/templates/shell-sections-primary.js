@@ -299,12 +299,13 @@
             </div>
             <div class="operations-controls-grid control-section-grid">
               <section class="control-section operations-period-section" aria-label="Период операций">
+                <div class="operations-control-head"><span class="muted-small">Период</span></div>
                 <div class="period-control" data-period-control="operations">
-                  <button class="period-step-btn" data-operations-period-step="-1" type="button" aria-label="Предыдущий период">‹</button>
-                  <button id="operationsPeriodTrigger" class="period-current-btn" type="button" aria-haspopup="dialog" aria-controls="operationsPeriodPopover">
+                  <button class="period-step-btn" data-operations-period-step="-1" type="button" aria-label="Предыдущий период" data-quick-tip>‹</button>
+                  <button id="operationsPeriodTrigger" class="period-current-btn" type="button" aria-haspopup="dialog" aria-controls="operationsPeriodPopover" data-quick-tip="Выбрать период">
                     <strong id="operationsPeriodControlLabel">Сегодня</strong>
                   </button>
-                  <button class="period-step-btn" data-operations-period-step="1" type="button" aria-label="Следующий период">›</button>
+                  <button class="period-step-btn" data-operations-period-step="1" type="button" aria-label="Следующий период" data-quick-tip>›</button>
                 </div>
                 <div class="segmented hidden" data-period-tabs role="tablist" aria-label="Период операций">
                   <button class="segmented-btn active" data-period="day" type="button">Сегодня</button>
@@ -322,42 +323,34 @@
                 <div class="control-section-body operations-filter-grid">
                   <div class="operations-control-card">
                     <div class="operations-control-head">
-                      <span class="muted-small">Тип</span>
+                      <span class="muted-small">Движение</span>
                     </div>
-                    <div class="segmented" id="kindFilters" role="tablist" aria-label="Фильтр по типу">
-                      <button class="segmented-btn active" data-kind="" type="button" id="operationsKindAllLabel">Все</button>
-                      <button class="segmented-btn" data-kind="expense" type="button" id="operationsKindExpenseLabel">Расход</button>
-                      <button class="segmented-btn" data-kind="income" type="button" id="operationsKindIncomeLabel">Доход</button>
+                    <div class="segmented" id="kindFilters" role="group" aria-label="Движение денег">
+                      <button class="segmented-btn active" data-kind="" type="button" aria-pressed="true" aria-label="Все движения" data-quick-tip>Все</button>
+                      <button class="segmented-btn" data-kind="expense" type="button" aria-pressed="false" aria-label="Ушло" data-quick-tip>${window.App.icons.svg("outflow")}</button>
+                      <button class="segmented-btn" data-kind="income" type="button" aria-pressed="false" aria-label="Пришло" data-quick-tip>${window.App.icons.svg("inflow")}</button>
                     </div>
                   </div>
                   <div id="operationsSourceCard" class="operations-control-card">
                     <div class="operations-control-head">
-                      <span class="muted-small">Источник</span>
+                      <span class="muted-small">События</span>
                     </div>
-                    <div class="segmented" id="operationsSourceTabs" role="tablist" aria-label="Источник денежного потока">
-                      <button class="segmented-btn active" data-operations-source="all" type="button">Все</button>
-                      <button class="segmented-btn" data-operations-source="operation" type="button">Операции</button>
-                      <button class="segmented-btn" data-operations-source="debt" type="button">Долги</button>
-                      <button class="segmented-btn" data-operations-source="fx" type="button">Валюта</button>
+                    <div class="segmented" id="operationsSourceTabs" role="group" aria-label="События">
+                      <button class="segmented-btn active" data-operations-source="all" type="button" aria-pressed="true" aria-label="Все события" data-quick-tip>Все</button>
+                      <button class="segmented-btn" data-operations-source="operation" type="button" aria-pressed="false" aria-label="Операции" data-quick-tip>${window.App.icons.svg("receipt")}</button>
+                      <button class="segmented-btn" data-operations-source="debt" type="button" aria-pressed="false" aria-label="Долги" data-quick-tip>${window.App.icons.svg("people")}</button>
+                      <button class="segmented-btn" data-operations-source="fx" type="button" aria-pressed="false" aria-label="Обмены валют" data-quick-tip>${window.App.icons.svg("exchange")}</button>
                     </div>
                   </div>
                   <div class="operations-control-card">
                     <div class="operations-control-head">
                       <span class="muted-small">Валюта</span>
                     </div>
-                    <div class="segmented" id="operationsCurrencyScopeTabs" role="tablist" aria-label="Фильтр по валюте операций">
-                      <button class="segmented-btn active" data-operations-currency-scope="all" type="button">Все</button>
-                      <button class="segmented-btn" data-operations-currency-scope="base" type="button" data-operations-base-currency-label>BYN</button>
-                      <button class="segmented-btn" data-operations-currency-scope="foreign" type="button">Другая валюта</button>
+                    <div class="segmented" id="operationsCurrencyScopeTabs" role="group" aria-label="Валюта">
+                      <button class="segmented-btn active" data-operations-currency-scope="all" type="button" aria-pressed="true" aria-label="Все валюты" data-quick-tip>Все</button>
+                      <button class="segmented-btn" data-operations-currency-scope="base" type="button" aria-pressed="false" data-operations-base-currency-label data-quick-tip="Основная валюта">BYN</button>
+                      <button class="segmented-btn" data-operations-currency-scope="foreign" type="button" aria-pressed="false" aria-label="Другие валюты" data-quick-tip>Другие</button>
                     </div>
-                  </div>
-                </div>
-              </section>
-              <section class="control-section operations-sort-section" aria-label="Сортировка операций">
-                <div class="operations-control-card operations-control-card-sort">
-                  <div class="segmented" id="operationsSortTabs" role="tablist" aria-label="Сортировка операций">
-                    <button class="segmented-btn active" data-op-sort="date" type="button">По дате</button>
-                    <button class="segmented-btn" data-op-sort="amount" type="button">По сумме</button>
                   </div>
                 </div>
               </section>
@@ -376,10 +369,14 @@
                 <strong id="operationsBalanceTotal">0</strong>
               </article>
             </div>
-            <div class="muted-small operations-count"><span id="operationsTotalCountLabel">Операций найдено</span>: <span id="operationsTotalCount">0</span></div>
             <div class="table-search-row sticky-search operations-search-row">
-              <input id="filterQ" class="table-search-input" type="text" enterkeyhint="search" placeholder="Магазин, товар, штрихкод или артикул" aria-label="Поиск по магазину, товару, комментарию, штрихкоду или артикулу" />
-              <button id="resetOperationsFiltersBtn" class="btn btn-secondary" type="button" disabled>Сбросить</button>
+              <input id="filterQ" class="table-search-input" type="text" enterkeyhint="search" placeholder="Магазин, товар или код" aria-label="Поиск по магазину, товару, комментарию, штрихкоду или артикулу" />
+              <button id="resetOperationsFiltersBtn" class="btn btn-secondary btn-icon" type="button" aria-label="Сбросить фильтры и поиск" data-quick-tip disabled>${window.App.icons.svg("reset")}</button>
+              <div class="muted-small operations-count" aria-live="polite">Найдено <span id="operationsTotalCount">0</span></div>
+              <div class="segmented" id="operationsSortTabs" role="group" aria-label="Сортировка операций">
+                <button class="segmented-btn" data-op-sort="date" type="button" aria-pressed="true">Дата <span aria-hidden="true">↓</span></button>
+                <button class="segmented-btn" data-op-sort="amount" type="button" aria-pressed="false">Сумма <span aria-hidden="true">↕</span></button>
+              </div>
             </div>
 
             <div class="table-wrap">

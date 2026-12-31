@@ -33,11 +33,11 @@ def test_remote_busy_can_retry_locally_without_auto_switch(static_server_url,pag
     page=page_with_receipt_api_mock
     page.route('**/api/v1/receipt-ocr/status',lambda r:r.fulfill(json={'available':True}))
     page.route('**/api/v1/receipt-ocr/recognize',lambda r:r.fulfill(status=429,json={'detail':'Распознавание занято'}))
-    start(page,static_server_url,390);upload(page);page.locator('#scanEngine').select_option('rapid');page.click('#scanRun')
+    start(page,static_server_url,390);upload(page);page.locator('[data-choice-for="scanEngine"] [data-choice="rapid"]').click();page.click('#scanRun')
     expect(page.locator('#scanStatus')).to_contain_text('занято')
     expect(page.locator('#scanEngine')).to_have_value('rapid')
     expect(page.locator('#scanReview')).not_to_be_visible()
-    page.locator('#scanEngine').select_option('local');stub(page);page.click('#scanRun')
+    page.locator('[data-choice-for="scanEngine"] [data-choice="local"]').click();stub(page);page.click('#scanRun')
     expect(page.locator('#scanReview')).to_be_visible()
 
 
@@ -85,7 +85,7 @@ def test_remote_failure_preserves_photo_for_manual_retry(
 def test_cancel_remote_ignores_late_result(static_server_url,page_with_receipt_api_mock):
     page=page_with_receipt_api_mock
     page.route('**/api/v1/receipt-ocr/status',lambda r:r.fulfill(json={'available':True}))
-    start(page,static_server_url);upload(page);page.locator('#scanEngine').select_option('rapid')
+    start(page,static_server_url);upload(page);page.locator('[data-choice-for="scanEngine"] [data-choice="rapid"]').click()
     page.evaluate("window.App.receiptScanEngine.recognizeRemote=()=>({cancel(){window.remoteCancelled=true},promise:new Promise(r=>window.finishRemote=r)})")
     page.click('#scanRun');page.click('#scanCancel')
     page.evaluate('text=>window.finishRemote({text})',TEXT)
@@ -112,7 +112,7 @@ def test_manual_local_choice_survives_reopening(static_server_url,page_with_rece
     page.route('**/api/v1/receipt-ocr/status',lambda r:r.fulfill(json={'available':True}))
     start(page,static_server_url)
     expect(page.locator('#scanEngine')).to_have_value('rapid')
-    page.locator('#scanEngine').select_option('local')
+    page.locator('[data-choice-for="scanEngine"] [data-choice="local"]').click()
     page.click('#scanClose')
     with page.expect_response('**/api/v1/receipt-ocr/status'):
         page.click('#openReceiptScan')

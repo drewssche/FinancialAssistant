@@ -476,7 +476,7 @@ def test_quotes_and_exchange_journal_are_independent(static_server_url, page_wit
     page.locator("#closeCurrencyRatePanelBtn").click()
     page.locator("[data-currency-view=portfolio]").click()
     sync_api.expect(page.locator("#currencyTradesBody")).to_contain_text("Купил")
-    page.locator("#currencyTradesPeriod").select_option("7")
+    page.locator('[data-choice-for="currencyTradesPeriod"] [data-choice="7"]').click()
     sync_api.expect(page.locator("#currencyTradesBody")).to_contain_text("За выбранный период обменов нет")
     assert any("date_from=" in url and "date_to=" in url for _, url in calls)
     assert not any("/performance/history" in url for _, url in calls)
@@ -489,7 +489,7 @@ def test_quotes_and_exchange_journal_are_independent(static_server_url, page_wit
     sync_api.expect(tooltip).to_contain_text("Результат продаж")
     sync_api.expect(tooltip).to_contain_text("5,00")
     sync_api.expect(chart).not_to_contain_text("52,53")
-    page.locator("#currencyTradesPeriod").select_option("all_time")
+    page.locator('[data-choice-for="currencyTradesPeriod"] [data-choice="all_time"]').click()
     sync_api.expect(page.locator("#currencyTradesBody")).to_contain_text("Купил")
     sync_api.expect(page.get_by_role("button", name="Записать обмен")).to_have_count(1)
 

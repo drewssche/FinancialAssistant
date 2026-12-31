@@ -164,7 +164,7 @@
                     <label class="field"><span>Компания</span><input id="workContractCompany" type="text" maxlength="160" autocomplete="off" /></label>
                     <label class="field"><span>Должность</span><input id="workContractPosition" type="text" maxlength="160" /></label>
                     <label class="field"><span>Оклад на руки</span><input id="workContractSalary" type="number" min="0" step="0.01" /></label>
-                    <label class="field"><span>Валюта</span><select id="workContractCurrency"><option value="BYN">BYN</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+                    <div class="field"><span>Валюта</span><select id="workContractCurrency" data-choices="Валюта оклада"><option value="BYN">BYN</option><option value="USD">USD</option><option value="EUR">EUR</option></select></div>
                   </div>
                   <label class="field"><span>Комментарий</span><input id="workContractNote" type="text" maxlength="500" /></label>
                   <div class="settings-actions work-contract-form-actions">
@@ -366,7 +366,7 @@
             <div class="fx-workspace-head">
               <div class="toolbar">
                 <div id="currencyFilterTabs" class="segmented" role="group" aria-label="Валюта обменов"></div>
-                <select id="currencyTradesPeriod" aria-label="Период обменов">
+                <select id="currencyTradesPeriod" data-choices="Период обменов" aria-label="Период обменов">
                   <option value="all_time">Все даты</option>
                   <option value="7">7 дней</option>
                   <option value="30">30 дней</option>
@@ -589,12 +589,12 @@
 
               <form id="catalogPriceChangesForm" class="catalog-price-changes-filters">
                 <label class="field"><span>Товар или магазин</span><input name="q" type="search" maxlength="160" placeholder="Поиск в изменениях цен" /></label>
-                <label class="field"><span>Сравнение</span><select name="comparison"><option value="period">От первой до последней покупки</option><option value="previous">Последняя с предыдущей</option></select></label>
-                <label class="field"><span>Изменение</span><select name="direction"><option value="all">Все</option><option value="up">Подорожало</option><option value="down">Подешевело</option><option value="same">Цена вернулась / не изменилась</option></select></label>
+                <div class="field"><span>Сравнение</span><select name="comparison" data-choices="Сравнение"><option value="period" data-short="За период">От первой до последней покупки</option><option value="previous" data-short="Две последние">Последняя с предыдущей</option></select></div>
+                <div class="field"><span>Изменение</span><select name="direction" data-choices="Изменение"><option value="all">Все</option><option value="up" data-short="↑">Подорожало</option><option value="down" data-short="↓">Подешевело</option><option value="same" data-short="=">Цена вернулась / не изменилась</option></select></div>
                 <button type="submit" class="btn btn-secondary btn-icon" title="Обновить сравнение" aria-label="Обновить сравнение">${window.App.icons.svg("refresh")}</button>
                 <section class="catalog-price-changes-options"><div class="catalog-price-changes-advanced">
-                <label class="field"><span>Цена</span><select name="price_kind"><option value="paid">Оплаченная</option><option value="regular">Обычная, если известна</option></select></label>
-                <label class="field"><span>Единица сравнения</span><select name="basis"><option value="unit">За единицу продажи / упаковку</option><option value="normalized">За кг, литр или штуку содержимого</option></select></label>
+                <div class="field"><span>Цена</span><select name="price_kind" data-choices="Цена"><option value="paid">Оплаченная</option><option value="regular" data-short="Обычная">Обычная, если известна</option></select></div>
+                <div class="field"><span>Единица сравнения</span><select name="basis" data-choices="Единица сравнения"><option value="unit" data-short="За единицу">За единицу продажи / упаковку</option><option value="normalized" data-short="За кг / л / шт.">За кг, литр или штуку содержимого</option></select></div>
                 <label class="field"><span>С даты (необязательно)</span><input type="date" name="date_from" /></label>
                 <label class="field"><span>По дату (необязательно)</span><input type="date" name="date_to" /></label>
                 </div></section>
@@ -751,16 +751,13 @@
                       <button id="currencyPickerBtn" class="btn btn-secondary settings-picker-btn hidden" type="button" aria-haspopup="dialog"></button>
                     </div>
                   </label>
-                  <label class="field">
+                  <div class="field">
                     <span>Позиция символа</span>
-                    <div class="settings-picker-field">
-                      <select id="currencyPositionSelect">
-                        <option value="suffix">Справа</option>
-                        <option value="prefix">Слева</option>
-                      </select>
-                      <button id="currencyPositionPickerBtn" class="btn btn-secondary settings-picker-btn hidden" type="button" aria-haspopup="dialog"></button>
-                    </div>
-                  </label>
+                    <select id="currencyPositionSelect" data-choices="Позиция символа">
+                      <option value="suffix">Справа</option>
+                      <option value="prefix">Слева</option>
+                    </select>
+                  </div>
                 </div>
                 <div id="currencyPreview" class="settings-preview">Пример: 1 234,56&nbsp;\uE901</div>
                 </section>
@@ -794,17 +791,14 @@
                   <input id="showDashboardCurrencyToggle" type="checkbox" role="switch" checked />
                   <span>Валюта</span>
                 </label>
-                <label class="field">
+                <div class="field">
                   <span>Планов на главной</span>
-                  <div class="settings-picker-field">
-                    <select id="dashboardOperationsLimitSelect">
-                      <option value="5">5</option>
-                      <option value="8">8</option>
-                      <option value="12">12</option>
-                    </select>
-                    <button id="dashboardOperationsLimitPickerBtn" class="btn btn-secondary settings-picker-btn hidden" type="button" aria-haspopup="dialog"></button>
-                  </div>
-                </label>
+                  <select id="dashboardOperationsLimitSelect" data-choices="Планов на главной">
+                    <option value="5">5</option>
+                    <option value="8">8</option>
+                    <option value="12">12</option>
+                  </select>
+                </div>
                 </section>
               </div>
               <div id="settings-currency" data-settings-panel="currency" class="settings-page hidden">

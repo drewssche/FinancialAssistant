@@ -271,7 +271,7 @@ def test_retry_empty_scan_reuses_photo_and_preserves_metadata(static_server_url,
         route.fulfill(json={'text':TEXT if len(requests)>1 else 'ООО Магазин'})
     page.route('**/api/v1/receipt-ocr/recognize',remote)
     start(page,static_server_url,width)
-    page.locator('#scanEngine').select_option(engine)
+    page.locator(f'[data-choice-for="scanEngine"] [data-choice="{engine}"]').click()
     page.evaluate("""text=>{
       window.scanWidths=[];
       window.App.receiptScanEngine.recognize=canvas=>{
@@ -285,7 +285,7 @@ def test_retry_empty_scan_reuses_photo_and_preserves_metadata(static_server_url,
     assert page.locator('#receiptScanDialog').evaluate('n=>n.scrollWidth<=n.clientWidth+1')
     page.fill('#scanShop','Мой магазин')
     page.fill('#scanDate','2026-11-13')
-    page.locator('#scanCurrency').select_option('EUR')
+    page.locator('[data-choice-for="scanCurrency"] [data-choice="EUR"]').click()
     retry.click()
     expect(page.locator('#scanRows .scan-row')).to_have_count(2)
     expect(retry).to_be_hidden()
@@ -773,7 +773,7 @@ def test_review_saves_expense_once(static_server_url, page_with_receipt_api_mock
     stub(page, TEXT.replace('3.00 x2.000', '12.00 x0.500') + '\nИТОГО СКИДКА −0.50')
     upload(page)
     page.click('#scanRun')
-    page.select_option('#scanCurrency', currency)
+    page.locator(f'[data-choice-for="scanCurrency"] [data-choice="{currency}"]').click()
     button = page.get_by_role('button', name='Записать расход · 7,50 ' + currency)
     expect(button).to_be_disabled()
     page.locator('#scanConfirmed').check()

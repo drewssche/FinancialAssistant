@@ -205,6 +205,9 @@
       node("catalogProductPriceFrom").value = options.priceFilters.date_from || "";
       node("catalogProductPriceTo").value = options.priceFilters.date_to || "";
     }
+    for (const id of ["catalogProductPriceMode", "catalogProductPriceKind", "catalogProductPriceBasis"]) {
+      window.App.fixedChoices.sync(node(id));
+    }
     const summary = node("catalogProductComparisonSummary");
     summary.innerHTML = options.comparisonHtml || "";
     summary.classList.toggle("hidden", !options.comparisonHtml);

@@ -398,17 +398,26 @@
       row.code_match_label='';
       refreshCodes(); onChange();
     }
+    function setCodeType(index, kind) {
+      const control=fields.querySelectorAll('select')[index];
+      control.value=kind;
+      window.App.fixedChoices.sync(control);
+    }
     function draw(){
       fields.replaceChildren(); renderedMatches='';
       list.forEach((entry,index)=>{
         if(internalRetailerCode(entry.code))entry.kind='internal';else if(!entry.manual_kind&&entry.kind==='unknown')entry.kind=inferKind(entry.code);
         const line=document.createElement('div');line.className='receipt-code-line';
         const input=document.createElement('input');input.type='text';input.maxLength=160;input.autocomplete='off';input.value=entry.code;input.placeholder='Штрихкод или артикул';input.setAttribute('aria-label','Код товара');
-        const type=document.createElement('select');type.setAttribute('aria-label','Тип кода');
-        for(const [value,label] of [['unknown','Определить'],['barcode','Штрихкод'],['internal','Внутренний штрихкод'],['retailer','Артикул']])type.add(new Option(label,value));
+        const type=document.createElement('select');type.dataset.choices='Тип кода';
+        for(const [value,label,short] of [['unknown','Определить','Авто'],['barcode','Штрихкод'],['internal','Внутренний штрихкод','Внутр.'],['retailer','Артикул']]){
+          const option=new Option(label,value);
+          if(short)option.dataset.short=short;
+          type.add(option);
+        }
         type.value=entry.kind||'unknown';
         const remove=document.createElement('button');remove.type='button';remove.className='btn btn-secondary btn-icon';window.App.icons.apply(remove,'close','Удалить код');
-        input.oninput=()=>{entry.code=input.value.trim();entry.from_catalog=false;entry.receipt_only=false;delete entry.transfer;delete entry.archive_only;if(!entry.manual_kind){entry.kind=inferKind(entry.code);type.value=entry.kind;}changed();clearTimeout(timer);timer=setTimeout(()=>lookup(false),300);};
+        input.oninput=()=>{entry.code=input.value.trim();entry.from_catalog=false;entry.receipt_only=false;delete entry.transfer;delete entry.archive_only;if(!entry.manual_kind){entry.kind=inferKind(entry.code);setCodeType(index, entry.kind);}changed();clearTimeout(timer);timer=setTimeout(()=>lookup(false),300);};
         input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);lookup(false);}};
         type.onchange=()=>{entry.receipt_only=false;entry.from_catalog=false;delete entry.transfer;delete entry.archive_only;entry.kind=type.value;entry.manual_kind=type.value!=='unknown';changed();draw();lookup(false);};
         remove.onclick=()=>{list.splice(index,1);changed();draw();lookup(false);};
@@ -416,6 +425,7 @@
         const matches=document.createElement('div');matches.className='code-matches';matches.id='receiptCodeMatches'+(++codeHintId);
         matches.setAttribute('aria-live','polite');input.setAttribute('aria-details',matches.id);
         line.append(input,type,remove);field.append(line,matches);fields.append(field);
+        window.App.fixedChoices.sync(type);
       });
       add.disabled=list.length>=10;window.App.icons.apply(add,'plus',list.length?'Ещё код':'Добавить код');refreshCodes();
     }
@@ -450,7 +460,7 @@
       if(decision==='reset'&&!owner?.archived)delete entry.archive_only;
       if(decision==='transfer'){
         entry.kind=owner.kind;entry.manual_kind=true;entry.from_catalog=false;
-        fields.querySelectorAll('select')[list.indexOf(entry)].value=entry.kind;
+        setCodeType(list.indexOf(entry),entry.kind);
         entry.transfer={target:targetKey(row,shop()),owner:{from_product_id:owner.product_id,
           from_variant_id:owner.variant_id??null,from_template_id:owner.template_id??null,from_archived:owner.archived}};
       }
@@ -567,7 +577,7 @@
           if(entry.manual_kind||entry.from_catalog||entry.receipt_only||entry.transfer)continue;
           const methods=new Set(owners.filter(o=>o.code===entry.code).map(o=>o.kind));
           if(!methods.size)for(const item of items.filter(i=>i.matched_codes.includes(entry.code)))for(const kind of item.matched_by)methods.add(kind);
-          if(methods.size===1){entry.kind=[...methods][0];fields.querySelectorAll('select')[index].value=entry.kind;}
+          if(methods.size===1){entry.kind=[...methods][0];setCodeType(index,entry.kind);}
         }
         const autoSelect=allowAuto&&sameSelection&&data.auto_match&&items.length===1&&!conflict(row,items[0])&&!list.some(e=>e.receipt_only||e.transfer);
         for(const entry of list){

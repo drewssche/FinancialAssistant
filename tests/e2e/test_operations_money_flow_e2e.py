@@ -1157,7 +1157,8 @@ def test_search_shows_receipt_shop_once_and_one_reset(static_server_url, page_wi
     sync_api.expect(found).to_have_count(1)
     sync_api.expect(found).to_contain_text("Сэндвич")
     page.locator("#closeOperationReceiptModalBtn").click()
-    reset = page.get_by_role("button", name="Сбросить", exact=True)
+    reset = page.locator("#resetOperationsFiltersBtn")
+    sync_api.expect(reset).to_have_accessible_name("Сбросить фильтры и поиск")
     reset.click()
     assert search.input_value() == ""
     assert reset.is_disabled()
@@ -1450,3 +1451,79 @@ def test_tag_balance_from_journal(static_server_url, page_with_money_flow_api_mo
     chip.click()
     expect(dialog.get_by_role("heading", name="Итог · доход")).to_be_visible()
     expect(dialog.locator(".tag-net")).to_contain_text("+1,00")
+
+
+@pytest.mark.e2e
+def test_journal_controls_fit_panel_and_share_sorting(static_server_url, page_with_money_flow_api_mock):
+    page = page_with_money_flow_api_mock
+    page.set_viewport_size({"width": 1497, "height": 850})
+    _open_app(page, static_server_url)
+    page.click("button[data-section='operations']")
+    page.wait_for_selector("#operationsBody tr")
+    page.evaluate("document.fonts.ready")
+    expect = sync_api.expect
+    reset = page.locator("#resetOperationsFiltersBtn")
+    expect(reset).to_be_hidden()
+    exchange = page.locator("#operationsSourceTabs [data-operations-source=fx]")
+    tip = page.locator(".quick-tip.is-visible")
+    exchange.hover()
+    assert tip.text_content(timeout=500) == "Обмены валют"
+    assert tip.evaluate("el => getComputedStyle(el).transitionDelay.split(',').every(d => !parseFloat(d))")
+    page.keyboard.press("Escape")
+    expect(tip).to_have_count(0)
+    page.mouse.move(1, 1)
+    page.locator("#operationsSourceTabs [data-operations-source=debt]").focus()
+    page.keyboard.press("Tab")
+    expect(exchange).to_be_focused()
+    expect(tip).to_have_text("Обмены валют")
+    page.keyboard.press("Tab")
+    expect(tip).to_have_text("Все валюты")
+    page.locator("#kindFilters [data-kind=expense] svg").click()
+    expect(page.locator("#kindFilters [data-kind=expense]")).to_have_attribute("aria-pressed", "true")
+    expect(reset).to_be_visible()
+    expect(page.locator("#kindFilters svg")).to_have_count(2)
+
+    for width in (1920, 1497, 1440, 1280, 1180, 1100, 1024, 900, 854, 820, 768, 641, 640, 430, 390, 360, 320):
+        page.set_viewport_size({"width": width, "height": 875})
+        result = page.locator("#operationsSection").evaluate("""section => {
+          const q = selector => section.querySelector(selector);
+          const rect = selector => q(selector).getBoundingClientRect();
+          const grid = q('.operations-controls-grid');
+          const fields = ['.period-control', '#kindFilters', '#operationsSourceTabs', '#operationsCurrencyScopeTabs'];
+          const rows = fields.map(s => Math.round(rect(s).top));
+          const checking = section.querySelectorAll('.operations-controls-grid, .operations-control-card, .operations-search-row, .operations-summary-grid, .segmented-btn, .table-wrap, .record-icon-actions');
+          const overflow = [...checking].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+            .map(el => [el.id || el.className, el.scrollWidth, el.clientWidth]);
+          const sort = rect('#operationsSortTabs'), count = rect('.operations-count');
+          const table = rect('.table-wrap');
+          const clipped = [...section.querySelectorAll('.record-icon-actions button')].some(el => {
+            const box = el.getBoundingClientRect();
+            return box.width && (box.left < table.left - 1 || box.right > table.right + 1);
+          });
+          return {cols: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+                  widths: grid.clientWidth, rows: new Set(rows).size, overflow, clipped,
+                  sortVisible: sort.width > 0, headerVisible: rect('thead').width > 0,
+                  search: rect('#filterQ').height, countOverlap: sort.width > 0 && count.right > sort.left,
+                  pageOverflow: document.documentElement.scrollWidth > innerWidth + 1};
+        }""")
+        assert not result["overflow"] and not result["clipped"] and not result["pageOverflow"], (width, result)
+        assert result["cols"] == (4 if result["widths"] >= 850 else 2 if result["widths"] >= 440 else 1)
+        assert result["cols"] * result["rows"] == 4, (width, result)
+        assert result["sortVisible"] != result["headerVisible"], (width, result)
+        assert result["search"] >= 42 and not result["countOverlap"], (width, result)
+
+    reset.click()
+    expect(reset).to_be_hidden()
+    amount = page.locator("#operationsSortTabs [data-op-sort=amount]")
+    amount.click()
+    expect(amount).to_have_attribute("aria-pressed", "true")
+    expect(amount.locator("span")).to_have_text("↑")
+    amount.click()
+    expect(amount.locator("span")).to_have_text("↓")
+    page.set_viewport_size({"width": 1497, "height": 850})
+    header = page.locator("#operationsSection th[data-sort-key=amount]")
+    expect(header).to_have_attribute("aria-sort", "descending")
+    header.click()
+    expect(header).to_have_attribute("aria-sort", "ascending")
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(amount.locator("span")).to_have_text("↑")

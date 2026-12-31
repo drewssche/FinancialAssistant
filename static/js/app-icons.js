@@ -5,6 +5,9 @@
   paths.minus = "M5 12h14";
   paths.copy = "M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1";
   paths.up = "M12 20V4m-6 6 6-6 6 6";
+  paths.outflow = "M5 19 19 5M7 5h12v12";
+  paths.inflow = "M19 5 5 19M5 7v12h12";
+  paths.reset = "M3 10a9 9 0 1 1 2 8M3 4v6h6";
   paths.fitImage = "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5";
   paths.discount = "M5 19 19 5M9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0";
   paths.skip = "M5 5l10 7-10 7V5ZM19 5v14";

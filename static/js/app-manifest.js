@@ -12,6 +12,7 @@
     "/static/js/app-core-state.js",
     "/static/js/app-core-elements.js",
     "/static/js/app-core.js",
+    "/static/js/app-choice-controls.js",
     "/static/js/app-telegram-webapp.js",
     "/static/js/app-search-utils.js",
     "/static/js/app-purchase-tags.js",

@@ -105,56 +105,111 @@
   background: var(--surface-hover);
 }
 
-.operations-controls-grid {
-  grid-template-columns: minmax(18rem, 1.1fr) minmax(28rem, 2.2fr) minmax(11rem, auto);
-}
-
-.operations-filter-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: flex-end;
-}
-
-.operations-control-card {
-  min-width: 0;
+/* The remaining width after navigation and side panels controls the journal layout. */
+#operationsSection > .panel { container: journal / inline-size; }
+#operationsSection .operations-controls-grid {
   display: grid;
-  gap: 6px;
-  align-self: end;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, .92fr) minmax(0, 1.15fr) minmax(0, 1.12fr);
+  align-items: end;
+  gap: 10px;
 }
-
-.operations-control-card .segmented {
-  max-width: 100%;
-  flex-wrap: wrap;
+#operationsSection .operations-filter-section,
+#operationsSection .operations-filter-grid { display: contents; }
+#operationsSection .operations-period-section { padding: 0; border: none; background: none; gap: 5px; }
+#operationsSection .period-control {
+  width: 100%;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  min-height: 48px;
+  padding: 0;
+  gap: 0;
 }
-
-.operations-control-card-sort {
-  justify-self: start;
+#operationsSection .period-step-btn { width: 44px; min-height: 44px; }
+#operationsSection .period-current-btn { padding-inline: 2px; }
+#operationsSection .period-current-btn strong { white-space: normal; text-wrap: balance; }
+#operationsSection .operations-control-card { display: grid; min-width: 0; gap: 5px; }
+#operationsSection .operations-control-head { padding-inline-start: 2px; }
+#operationsSection .operations-control-card .segmented,
+#operationsSection #operationsSortTabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  width: 100%;
+  min-width: 0;
 }
-
-.operations-control-card-mode .segmented,
-.operations-control-card-sort .segmented {
-  width: max-content;
-  max-width: 100%;
-}
-
-.operations-control-card-mode {
-  min-width: 22rem;
-}
-
-.operations-filter-section .operations-control-card {
-  flex: 0 1 auto;
-}
-
-.operations-control-head {
-  display: flex;
+#operationsSection .operations-control-card .segmented-btn,
+#operationsSection #operationsSortTabs .segmented-btn {
+  display: inline-flex;
+  justify-content: center;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 1rem;
+  min-width: 0;
+  padding: 4px;
+  gap: 4px;
 }
-
-.operations-search-row {
-  grid-template-columns: minmax(16rem, 32rem);
+#operationsSection .operations-control-card svg { width: 19px; height: 19px; flex: none; }
+#operationsSection [data-kind="expense"] svg { color: var(--text-negative); }
+#operationsSection [data-kind="income"] svg { color: var(--text-positive); }
+#operationsSection #operationsCurrencyScopeTabs { grid-template-columns: .8fr .95fr 1.25fr; }
+#operationsSection .operations-summary-grid { margin: 14px 0; }
+#operationsSection .operations-summary-grid strong { overflow-wrap: anywhere; white-space: normal; }
+#operationsSection .operations-search-row {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin: 12px 0;
+}
+#operationsSection .operations-search-row input { width: 100%; min-width: 0; min-height: 42px; max-width: none; flex: 1; }
+#operationsSection .operations-search-row .operations-count { margin: 0; white-space: nowrap; }
+#operationsSection #resetOperationsFiltersBtn:disabled,
+#operationsSection #operationsSortTabs { display: none; }
+#operationsSection #operationsSortTabs button.active span { color: var(--text-warning); }
+@container journal (width < 850px) {
+  #operationsSection .operations-controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #operationsSection .operations-period-section { align-self: end; }
+}
+@container journal (width < 440px) {
+  #operationsSection .operations-period-section .operations-control-head { display: none; }
+  #operationsSection .operations-controls-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #operationsSection .operations-control-card {
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 71%);
+    gap: 4px;
+    align-items: center;
+  }
+  #operationsSection .operations-control-head { padding: 0; }
+  #operationsSection .operations-control-card .segmented-btn { font-size: 13px; }
+  #operationsSection .operations-summary-grid { margin: 10px 0; gap: 6px; }
+  #operationsSection .operations-summary-grid > article { padding: 8px 5px; }
+  #operationsSection .operations-summary-grid > article strong { font-size: clamp(13px, 4cqi, 15px); }
+  #operationsSection .operations-summary-grid > article .muted-small { font-size: 11px; }
+  #operationsSection .operations-summary-grid.long-totals { grid-template-columns: 1fr; }
+  #operationsSection .long-totals > article { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; }
+}
+@container journal (width < 260px) {
+  #operationsSection .operations-control-card { grid-template-columns: 1fr; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  #operationsSection .period-control { min-height: 52px; }
+  #operationsSection .operations-control-card .segmented-btn,
+  #operationsSection #operationsSortTabs .segmented-btn { min-height: 44px; }
+}
+@container journal (width < max(750px, 48rem)) {
+  /* Card view has no table headings. These controls share the table sort. */
+  #operationsSection .operations-search-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  #operationsSection .operations-search-row input { grid-column: 1 / -1; }
+  #operationsSection .operations-search-row:has(#resetOperationsFiltersBtn:enabled) input { grid-column: 1; }
+  #operationsSection #resetOperationsFiltersBtn { grid-row: 1; grid-column: 2; }
+  #operationsSection .operations-count { grid-column: 1; grid-row: 2; justify-self: start; }
+  #operationsSection #operationsSortTabs { display: grid; grid-column: 1 / -1; grid-row: 2; justify-self: end; width: min(61%, 210px); }
+  #operationsSection #operationsSortTabs .segmented-btn { font-size: 13px; }
 }
 
 /* Debt cash movements use the operation editor without unrelated receipt/category controls. */

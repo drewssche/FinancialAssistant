@@ -16,10 +16,28 @@
     tableSort.bind(el.operationsBody?.closest("table"), {
       key: "operations", columns: operationSortColumns, fallback: defaultOperationSort(),
       onChange: async (choice) => {
-        if (["amount", "operation_date"].includes(choice.by)) state.operationSortPreset = choice.by === "amount" ? "amount" : "date";
+        if (["amount", "operation_date"].includes(choice.by)) {
+          const preset = choice.by === "amount" ? "amount" : "date";
+          if (state.operationSortPreset !== preset) {
+            state.operationSortPreset = preset;
+            localStorage.setItem("operations_sort_preset", preset);
+            savePreferencesDebounced(300);
+          }
+        }
         await loadOperations({ reset: true });
       },
     });
+    const choice = tableSort.get("operations", defaultOperationSort());
+    const preset = { operation_date: "date", amount: "amount" }[choice.by] || "";
+    core.syncSegmentedActive(el.operationsSortTabs, "op-sort", preset);
+    for (const button of el.operationsSortTabs?.querySelectorAll("[data-op-sort]") || []) {
+      const active = button.dataset.opSort === preset;
+      const ascending = active && choice.dir === "asc";
+      button.querySelector("span").textContent = active ? (ascending ? "↑" : "↓") : "↕";
+      button.dataset.quickTip = ascending ? "Сортировать по убыванию" : "Сортировать по возрастанию";
+      button.setAttribute("aria-label", (button.dataset.opSort === "date" ? "Дата" : "Сумма") +
+        (active ? (ascending ? ", по возрастанию" : ", по убыванию") : ""));
+    }
   }
   let operationsRequestController = null;
   let operationsRequestSeq = 0;
@@ -256,7 +274,6 @@
 
   function renderOperationsSummary(data) {
     state.operationsMode = "money_flow";
-    const isMoneyFlowMode = true;
     const resultValue = Number(data?.balance || 0);
     const resultTone = resultValue > 0 ? "income" : resultValue < 0 ? "expense" : "neutral";
     if (el.operationsResultCard) {
@@ -282,6 +299,9 @@
     if (el.operationsBalanceTotal) {
       el.operationsBalanceTotal.textContent = core.formatMoney(resultValue || 0);
     }
+    el.operationsSummaryGrid?.classList.toggle("long-totals",
+      [el.operationsIncomeTotal, el.operationsExpenseTotal, el.operationsBalanceTotal]
+        .some((node) => node?.textContent.length > 9));
     if (el.operationsTotalCount) {
       el.operationsTotalCount.textContent = String(data?.total || 0);
     }
@@ -290,9 +310,6 @@
     }
     if (el.operationsExpenseLabel) {
       el.operationsExpenseLabel.textContent = "Ушло";
-    }
-    if (el.operationsTotalCountLabel) {
-      el.operationsTotalCountLabel.textContent = `${isMoneyFlowMode ? "Событий" : "Операций"} найдено`;
     }
   }
 
@@ -433,15 +450,6 @@
         ? "Единый поток денег: операции, долги и FX в одной ленте."
         : "Текущий CRUD-режим по доходам и расходам.";
     }
-    if (el.operationsKindAllLabel) {
-      el.operationsKindAllLabel.textContent = "Все";
-    }
-    if (el.operationsKindExpenseLabel) {
-      el.operationsKindExpenseLabel.textContent = "Отток";
-    }
-    if (el.operationsKindIncomeLabel) {
-      el.operationsKindIncomeLabel.textContent = "Приток";
-    }
     if (el.operationsCategoryHeader) {
       el.operationsCategoryHeader.textContent = isMoneyFlowMode ? "Контекст" : "Категория";
     }
@@ -538,8 +546,6 @@
     applyOperationsModeUi();
     bindOperationSorting();
     syncOperationsCurrencyScopeUi();
-    const sortBy = tableSort.get("operations", defaultOperationSort()).by;
-    core.syncSegmentedActive(el.operationsSortTabs, "op-sort", sortBy === "amount" ? "amount" : sortBy === "operation_date" ? "date" : "");
     updateOperationsPeriodLabel();
     renderOperationsActiveFilters();
     const reset = options.reset !== false;
@@ -955,9 +961,9 @@
   const applyRealtimeSearch = mutationFeature.applyRealtimeSearch
     ? () => mutationFeature.applyRealtimeSearch(savePreferencesDebounced)
     : (async () => {});
-  const setOperationsSortPreset = mutationFeature.setOperationsSortPreset
-    ? (value) => mutationFeature.setOperationsSortPreset(value, savePreferences)
-    : (async () => {});
+  const setOperationsSortPreset = (value) => tableSort.toggle(
+    el.operationsBody?.closest("table"), value === "amount" ? "amount" : "operation_date",
+  );
   const refreshAll = mutationFeature.refreshAll || (async () => {});
   const displayFeature = createOperationsDisplayFeature
     ? createOperationsDisplayFeature({
