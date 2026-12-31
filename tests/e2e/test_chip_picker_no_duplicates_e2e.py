@@ -231,7 +231,7 @@ def test_operation_category_popover_closes_on_outside_click(static_server_url: s
     page.click("#opCategorySearch")
     page.wait_for_selector("#createCategoryPickerBlock:not(.hidden)")
 
-    page.click("#opNote")
+    page.click("#opAmount")
     page.wait_for_timeout(100)
 
     assert page.locator("#createCategoryPickerBlock").is_hidden()
@@ -318,11 +318,9 @@ def test_mobile_edit_category_modal_keeps_group_field_above_sticky_cta(static_se
     page.click("#mobileNavToggleBtn")
     page.click("button[data-section='categories']")
     page.wait_for_selector("#categoriesSection:not(.hidden)")
-    page.click("button[data-mobile-card-menu-trigger='category-101']")
-    page.wait_for_selector("[data-mobile-card-menu='category-101']:not(.hidden)")
-    page.click("button[data-edit-category-id='101']")
+    # Category actions are directly available on the card.
+    page.locator("button[data-edit-category-id='101']:visible").first.click()
     page.wait_for_selector("#editCategoryModal:not(.hidden)")
-    assert page.locator("[data-mobile-card-menu='category-101']").is_hidden()
     page.focus("#editCategoryGroupSearch")
     page.wait_for_timeout(150)
 

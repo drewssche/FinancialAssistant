@@ -561,7 +561,11 @@
     }
     if (action === "delete") {
       core.runDestructiveAction({
-        confirmMessage: "Удалить план?",
+        confirmTitle: "Удалить план №" + planId + "?",
+        confirmMessage: [
+          item.title || item.category_name, item.scheduled_date && core.formatDateRu(item.scheduled_date),
+          item.amount != null && core.formatMoney(item.original_amount ?? item.amount, {currency: item.currency}),
+        ].filter(Boolean).join(" · ") || "План будет удалён.",
         doDelete: async () => {
           await core.requestJson(`/api/v1/plans/${planId}`, {
             method: "DELETE",

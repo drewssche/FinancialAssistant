@@ -181,7 +181,6 @@
     el.convertAmountToDiscountReceiptBtn?.classList.toggle("hidden", nextMode !== "common");
     setReceiptEnabled(nextMode === "receipt", "create", fromAmount);
     window.App.getRuntimeModule("operation-layout")?.sync("create");
-    updateCreateCategoryFieldUi();
     renderCreateCategoryPicker();
     renderDebtCounterpartyPicker();
     updateCreatePreview();
@@ -247,7 +246,6 @@
     el.editReceiptBlock?.classList.toggle("hidden", nextMode !== "receipt");
     setReceiptEnabled(nextMode === "receipt", "edit", fromAmount);
     window.App.getRuntimeModule("operation-layout")?.sync("edit");
-    updateEditCategoryFieldUi();
     renderEditCategoryPicker();
     updateEditPreview();
   }
@@ -299,7 +297,6 @@
     }
     if (opNote) {
       opNote.classList.toggle("hidden", isDebt || isCurrency);
-      opNote.placeholder = isDebt ? "Комментарий (долг)" : "Комментарий";
     }
     el.createDebtFields.classList.toggle("hidden", !isDebt);
     el.createCurrencyFields?.classList.toggle("hidden", !isCurrency);
@@ -334,7 +331,6 @@
       prepareDebtEntryMode({ isDebt: false, submit });
     }
     if (!isDebt && !isCurrency) {
-      updateCreateCategoryFieldUi();
       await syncOperationCurrencyFields("create").catch(() => {});
     }
     updateCreatePreview();
@@ -480,18 +476,8 @@
     if (el.planRecurrenceInterval) {
       el.planRecurrenceInterval.value = "1";
     }
-    if (el.planRecurrenceWorkdaysOnly) {
-      el.planRecurrenceWorkdaysOnly.value = "off";
-    }
-    if (el.planRecurrenceWorkdaysSwitch) {
-      core.syncSegmentedActive(el.planRecurrenceWorkdaysSwitch, "plan-workdays-only", "off");
-    }
-    if (el.planRecurrenceMonthEnd) {
-      el.planRecurrenceMonthEnd.value = "off";
-    }
-    if (el.planRecurrenceMonthEndSwitch) {
-      core.syncSegmentedActive(el.planRecurrenceMonthEndSwitch, "plan-month-end", "off");
-    }
+    if (el.planRecurrenceWorkdaysOnly) el.planRecurrenceWorkdaysOnly.checked = false;
+    if (el.planRecurrenceMonthEnd) el.planRecurrenceMonthEnd.checked = false;
     if (el.planRecurrenceEndDate) {
       core.syncDateFieldValue(el.planRecurrenceEndDate, "");
     }
@@ -765,8 +751,6 @@
     })
     : {};
   const trackCategoryUsage = categoryFeature.trackCategoryUsage || (() => {});
-  const updateCreateCategoryFieldUi = categoryFeature.updateCreateCategoryFieldUi || (() => {});
-  const updateEditCategoryFieldUi = categoryFeature.updateEditCategoryFieldUi || (() => {});
   const openCreateCategoryPopover = categoryFeature.openCreateCategoryPopover || (() => {});
   const closeCreateCategoryPopover = categoryFeature.closeCreateCategoryPopover || (() => {});
   const openEditCategoryPopover = categoryFeature.openEditCategoryPopover || (() => {});

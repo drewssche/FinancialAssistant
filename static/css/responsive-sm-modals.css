@@ -32,10 +32,6 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  .repayment-outstanding {
-    justify-items: start;
-  }
-
   .repayment-preset-row {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -139,21 +135,15 @@
     grid-column: 1 / -1;
   }
 
-  #createDebtFields #debtPrincipalCompound {
-    grid-template-columns: 1fr;
-  }
-
   .currency-modal-row {
     grid-template-columns: 1fr;
   }
 
-  .fx-policy-head,
   .fx-policy-rate-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .fx-policy-refresh,
   .fx-policy-rate-input {
     width: 100%;
     max-width: none;

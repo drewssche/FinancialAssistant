@@ -1019,6 +1019,10 @@ def test_debt_direct_actions_edit_and_delete_are_actionable(static_server_url, p
     for confirm in (False, True):
         menu.locator("[data-delete-debt-id]").click()
         sync_api.expect(page.locator("#confirmModal")).to_be_visible()
+        sync_api.expect(page.locator("#confirmTitle")).to_have_text("Удалить долг?")
+        sync_api.expect(page.locator("#confirmText")).to_contain_text("Анна")
+        sync_api.expect(page.locator("#confirmText")).to_contain_text("100,00")
+        assert page.locator("#confirmModal .modal-card").bounding_box()["height"] < 300
         assert deletes == []
         page.locator("#confirmDeleteBtn" if confirm else "#confirmCancelBtn").click()
         sync_api.expect(page.locator("#confirmModal")).to_be_hidden()

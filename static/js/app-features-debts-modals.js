@@ -144,7 +144,7 @@
         el.repaymentDirection.classList.remove("debt-direction-pill-lend", "debt-direction-pill-borrow");
         el.repaymentDirection.classList.add(isBorrow ? "debt-direction-pill-borrow" : "debt-direction-pill-lend");
         if (el.forgiveDebtFromRepaymentBtn) {
-          window.App.icons.apply(el.forgiveDebtFromRepaymentBtn, "forgive", isBorrow ? "Мне простили" : "Простить остаток");
+          el.forgiveDebtFromRepaymentBtn.textContent = isBorrow ? "Мне простили" : "Простить остаток";
         }
       }
       if (el.repaymentOutstanding) {
@@ -636,8 +636,15 @@
     }
 
     function deleteDebtFlow(debtId) {
+      const found = findDebtById(debtId);
+      const debt = found?.debt;
+      const direction = debt?.direction === "borrow" ? "Я должен" : "Мне должны";
+      const balance = Number(debt?.outstanding_total);
+      const summary = !debt ? "" : balance > 0 ? direction + " " + formatDebtMoney(balance, debt.currency)
+        : "Закрыт · " + formatDebtMoney(debt.principal, debt.currency);
       core.runDestructiveAction({
-        confirmMessage: "Удалить долг?",
+        confirmTitle: "Удалить долг?",
+        confirmMessage: debt ? [found.card?.counterparty, summary].filter(Boolean).join(" · ") : "Долг №" + debtId,
         doDelete: async () => {
           await core.requestJson(`/api/v1/debts/${debtId}`, {
             method: "DELETE",

@@ -298,7 +298,7 @@
       } else if (context.sourceField === "quote" && context.unitPrice <= 0) {
         el.currencyQuantity.value = "";
       }
-      el.currencyQuantity.placeholder = context.amountLabel;
+      el.currencyQuantity.placeholder = "0,00";
       el.currencyQuantity.setAttribute("aria-label", context.amountLabel);
       el.currencyQuantity.title = context.amountLabel;
     }
@@ -308,7 +308,7 @@
       } else if (context.sourceField === "quantity" && context.unitPrice <= 0) {
         el.currencyQuoteTotal.value = "";
       }
-      el.currencyQuoteTotal.placeholder = context.quoteAmountLabel;
+      el.currencyQuoteTotal.placeholder = "0,00";
       el.currencyQuoteTotal.setAttribute("aria-label", context.quoteAmountLabel);
       el.currencyQuoteTotal.title = context.quoteAmountLabel;
     }
@@ -318,7 +318,7 @@
       } else if (context.sourceField === "pair" && context.unitPrice <= 0) {
         el.currencyUnitPrice.value = "";
       }
-      el.currencyUnitPrice.placeholder = `Курс ${context.quoteCurrency} за 1 ${context.assetCurrency}`;
+      el.currencyUnitPrice.placeholder = "0,0000";
       el.currencyUnitPrice.setAttribute("aria-label", context.unitPriceLabel);
       el.currencyUnitPrice.title = context.unitPriceLabel;
     }

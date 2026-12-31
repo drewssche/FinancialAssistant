@@ -51,6 +51,7 @@
   overscroll-behavior: contain;
   box-shadow: var(--shadow);
   min-width: 0;
+  scroll-padding-block: 12px 80px;
 }
 
 .operation-modal-card {
@@ -68,11 +69,16 @@
 }
 
 .modal-footer {
-  margin-top: 14px;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 12px;
+  padding-top: 10px;
+  background: var(--panel);
   border-top: 1px solid var(--border);
-  padding-top: 14px;
-  display: grid;
-  justify-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 
@@ -219,6 +225,7 @@
 @media (max-width: 640px) {
   .modal {
     place-items: end stretch;
+    grid-template-rows: minmax(0, 1fr);
     padding: max(10px, env(safe-area-inset-top)) 0 0;
   }
 
@@ -226,75 +233,19 @@
   .modal-small {
     width: 100%;
     max-width: 100%;
-    max-height: 100dvh;
-    min-height: min(72dvh, 100%);
+    max-height: 100%;
+    min-height: 0;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
-    padding-bottom: calc(var(--control-height-lg) + var(--space-12, 3rem) + env(safe-area-inset-bottom));
-    scroll-padding-bottom: calc(var(--control-height-lg) + var(--space-12, 3rem) + env(safe-area-inset-bottom));
+    scroll-padding-block: 78px calc(80px + env(safe-area-inset-bottom));
     position: relative;
   }
 
-  .modal-card::before,
-  .modal-small::before {
-    content: "";
-    position: sticky;
-    top: 6px;
-    display: block;
-    width: 52px;
-    height: 4px;
-    margin: 0 auto 8px;
-    border-radius: 999px;
-    background: rgba(191, 205, 232, 0.22);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-    z-index: 4;
-  }
-
-  @supports not (height: 100dvh) {
-    .modal-card,
-    .modal-small {
-      max-height: 100vh;
-      min-height: min(72vh, 100%);
-    }
-  }
-
+  /* Sticky actions stay in normal flow. Reserve scroll space only for focus. */
   .modal-footer {
-    position: sticky;
-    bottom: calc(env(safe-area-inset-bottom) * -1);
-    z-index: 160;
     margin-inline: calc(var(--space-3) * -1);
-    margin-bottom: calc((var(--space-4) + env(safe-area-inset-bottom)) * -1);
-    padding: var(--space-3);
-    background: var(--panel);
-    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
-    box-shadow: 0 -16px 28px var(--shadow-color);
-    justify-items: stretch;
-    align-items: stretch;
-    isolation: isolate;
-  }
-
-  .modal-footer::before {
-    content: "";
-    position: absolute;
-    inset: -12px 0 0;
-    background: var(--panel);
-    z-index: -1;
-    pointer-events: none;
-  }
-
-  .modal-card > form,
-  .modal-card > .preview-panel,
-  .modal-card > .receipt-block,
-  .modal-card > .category-modal-form,
-  .modal-card > .settings-picker-options,
-  .modal-card > .debt-history-list,
-  .modal-card > #operationReceiptItems {
-    padding-bottom: calc(var(--control-height-lg) + var(--space-12, 3rem) + env(safe-area-inset-bottom));
-  }
-
-  .modal-footer > .btn {
-    margin: 0;
+    padding: 10px var(--space-3) calc(10px + env(safe-area-inset-bottom));
   }
 
   .toast-area {

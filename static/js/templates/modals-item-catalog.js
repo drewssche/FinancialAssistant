@@ -33,7 +33,7 @@
           </section>
           <input id="itemTemplateSource" type="hidden" />
           <div id="itemTemplateSourceField" class="create-category-field">
-            <label class="field"><span>Источник</span><input id="itemTemplateSourceSearch" type="text" placeholder="Источник" autocomplete="off" /></label>
+            <label class="field"><span>Источник</span><input id="itemTemplateSourceSearch" type="text" placeholder="Например, Green" autocomplete="off" /></label>
             <div id="itemTemplateSourcePickerBlock" class="operation-category-picker app-popover hidden">
               <div class="category-picker-block">
                 <div id="itemTemplateSourceAll" class="category-chip-list"></div>
@@ -42,17 +42,17 @@
           </div>
           <input id="itemTemplateBrand" type="hidden" />
           <div id="itemTemplateBrandField" class="create-category-field">
-            <label class="field"><span>Бренд</span><input id="itemTemplateBrandSearch" type="text" placeholder="Бренд (необязательно)" autocomplete="off" /></label>
+            <label class="field"><span>Бренд</span><input id="itemTemplateBrandSearch" type="text" placeholder="Необязательно" autocomplete="off" /></label>
             <div id="itemTemplateBrandPickerBlock" class="operation-category-picker app-popover hidden">
               <div class="category-picker-block">
                 <div id="itemTemplateBrandAll" class="category-chip-list"></div>
               </div>
             </div>
           </div>
-          <label class="field item-template-name-field"><span>Название позиции</span><input id="itemTemplateName" type="text" placeholder="Позиция" required /></label>
+          <label class="field item-template-name-field"><span>Название позиции</span><input id="itemTemplateName" type="text" required /></label>
           <input id="itemTemplateCategory" type="hidden" />
           <div id="itemTemplateCategoryField" class="create-category-field">
-            <label class="field"><span>Категория</span><input id="itemTemplateCategorySearch" type="text" placeholder="Категория позиции" autocomplete="off" /></label>
+            <label class="field"><span>Категория</span><input id="itemTemplateCategorySearch" type="text" placeholder="Поиск" autocomplete="off" /></label>
             <div id="itemTemplateCategoryPickerBlock" class="operation-category-picker app-popover hidden">
               <div class="category-picker-block">
                 <div id="itemTemplateCategoryAll" class="category-chip-list"></div>
@@ -63,7 +63,7 @@
             <label class="field item-template-price-field">
               <span>Последняя цена</span>
               <div id="itemTemplatePriceField" class="money-input-wrap" data-money-input-wrap>
-                <input id="itemTemplatePrice" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Сумма" title="Можно вводить выражения: 1000+250/2" />
+                <input id="itemTemplatePrice" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0,00" title="Можно вводить выражения: 1000+250/2" />
               </div>
             </label>
             <label class="field item-template-date-field">
@@ -116,28 +116,41 @@
           <button type="button" class="segmented-btn" data-product-tab="prices" aria-pressed="false">Цены</button>
           <button type="button" class="segmented-btn" data-product-tab="purchases" aria-pressed="false">Покупки</button>
         </nav>
-        <div id="catalogProductWatch" class="catalog-product-watch hidden"></div>
         <form data-product-panel="product" id="catalogProductForm" class="category-modal-form">
-          <section class="catalog-image-field" data-catalog-image-picker="catalog-product" aria-label="Фотография товара">
-            <div class="catalog-image-picker-preview" data-catalog-image-preview></div>
-            <div class="catalog-image-picker-actions">
-              <strong>Фото товара</strong>
-              <div class="catalog-image-picker-buttons">
-                <label class="btn btn-secondary btn-icon catalog-image-upload-btn" title="Загрузить фото">
-                  ${window.App.icons.svg("upload")}
-                  <input data-catalog-image-input aria-label="Загрузить фото" type="file" accept="image/jpeg,image/png,image/webp" />
-                </label>
-                <button class="btn btn-danger btn-icon hidden" data-catalog-image-remove type="button" title="Удалить фото" aria-label="Удалить фото">${window.App.icons.svg("trash")}</button>
+          <div class="catalog-product-heading">
+            <section class="catalog-image-field" data-catalog-image-picker="catalog-product" aria-label="Фотография товара">
+              <div class="catalog-image-picker-preview" data-catalog-image-preview></div>
+              <div class="catalog-image-picker-actions">
+                <strong>Фото товара</strong>
+                <div class="catalog-image-picker-buttons">
+                  <label class="btn btn-secondary btn-icon catalog-image-upload-btn" title="Загрузить фото">
+                    ${window.App.icons.svg("upload")}
+                    <input data-catalog-image-input aria-label="Загрузить фото" type="file" accept="image/jpeg,image/png,image/webp" />
+                  </label>
+                  <button class="btn btn-danger btn-icon hidden" data-catalog-image-remove type="button" title="Удалить фото" aria-label="Удалить фото">${window.App.icons.svg("trash")}</button>
+                </div>
+                <small class="muted-small" data-catalog-image-status></small>
               </div>
-              <small class="muted-small" data-catalog-image-status></small>
+            </section>
+            <label class="field">
+              <span>Название товара</span>
+              <input id="catalogProductName" type="text" maxlength="160" placeholder="Например, сырок 40 г" required />
+            </label>
+          </div>
+          <div class="form-grid catalog-product-meta-grid">
+            <div id="catalogProductBrandField" class="field create-category-field">
+              <label for="catalogProductBrandSearch">Бренд</label>
+              <input id="catalogProductBrand" type="hidden" />
+              <input id="catalogProductBrandSearch" type="text" placeholder="Не выбран" autocomplete="off" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalogProductBrandPicker" />
+              <div id="catalogProductBrandPicker" class="app-popover app-popover-floating catalog-product-picker hidden" data-popover-max-height="420" role="dialog" aria-label="Выбор бренда"><div class="chip-list"></div></div>
             </div>
-          </section>
-          <label class="field">
-            <span>Название товара</span>
-            <input id="catalogProductName" type="text" maxlength="160" placeholder="Например, Сырок с печеньем клубника 40 г" required />
-          </label>
-          <label class="field"><span>Теги товара</span><input id="catalogProductTags" data-tag-picker autocomplete="off" placeholder="Теги через запятую" /></label>
-          <div id="catalogProductTagLinks"></div>
+            <div id="catalogProductCategoryField" class="field create-category-field">
+              <label for="catalogProductCategorySearch">Категория</label>
+              <input id="catalogProductCategory" type="hidden" />
+              <input id="catalogProductCategorySearch" type="text" placeholder="Не выбрана" autocomplete="off" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalogProductCategoryPicker" />
+              <div id="catalogProductCategoryPicker" class="app-popover app-popover-floating catalog-product-picker hidden" data-popover-max-height="420" role="dialog" aria-label="Выбор категории"><div class="chip-list"></div></div>
+            </div>
+          </div>
           <section class="catalog-product-measurements" aria-label="Единицы и фасовка">
             <div class="form-grid">
               <label class="field"><span>Единица продажи</span><select id="catalogProductSaleUnit"><option value="">Не указана</option><option value="piece">шт.</option><option value="pack">упак.</option><option value="kg">кг</option><option value="g">г</option><option value="l">л</option><option value="ml">мл</option></select></label>
@@ -145,22 +158,13 @@
               <label class="field"><span>Единица содержимого</span><select id="catalogProductPackageUnit"><option value="">Не указана</option><option value="piece">шт.</option><option value="kg">кг</option><option value="g">г</option><option value="l">л</option><option value="ml">мл</option></select></label>
             </div>
           </section>
-
-          <div class="form-grid catalog-product-meta-grid">
-            <div id="catalogProductBrandField" class="field create-category-field">
-              <label for="catalogProductBrandSearch">Бренд</label>
-              <input id="catalogProductBrand" type="hidden" />
-              <input id="catalogProductBrandSearch" type="text" placeholder="Без бренда" autocomplete="off" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalogProductBrandPicker" />
-              <div id="catalogProductBrandPicker" class="app-popover app-popover-floating catalog-product-picker hidden" data-popover-max-height="420" role="dialog" aria-label="Выбор бренда"><div class="chip-list"></div></div>
-            </div>
-            <div id="catalogProductCategoryField" class="field create-category-field">
-              <label for="catalogProductCategorySearch">Категория</label>
-              <input id="catalogProductCategory" type="hidden" />
-              <input id="catalogProductCategorySearch" type="text" placeholder="Без категории" autocomplete="off" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalogProductCategoryPicker" />
-              <div id="catalogProductCategoryPicker" class="app-popover app-popover-floating catalog-product-picker hidden" data-popover-max-height="420" role="dialog" aria-label="Выбор категории"><div class="chip-list"></div></div>
-            </div>
-          </div>
+          <details id="catalogProductTagDetails" class="operation-note-details">
+            <summary>Теги товара</summary>
+            <label class="field"><span class="sr-only">Теги товара</span><input id="catalogProductTags" data-tag-picker autocomplete="off" placeholder="Через запятую" /></label>
+            <div id="catalogProductTagLinks"></div>
+          </details>
         </form>
+        <div id="catalogProductWatch" class="catalog-product-watch hidden"></div>
         <section data-product-panel="offers" id="catalogProductOffersSection" class="catalog-product-modal-offers hidden">
           <div class="row between">
             <div>
@@ -179,7 +183,7 @@
         <section data-product-panel="prices" class="catalog-product-detail-panel hidden">
           <label class="field"><span>Предложение магазина</span><select id="catalogProductPriceOffer" aria-label="Предложение для истории цен"></select></label>
           <div class="field"><span>История</span><select id="catalogProductPriceMode" data-choices="История цен"><option value="purchases" data-short="Покупки">По покупкам</option>
-                    <option value="website" data-short="Сайт магазина">На сайте магазина</option><option value="offers" data-short="Сохранённые">Сохранённые цены предложения</option></select></div>
+                    <option value="website" data-short="Сайт">На сайте магазина</option><option value="offers" data-short="Сохранённые">Сохранённые цены предложения</option></select></div>
           <section id="catalogProductHistoryControls"><div class="product-price-controls">
             <div class="field"><span>Цена</span><select id="catalogProductPriceKind" data-choices="Цена"><option value="paid" data-short="Оплаченная">Фактически оплаченная</option><option value="regular" data-short="Обычная">Обычная, если указана</option></select></div>
             <div class="field"><span>Сравнение</span><select id="catalogProductPriceBasis" data-choices="Сравнение"><option value="unit" data-short="За единицу">За единицу продажи / упаковку</option><option value="normalized" data-short="За кг / л / шт.">За кг / л / штуку содержимого</option></select></div>
@@ -323,7 +327,7 @@
               <small class="muted-small" data-catalog-image-status></small>
             </div>
           </section>
-          <label class="field"><span>Название</span><input id="sourceGroupName" type="text" placeholder="Название источника" required /></label>
+          <label class="field"><span>Название</span><input id="sourceGroupName" type="text" placeholder="Например, Green" required /></label>
         </form>
         <div id="sourceGroupPreviewBody" class="catalog-directory-summary" aria-live="polite"></div>
         <div class="modal-footer">

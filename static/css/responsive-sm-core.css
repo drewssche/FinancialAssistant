@@ -76,6 +76,14 @@
     min-width: 0;
   }
 
+  .modal-card {
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  .modal-card:has(> .modal-footer:not(.hidden, [hidden])) {
+    padding-bottom: 0;
+  }
+
   .modal-card .panel-head {
     position: sticky;
     top: calc(var(--space-2) * -1);
@@ -93,7 +101,13 @@
     line-height: 1.2;
   }
 
-  .modal-card .panel-head.row.between,
+  .modal-card .panel-head.row.between {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
   .modal-card .debt-history-head .row.between {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 3.25rem;
@@ -101,11 +115,6 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-  }
-
-  .modal-card .repayment-head.row.between {
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .modal-card .panel-head.row.between > h3 {
@@ -773,12 +782,6 @@
 
   .plan-recurrence-grid {
     grid-template-columns: 1fr;
-  }
-
-  .plan-recurrence-options {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
   }
 
   .create-modal-grid,

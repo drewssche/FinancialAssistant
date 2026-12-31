@@ -7,6 +7,20 @@ CONTROL_METRICS = """root => {
   const issues=[];
   for(const n of controls){
     const r=n.getBoundingClientRect();
+    if (n.placeholder && n.labels) {
+      const normalize=s=>s.trim().toLowerCase().replace(/ +/g,' ');
+      const hint=normalize(n.placeholder);
+      const captions=[...n.labels, n.closest('.field,.receipt-quantity-cell')].filter(Boolean);
+      for (const label of new Set(captions)) {
+        if (!label.checkVisibility()) continue;
+        const parts=[...label.childNodes].filter(c=>c.nodeType===Node.TEXT_NODE ||
+          (c.tagName==='SPAN' && c.checkVisibility() && c.getBoundingClientRect().width>3));
+        const text=normalize(parts.map(c=>c.textContent).join(' '));
+        if (text && (hint===text || hint.startsWith(text+' '))) {
+          issues.push({type:'repeated-placeholder',id:id(n),text,hint});
+        }
+      }
+    }
     if(r.left<Math.max(0,cr.left)-1||r.right>Math.min(innerWidth,cr.right)+1)
       issues.push({type:'outside',id:id(n),x:r.left,width:r.width});
     if(n.tagName==='BUTTON'&&n.scrollWidth>n.clientWidth+2)

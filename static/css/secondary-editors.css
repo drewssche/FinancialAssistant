@@ -23,8 +23,6 @@
   :is(#itemTemplateModal, #itemTemplateHistoryModal) .modal-card .btn.btn-icon { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
   :is(#itemTemplateModal, #itemTemplateHistoryModal) .modal-card { min-height: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   #itemTemplateModal .modal-card > form { padding-bottom: 0; }
-  #itemTemplateModal .panel-head { flex-wrap: wrap; }
-  #itemTemplateModal .panel-head > h3 { flex-basis: 100%; }
   #itemTemplateModal .modal-head-actions { margin-left: auto; }
   :is(#itemTemplateModal, #itemTemplateHistoryModal) .modal-close-btn { width: 44px; min-width: 44px; height: 44px; }
   #itemTemplateForm { grid-template-columns: minmax(0, 1fr); gap: 12px; }

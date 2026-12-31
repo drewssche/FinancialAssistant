@@ -18,7 +18,7 @@
         <div class="panel-head row between">
           <h3 id="createTitle">Новая операция</h3>
           <div class="modal-head-actions">
-            <button id="createModalActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Журнал" aria-label="Открыть журнал"><span aria-hidden="true">◷</span></button>
+            <button id="createModalActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Журнал" aria-label="Открыть журнал">${window.App.icons.svg('history')}</button>
             <button id="createFinanceCalculatorToggle" class="btn btn-secondary finance-calculator-modal-toggle modal-head-icon-btn" type="button" aria-controls="financeCalculatorDrawer" aria-expanded="false" title="Калькулятор" aria-label="Открыть калькулятор">
               <svg class="modal-action-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"></rect>
@@ -122,7 +122,7 @@
               <label class="fx-policy-rate-input">
                 <span id="opFxRateLabel" class="muted-small">Курс BYN за 1 EUR</span>
                 <span class="money-input-wrap money-input-no-suffix" data-money-input-wrap>
-                  <input id="opFxRate" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Курс в BYN" title="Курс для расчёта эквивалента" />
+                  <input id="opFxRate" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0,0000" title="Курс для расчёта эквивалента" />
                 </span>
               </label>
               <div id="opFxRateMeta" class="fx-policy-rate-meta muted-small" aria-live="polite"></div>
@@ -131,7 +131,7 @@
             <div id="opFxComputedAmount" class="fx-policy-computed" aria-live="polite"></div>
           </section>
           <input id="opNote" class="create-note-field" type="text" placeholder="Комментарий" />
-          <label class="field" id="opTagsField"><span>Теги</span><input id="opTags" type="text" data-tag-picker autocomplete="off" placeholder="Теги через запятую" /></label>
+          <label class="field" id="opTagsField"><span>Теги</span><input id="opTags" type="text" data-tag-picker autocomplete="off" placeholder="Через запятую" /></label>
 
           <div id="opReceiptBlock" class="receipt-block">
             <div id="opReceiptFields" class="hidden">
@@ -147,7 +147,7 @@
           <div id="planRecurrenceBlock" class="category-modal-form hidden">
             <div class="segmented" id="planScheduleModeSwitch" aria-label="Тип плана">
               <button class="segmented-btn active" data-plan-schedule-mode="oneoff" type="button">Разовая</button>
-              <button class="segmented-btn" data-plan-schedule-mode="recurring" type="button">Повторяющаяся</button>
+              <button class="segmented-btn" data-plan-schedule-mode="recurring" type="button">Регулярная</button>
             </div>
             <input id="planScheduleMode" type="hidden" value="oneoff" />
             <div id="planResumeControls" class="category-modal-form hidden">
@@ -173,8 +173,8 @@
                   </select>
                 </div>
                 <label class="plan-recurrence-field">
-                  <span class="muted-small">Шаг</span>
-                  <input id="planRecurrenceInterval" class="input" type="number" min="1" max="365" value="1" placeholder="Шаг повторения" />
+                  <span class="muted-small" id="planIntervalLabel">Шаг</span>
+                  <input id="planRecurrenceInterval" class="input" type="number" min="1" max="365" value="1" />
                 </label>
                 <label class="plan-recurrence-field">
                   <span class="muted-small">Дата окончания</span>
@@ -185,22 +185,12 @@
                 </label>
               </div>
               <div class="plan-recurrence-options">
-                <div id="planRecurrenceWorkdaysWrap" class="hidden">
-                  <div class="muted-small">Только по будням</div>
-                  <div class="segmented" id="planRecurrenceWorkdaysSwitch" aria-label="Только по будням">
-                    <button class="segmented-btn active" data-plan-workdays-only="off" type="button">Выкл</button>
-                    <button class="segmented-btn" data-plan-workdays-only="on" type="button">Вкл</button>
-                  </div>
-                  <input id="planRecurrenceWorkdaysOnly" type="hidden" value="off" />
-                </div>
-                <div id="planRecurrenceMonthEndWrap" class="hidden">
-                  <div class="muted-small">В последний день месяца</div>
-                  <div class="segmented" id="planRecurrenceMonthEndSwitch" aria-label="В последний день месяца">
-                    <button class="segmented-btn active" data-plan-month-end="off" type="button">Выкл</button>
-                    <button class="segmented-btn" data-plan-month-end="on" type="button">Вкл</button>
-                  </div>
-                  <input id="planRecurrenceMonthEnd" type="hidden" value="off" />
-                </div>
+                <label id="planRecurrenceWorkdaysWrap" class="plan-option hidden">
+                  <input id="planRecurrenceWorkdaysOnly" type="checkbox" /> Только по будням
+                </label>
+                <label id="planRecurrenceMonthEndWrap" class="plan-option hidden">
+                  <input id="planRecurrenceMonthEnd" type="checkbox" /> В последний день месяца
+                </label>
               </div>
               <div id="planRecurrenceWeeklyBlock" class="hidden">
                 <div class="muted-small">Дни недели</div>
@@ -385,12 +375,12 @@
             <span id="editOperationNumber"></span>
           </div>
           <div class="modal-head-actions">
-            <button id="editModalReceiptBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Позиции" aria-label="Открыть позиции чека">
+            <button id="editModalReceiptBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Позиции" aria-label="Открыть позиции чека">
               <svg class="modal-action-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M7 5h10M7 9h10M7 13h10M7 17h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
               </svg>
             </button>
-            <button id="editModalActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Журнал" aria-label="Открыть журнал"><span aria-hidden="true">◷</span></button>
+            <button id="editModalActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Журнал" aria-label="Открыть журнал">${window.App.icons.svg('history')}</button>
             <button id="editFinanceCalculatorToggle" class="btn btn-secondary finance-calculator-modal-toggle modal-head-icon-btn" type="button" aria-controls="financeCalculatorDrawer" aria-expanded="false" title="Калькулятор" aria-label="Открыть калькулятор">
               <svg class="modal-action-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"></rect>
@@ -480,7 +470,7 @@
               <label class="fx-policy-rate-input">
                 <span id="editFxRateLabel" class="muted-small">Курс BYN за 1 EUR</span>
                 <span class="money-input-wrap money-input-no-suffix" data-money-input-wrap>
-                  <input id="editFxRate" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Курс в BYN" title="Курс для расчёта эквивалента" />
+                  <input id="editFxRate" data-money-input type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0,0000" title="Курс для расчёта эквивалента" />
                 </span>
               </label>
               <div id="editFxRateMeta" class="fx-policy-rate-meta muted-small" aria-live="polite"></div>
@@ -489,7 +479,7 @@
             <div id="editFxComputedAmount" class="fx-policy-computed" aria-live="polite"></div>
           </section>
           <input id="editNote" class="create-note-field" type="text" placeholder="Комментарий" />
-          <label class="field" id="editTagsField"><span>Теги</span><input id="editTags" type="text" data-tag-picker autocomplete="off" placeholder="Теги через запятую" /></label>
+          <label class="field" id="editTagsField"><span>Теги</span><input id="editTags" type="text" data-tag-picker autocomplete="off" placeholder="Через запятую" /></label>
 
           <div id="editReceiptBlock" class="receipt-block">
             <div id="editReceiptFields" class="hidden">
@@ -564,9 +554,7 @@
           ${incomeBucketField("categoryIncomeBucket", true)}
         </form>
         <div class="modal-footer">
-          <button id="submitCreateCategoryBtn" class="btn btn-cta modal-main-cta" type="submit" form="categoryModalForm">
-            Добавить категорию
-          </button>
+          <button id="submitCreateCategoryBtn" class="btn btn-cta modal-main-cta btn-icon" type="submit" form="categoryModalForm" aria-label="Добавить категорию" title="Добавить категорию">${window.App.icons.svg("save")}</button>
         </div>
       </div>
     </div>
@@ -590,9 +578,7 @@
           <input id="groupKind" type="hidden" value="expense" />
         </form>
         <div class="modal-footer">
-          <button id="submitCreateGroupBtn" class="btn btn-cta modal-main-cta" type="submit" form="groupModalForm">
-            Создать группу
-          </button>
+          <button id="submitCreateGroupBtn" class="btn btn-cta modal-main-cta btn-icon" type="submit" form="groupModalForm" aria-label="Создать группу" title="Создать группу">${window.App.icons.svg("save")}</button>
         </div>
       </div>
     </div>
@@ -602,8 +588,8 @@
         <div class="panel-head row between">
           <h3 id="editGroupTitle">Редактировать группу</h3>
           <div class="modal-head-actions">
-            <button id="editGroupCreateCategoryBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Добавить категорию" aria-label="Добавить категорию"><span aria-hidden="true">+</span></button>
-            <button id="editGroupActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Журнал" aria-label="Открыть журнал"><span aria-hidden="true">◷</span></button>
+            <button id="editGroupCreateCategoryBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Добавить категорию" aria-label="Добавить категорию">${window.App.icons.svg('plus')}</button>
+            <button id="editGroupActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Журнал" aria-label="Открыть журнал">${window.App.icons.svg('history')}</button>
             <button id="closeEditGroupModalBtn" class="btn btn-secondary modal-close-btn btn-icon" type="button" title="Закрыть" aria-label="Закрыть">${window.App.icons.svg("close")}</button>
           </div>
         </div>
@@ -616,9 +602,7 @@
           <input id="editGroupId" type="hidden" value="" />
         </form>
         <div class="modal-footer">
-          <button id="submitEditGroupBtn" class="btn btn-cta modal-main-cta" type="submit" form="editGroupForm">
-            Сохранить
-          </button>
+          <button id="submitEditGroupBtn" class="btn btn-cta modal-main-cta btn-icon" type="submit" form="editGroupForm" aria-label="Сохранить группу" title="Сохранить группу">${window.App.icons.svg("save")}</button>
         </div>
       </div>
     </div>
@@ -628,8 +612,8 @@
         <div class="panel-head row between">
           <h3 id="editCategoryTitle">Редактировать категорию</h3>
             <div class="modal-head-actions">
-              <button id="editCategoryActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Журнал" aria-label="Открыть журнал"><span aria-hidden="true">◷</span></button>
-              <button id="editCategoryUsageBtn" class="btn btn-secondary modal-head-icon-btn hidden" type="button" title="Операции" aria-label="Открыть операции"><span aria-hidden="true">↗</span></button>
+              <button id="editCategoryActivityBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Журнал" aria-label="Открыть журнал">${window.App.icons.svg('history')}</button>
+              <button id="editCategoryUsageBtn" class="btn btn-secondary modal-head-icon-btn hidden btn-icon" type="button" title="Операции" aria-label="Открыть операции">${window.App.icons.svg('receipt')}</button>
               <button id="closeEditCategoryModalBtn" class="btn btn-secondary modal-close-btn btn-icon" type="button" title="Закрыть" aria-label="Закрыть">${window.App.icons.svg("close")}</button>
           </div>
         </div>
@@ -663,9 +647,7 @@
           ${incomeBucketField("editCategoryIncomeBucket")}
         </form>
         <div class="modal-footer">
-          <button id="submitEditCategoryBtn" class="btn btn-cta modal-main-cta" type="submit" form="editCategoryForm">
-            Сохранить
-          </button>
+          <button id="submitEditCategoryBtn" class="btn btn-cta modal-main-cta btn-icon" type="submit" form="editCategoryForm" aria-label="Сохранить категорию" title="Сохранить категорию">${window.App.icons.svg("save")}</button>
         </div>
       </div>
     </div>
@@ -747,9 +729,9 @@
                   <label class="field"><span>Оплачивается, ч</span><input id="workDayCredited" type="number" min="0" max="24" step="0.25" /></label>
                 </div>
                 <label class="field"><span>Комментарий</span><input id="workDayNote" type="text" maxlength="500" placeholder="Причина или пояснение" /></label>
-                <div class="settings-actions work-day-editor-actions">
-                  <button class="btn btn-primary btn-icon" type="submit" aria-label="Сохранить исключение" title="Сохранить исключение">${window.App.icons.svg("save")}</button>
+                <div class="modal-footer work-day-editor-actions">
                   <button id="resetWorkDayBtn" class="btn btn-secondary btn-icon" type="button" aria-label="Вернуть по графику" title="Вернуть по графику">${window.App.icons.svg("refresh")}</button>
+                  <button class="btn btn-primary btn-icon" type="submit" aria-label="Сохранить исключение" title="Сохранить исключение">${window.App.icons.svg("save")}</button>
                 </div>
               </form>
     </div>

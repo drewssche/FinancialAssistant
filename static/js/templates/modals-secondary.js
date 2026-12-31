@@ -89,7 +89,7 @@
           </div>
           <div id="repaymentQuote" class="repayment-quote hidden">
             <label class="field"><span id="repaymentRateLabel"></span>
-              <input type="text" inputmode="decimal" id="repaymentRate" placeholder="Курс" autocomplete="off" />
+              <input type="text" inputmode="decimal" id="repaymentRate" placeholder="0,0000" autocomplete="off" />
             </label>
             <span id="repaymentRateInfo" class="muted-small"></span>
           </div>
@@ -111,7 +111,7 @@
           <input id="repaymentNote" type="text" placeholder="Комментарий" />
         </form>
         <div class="modal-footer">
-          <button id="forgiveDebtFromRepaymentBtn" class="btn btn-secondary btn-icon" type="button" title="Простить остаток" aria-label="Простить остаток">${window.App.icons.svg("forgive")}</button>
+          <button id="forgiveDebtFromRepaymentBtn" class="btn btn-secondary" type="button">Простить остаток</button>
           <button id="submitDebtRepaymentBtn" class="btn btn-cta modal-main-cta btn-icon" type="submit" form="debtRepaymentForm" title="Сохранить погашение" aria-label="Сохранить погашение">${window.App.icons.svg("save")}</button>
         </div>
       </div>
@@ -227,7 +227,7 @@
       </div>
     </div>
 
-    <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
       <div class="modal-card modal-small">
         <div class="panel-head">
           <h3 id="confirmTitle">Подтверждение удаления</h3>

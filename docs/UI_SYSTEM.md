@@ -10,6 +10,14 @@
 
 Общий обработчик `app-choice-controls.js` показывает подсказки у `button.btn-icon[aria-label]` и `[data-quick-tip]`. Пустой атрибут берёт текст из доступного имени. Подсказка открывается сразу, закрывается по Escape, при прокрутке и потере фокуса. Учитывайте режим уменьшения движения.
 
+## Модальные окна
+
+Используйте общую оболочку `.modal[role=dialog][aria-modal=true]` с `aria-labelledby` на заголовок и вложенной `.modal-card`. Для короткой формы добавьте `.modal-small`. В шапке `.panel-head.row.between` разместите заголовок и `.modal-head-actions`. Для закрытия используйте `.btn.btn-secondary.btn-icon.modal-close-btn` с доступным именем. Встроенные `dialog` сканера, выбора и вложенных задач сохраняют собственный механизм открытия и верхний слой браузера. Их шапка использует `header` с заголовком и кнопкой закрытия.
+
+Общие настройки находятся в `css/overlays.css` и `css/modal-layout.css`. Сетка формы использует `--dialog-gap`, кнопки шапки — `--dialog-action`. Оставьте `.modal-footer` в потоке после формы. Привяжите кнопку сохранения к форме через `form`. Панель сама учитывает нижнюю безопасную зону, а прокрутка карточки учитывает видимую область при переходе к полям. Не резервируйте второй отступ под панель. Для подтверждения удаления используйте `runDestructiveAction` с конкретными `confirmTitle` и `confirmMessage`, включая название или номер записи, сумму и валюту, когда они известны.
+
+При изменении ширины сохраняйте одни и те же поля и обработчики. Свяжите поле с подписью через `label`. Если подпись видна, оставьте `placeholder` пустым или дайте дополнительный пример ввода. Когда поле переходит между режимами, обновляйте подсказку вместе с компоновкой. Для редко используемых деталей подходит `details` с понятным `summary`. Показывайте ошибки и уже внесённые данные. Кнопки с иконкой получают мгновенную подсказку через `app-choice-controls.js`. Проверяйте новый диалог в `tests/e2e/test_modal_controls_layout_e2e.py` и добавляйте сценарий для заполненного состояния с помощью `assert_controls_fit`.
+
 ## Operation entry, October 2026
 
 - Creating/editing an operation uses an adaptive layout: short stacked mobile fields and a wider desktop receipt grid. Header history/session/receipt/preview actions are directly accessible as icon buttons alongside the calculator; no «Ещё» menu.
@@ -19,7 +27,7 @@
 - On mobile, comment, receipt default category and FX settlement are under additional parameters; saved comments/settlements open this block on entry. Receipt amount overrides are under «Сверить сумму чека»; mismatches remain visible and explicit overrides are preserved. A blank receipt amount continues to derive from its items.
 - Receipt containers grow naturally with no maximum-height clipping. Hidden fields retain their existing DOM identities/listeners. No database migration or historical data conversion accompanies this layout.
 
-- Desktop (900 px+) shows entry modes as tabs and keeps the comment visible. From 1100 px, receipt items occupy the left two thirds and a sticky right column shows calculated total, mismatch, optional paid amount and comment. At 900–1099 px these summary fields form a visible row below the items. Common operations use a narrower 920 px window; receipts can use 1240 px.
+- Desktop (900 px+) shows entry modes as tabs. Simple operations and plans group comments and tags, opening the group for saved values. From 1100 px, receipt items occupy the left two thirds and a sticky right column shows calculated total, mismatch, optional paid amount and comment. At 900–1099 px these summary fields form a visible row below the items. Common operations use a narrower 920 px window; receipts can use 1240 px.
 - Desktop retains one optional section for receipt category/FX settlement. Preview is available from the eye icon in the header; plan preview remains visible. Saving stays in a sticky footer. Header actions remain horizontal even under the older 1200 px responsive rules.
 - Resizing moves the existing controls, preserving receipt payload, comment, explicit amount, field IDs and listeners. Mobile returns to the short disclosure layout. Desktop amount-check labels are static and cannot collapse their field.
 
@@ -283,7 +291,7 @@ At the bottom-left sidebar, show compact static user block:
 - action buttons are always visible, full-width or stacked, and may wrap text instead of overflowing
 - dense mobile picker-like buttons (`settings`, `select` replacements) should use the same control height as primary form fields
 - when a desktop table becomes unreadable on phone width, prefer a dedicated mobile renderer over `td[data-label]` fallback; `Categories` and `Item Catalog` should render as `parent card -> nested child cards`
-- sticky mobile modal footers must reserve matching bottom scroll space in the content area and stay above popovers/autocomplete surfaces so CTA never covers the last actionable field
+- sticky mobile modal footers stay in flow. Use scroll padding to keep the last actionable field reachable above the footer.
 - mobile list/card action zones should default to full-width stacked buttons unless the feature explicitly benefits from a denser layout (`Debts` currently remains an exception)
 - responsive renderer contract: sections that choose different mobile/desktop DOM structures (`Operations`, `Categories`, `Item Catalog`, similar table/card surfaces) must re-render on breakpoint transition, not only on full page reload
 - breakpoint-driven re-render should reuse already loaded client state and must not trigger duplicate data requests just because DevTools/device mode or viewport width changed

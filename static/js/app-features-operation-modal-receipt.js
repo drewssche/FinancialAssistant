@@ -747,7 +747,7 @@
               ${!known ? categoryControl : ""}
             </div>
             <section class="receipt-measurements">
-              <label class="field"><span>Теги позиции</span><input data-receipt-field="tags_input" data-tag-picker autocomplete="off" value="${esc(item.tags_input || "")}" placeholder="Теги через запятую" /></label>
+              <label class="field"><span>Теги позиции</span><input data-receipt-field="tags_input" data-tag-picker autocomplete="off" value="${esc(item.tags_input || "")}" placeholder="Через запятую" /></label>
               <div class="receipt-variant-controls">
                 <small data-receipt-variant-snapshot>${esc(item.variant_snapshot ? `Фасовка: ${item.variant_snapshot.name}${item.variant_snapshot.codes?.length ? " · " + item.variant_snapshot.codes.join(", ") : ""}` : "")}</small>
                 ${item.product_id ? `<button class="btn btn-secondary btn-xs" type="button" data-receipt-variants-load ${item.variant_loading ? "disabled" : ""}>${item.variant_loading ? "Загрузка…" : item.variant_options ? "Другие размеры" : "Другие размеры"}</button>` : ""}
@@ -778,7 +778,7 @@
               <div class="receipt-price-cell ${item.is_discounted ? "receipt-price-cell-discounted" : ""}">
                 <div class="receipt-known-price-label receipt-price-caption"><span data-receipt-price-label>${esc(window.App.measurements.priceLabel(item, Boolean(item.is_discounted)))}</span>${idx ? esc(getReceiptCurrency(mode)) : '<span data-receipt-currency-slot></span>'}</div>
                 <div class="receipt-price-field">
-                  <input type="text" inputmode="decimal" data-receipt-field="unit_price" ${item.discount_mode ? "readonly" : ""} value="${formatReceiptInputAmount(item.discount_mode && item.is_discounted ? total / (item.quantity || 1) : item.unit_price)}" placeholder="Цена" title="${item.discount_mode ? "Эффективная цена после скидки; итог рассчитывается отдельно" : "Цена покупки в " + esc(getReceiptCurrencyLabel(mode))}" aria-label="Цена позиции" />
+                  <input type="text" inputmode="decimal" data-receipt-field="unit_price" ${item.discount_mode ? "readonly" : ""} value="${formatReceiptInputAmount(item.discount_mode && item.is_discounted ? total / (item.quantity || 1) : item.unit_price)}" placeholder="0,00" title="${item.discount_mode ? "Эффективная цена после скидки; итог рассчитывается отдельно" : "Цена покупки в " + esc(getReceiptCurrencyLabel(mode))}" aria-label="Цена позиции" />
                 </div>
                 <button class="receipt-discount-toggle ${item.is_discounted ? "is-active" : ""}" type="button" data-receipt-discount-toggle="${item.draft_id}" aria-pressed="${item.is_discounted ? "true" : "false"}" aria-expanded="${item.discount_expanded ? "true" : "false"}" aria-label="${receiptDiscountToggleLabel(item)}" title="${receiptDiscountToggleLabel(item)}">${window.App.icons.svg("discount")}</button>
                 <div class="receipt-price-field receipt-regular-price-field ${item.is_discounted || item.discount_expanded ? "" : "hidden"}">
@@ -788,7 +788,7 @@
               </div>
               <div class="receipt-quantity-cell">
                 <span>${esc(window.App.measurements.quantityLabel(item))}</span>
-                <input type="number" step="0.001" min="0" data-receipt-field="quantity" value="${item.quantity || ""}" placeholder="Кол-во" aria-label="Количество позиции" />
+                <input type="number" step="0.001" min="0" data-receipt-field="quantity" value="${item.quantity || ""}" aria-label="Количество позиции" />
               </div>
               <div class="receipt-line-total"><span>Итого</span><strong>${formatReceiptMoney(total, mode)}</strong></div>
               <button class="btn btn-danger receipt-remove-btn ${removeHidden ? "hidden" : ""}" type="button" data-receipt-remove-id="${item.draft_id}" title="Удалить позицию" aria-label="Удалить позицию">×</button>

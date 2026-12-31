@@ -145,6 +145,7 @@ def test_unfinished_receipt_indicator_resumes_review_and_clears_after_save(stati
     p.click('#scanClose')
     for button in (editor,journal):
         expect(button).to_have_text('Продолжить чек')
+        expect(button.locator('span')).to_be_visible()
         assert button.evaluate("b=>getComputedStyle(b,'::after').backgroundColor")== 'rgb(255, 181, 91)'
     # Recording an unrelated simple expense must not discard the waiting receipt.
     p.evaluate("window.App.getRuntimeModule('receipt-scan').saved('create')")

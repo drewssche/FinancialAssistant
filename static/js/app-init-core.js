@@ -811,40 +811,13 @@
         getOperationModal().updateCreatePreview?.();
       });
     }
-    if (el.planRecurrenceWorkdaysOnly && el.planRecurrenceWorkdaysSwitch) {
-      el.planRecurrenceWorkdaysSwitch.addEventListener("click", (event) => {
-        const btn = event.target.closest("button[data-plan-workdays-only]");
-        if (!btn) {
-          return;
-        }
-        el.planRecurrenceWorkdaysOnly.value = (btn.dataset.planWorkdaysOnly || "off") === "on" ? "on" : "off";
-        core.syncSegmentedActive(el.planRecurrenceWorkdaysSwitch, "plan-workdays-only", el.planRecurrenceWorkdaysOnly.value);
-        getOperationModal().updateCreatePreview?.();
-      });
-    }
-    if (el.planRecurrenceMonthEnd) {
-      const syncMonthEndMode = (value) => {
-        if (el.planRecurrenceMonthEnd) {
-          el.planRecurrenceMonthEnd.value = value ? "on" : "off";
-        }
-        if (el.planRecurrenceMonthEndSwitch) {
-          core.syncSegmentedActive(el.planRecurrenceMonthEndSwitch, "plan-month-end", value ? "on" : "off");
-        }
-        const plansFeature = getPlansFeature();
-        const operationModal = getOperationModal();
-        plansFeature.syncPlanRecurrenceUi?.();
-        operationModal.updateCreatePreview?.();
-      };
-      if (el.planRecurrenceMonthEndSwitch) {
-        el.planRecurrenceMonthEndSwitch.addEventListener("click", (event) => {
-          const btn = event.target.closest("button[data-plan-month-end]");
-          if (!btn) {
-            return;
-          }
-          syncMonthEndMode((btn.dataset.planMonthEnd || "off") === "on");
-        });
-      }
-    }
+    el.planRecurrenceWorkdaysOnly?.addEventListener("change", () => {
+      getOperationModal().updateCreatePreview?.();
+    });
+    el.planRecurrenceMonthEnd?.addEventListener("change", () => {
+      getPlansFeature().syncPlanRecurrenceUi?.();
+      getOperationModal().updateCreatePreview?.();
+    });
     if (el.planRecurrenceWeekdays && getPlansFeature().togglePlanWeekday) {
       el.planRecurrenceWeekdays.addEventListener("click", (event) => {
         const btn = event.target.closest("button[data-plan-weekday]");

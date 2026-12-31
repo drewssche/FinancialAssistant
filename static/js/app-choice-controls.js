@@ -58,7 +58,11 @@
   const tip = document.createElement("div");
   tip.className = "receipt-entity-tooltip quick-tip";
   tip.setAttribute("role", "tooltip");
-  const tipTarget = "[data-quick-tip], button.btn-icon[aria-label]";
+  const tipTarget = [
+    "[data-quick-tip]", "button.btn-icon[aria-label]",
+    ":is(.modal,dialog) button:is(.modal-head-icon-btn,.date-input-trigger,.date-step-btn,.bill-toggle)[aria-label]",
+    ":is(.modal,dialog) button[aria-label]:has(> svg:only-child)",
+  ].join(", ");
   let current, originalTitle;
   function hide() {
     if (originalTitle && current && !current.hasAttribute("title")) current.title = originalTitle;

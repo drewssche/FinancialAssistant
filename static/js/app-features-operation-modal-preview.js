@@ -324,8 +324,8 @@
         const recurrenceEnabled = (el.planScheduleMode?.value || "oneoff") === "recurring";
         const frequency = el.planRecurrenceFrequency?.value || "monthly";
         const interval = Math.max(1, Number(el.planRecurrenceInterval?.value || 1));
-        const workdaysOnlyEnabled = String(el.planRecurrenceWorkdaysOnly?.value || "off") === "on";
-        const monthEndEnabled = String(el.planRecurrenceMonthEnd?.value || "off") === "on";
+        const workdaysOnlyEnabled = Boolean(el.planRecurrenceWorkdaysOnly?.checked);
+        const monthEndEnabled = Boolean(el.planRecurrenceMonthEnd?.checked);
         const recurrenceLabel = !recurrenceEnabled
           ? "Разовый"
           : frequency === "weekly"

@@ -169,9 +169,7 @@
   }
 
   .operation-category-picker-row,
-  .debt-due-head,
-  .operation-receipt-head,
-  .item-template-history-meta {
+  .debt-due-head {
     flex-direction: column;
     align-items: stretch;
   }

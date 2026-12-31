@@ -77,11 +77,9 @@
   .operation-extra > .operation-panel-label { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
-  :is(#createModal, #editModal).operation-editor .operation-modal-card { padding: 12px; padding-bottom: 0; }
-  :is(#createModal, #editModal).operation-editor .operation-modal-card > .panel-head { position: relative; top: auto; padding: 4px 12px 8px; margin-bottom: 8px; }
+  :is(#createModal, #editModal).operation-editor .operation-modal-card { padding: 12px var(--space-3) 0; }
+  :is(#createModal, #editModal).operation-editor .operation-modal-card > .panel-head { position: relative; top: auto; padding: 4px var(--space-3) 8px; margin-bottom: 8px; }
   :is(#createModal, #editModal).operation-editor .panel-head h3 { font-size: .95rem; }
-  :is(#createModal, #editModal).operation-editor .modal-card > form { padding-bottom: 12px; }
-  :is(#createModal, #editModal).operation-editor .modal-footer { margin-top: 12px; margin-bottom: 0; }
   :is(#createModal, #editModal).operation-editor .create-modal-grid,
   :is(#createModal, #editModal).operation-editor .edit-modal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :is(#createModal, #editModal).operation-editor :is(#createOperationModeSwitch, #editOperationModeSwitch, #createCategoryField, #editCategoryField, #opAmountCompound, #editAmountCompound) { grid-column: 1 / -1; }
@@ -129,8 +127,6 @@
   :is(#createModal, #editModal).operation-editor .operation-receipt-check input { font-size: .85rem; }
   :is(#createModal, #editModal).operation-editor .operation-summary-column .receipt-summary { display: grid; border: 0; gap: 8px; padding: 0; }
   :is(#createModal, #editModal).operation-editor .operation-summary-column .receipt-summary strong { font-size: 1.05rem; }
-  :is(#createModal, #editModal).operation-editor .modal-footer { position: sticky; bottom: -16px; z-index: 5; background: var(--surface); padding: 12px 0; margin-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
-  :is(#createModal, #editModal).operation-editor .modal-footer > .btn { width: auto; min-width: 200px; min-height: 44px; }
   :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-item-row { padding: 10px; }
 
   :is(#createModal, #editModal).operation-editor :is(#opReceiptFields, #editReceiptFields) .receipt-compact-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 8px; align-content: start; }
@@ -159,7 +155,7 @@
 .receipt-store-options .receipt-store-option:is(:hover, .is-focused, [aria-selected="true"]) { background: var(--surface); border-color: var(--border); }
 .receipt-store-options > .muted-small { display: block; padding: 8px; }
 @media (max-width: 640px) {
-  :is(#createModal, #editModal).operation-editor .operation-modal-card > .panel-head { padding-inline: 12px; }
+  :is(#createModal, #editModal).operation-editor .operation-modal-card > .panel-head { padding-inline: var(--space-3); }
   :is(#createModal, #editModal).operation-editor .modal-head-actions { margin-left: auto; }
   .receipt-store-options .receipt-store-option { min-height: 44px; }
 }
@@ -538,3 +534,53 @@ button[data-purchase-tag] { max-width: 100%; white-space: normal; overflow-wrap:
 #createModal.has-entry-format #createEntryModeSwitch { display: inline-flex; width: auto; padding: 0; border: 0; gap: 6px; background: none; }
 #createModal.has-entry-format .operation-entry .segmented-btn { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--surface); }
 :is(#createModal, #editModal).has-entry-format .operation-item-actions .receipt-scan-entry { margin: 0; height: 44px; }
+
+/* Preserve the same entry controls and focus order for a total and an itemized receipt. */
+#createModal.has-entry-format .modal-footer .operation-entry { margin-right: auto; }
+#createModal.has-entry-format .modal-footer #createEntryModeSwitch { margin: 0; }
+:is(#createModal,#editModal).operation-editor .modal-footer { margin-top: 10px; }
+:is(#createModal,#editModal).operation-editor.is-simple-operation .modal-footer { margin-top: 0; }
+:is(#createModal,#editModal).operation-editor #convertAmountToDiscountReceiptBtn {
+  justify-content: center;
+  flex-basis: var(--dialog-action);
+  padding: 0;
+}
+@media (max-width: 640px) {
+  :is(#createModal,#editModal).operation-editor .operation-item-actions:has(#openReceiptScan:not([hidden],.has-unfinished-receipt)) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 44px;
+    align-items: center;
+  }
+  #createModal.has-entry-format .operation-item-actions:has(#openReceiptScan:not([hidden],.has-unfinished-receipt)) #createOperationModeSwitch {
+    width: 100%; grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  #createModal .operation-item-actions #openReceiptScan:not(.has-unfinished-receipt) {
+    width: 44px; min-width: 44px; padding: 0; justify-content: center;
+  }
+  #createModal #openReceiptScan:not(.has-unfinished-receipt) span { display: none; }
+  #createModal.has-entry-format .operation-item-actions .segmented-btn { padding-inline: 2px; line-height: 1.25; }
+  #createModal.has-entry-format .operation-entry .segmented-btn { padding-inline: 8px; }
+  #createModal .operation-entry #createEntryModeSwitch { max-width: 100%; }
+}
+@media (max-width: 365px) {
+  #createModal.has-entry-format .operation-item-actions .segmented-btn { font-size: .75rem; white-space: normal; }
+}
+#planRecurrenceBlock { min-width: 0; container: schedule / inline-size; }
+#planRecurrenceBlock .plan-recurrence-grid {
+  grid-template-columns: minmax(0,1.5fr) minmax(80px,.5fr) minmax(160px,1fr);
+  gap: 8px;
+  align-items: end;
+}
+#planRecurrenceBlock .plan-recurrence-field { gap: 4px; }
+#planRecurrenceBlock .plan-recurrence-options { display: block; }
+#planRecurrenceBlock .plan-recurrence-options:not(:has(.plan-option:not(.hidden))) { display: none; }
+#planRecurrenceBlock .plan-option {
+  display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: .875rem; cursor: pointer;
+}
+#planRecurrenceBlock .plan-option input { margin: 0; min-height: 20px; width: 20px; height: 20px; }
+#planRecurrenceWeekdays { display: grid; width: 100%; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
+#planRecurrenceWeekdays .segmented-btn { min-width: 0; padding-inline: 0; }
+@container schedule (width < 42rem) {
+  #planRecurrenceBlock .plan-recurrence-grid { grid-template-columns: minmax(76px,1fr) minmax(150px,2fr); }
+  #planRecurrenceBlock .plan-recurrence-field:first-child { grid-column: 1 / -1; }
+}

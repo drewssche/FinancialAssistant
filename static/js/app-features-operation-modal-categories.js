@@ -36,20 +36,6 @@
       return getCategoryMetaById(getSelectedCreateCategoryId());
     }
 
-    function updateCreateCategoryFieldUi() {
-      if (!el.opCategorySearch) {
-        return;
-      }
-      el.opCategorySearch.placeholder = isCreateReceiptMode() ? "Категория по умолчанию" : "Категория";
-    }
-
-    function updateEditCategoryFieldUi() {
-      if (!el.editCategorySearch) {
-        return;
-      }
-      el.editCategorySearch.placeholder = isEditReceiptMode() ? "Категория по умолчанию" : "Категория";
-    }
-
     function openCreateCategoryPopover() {
       if (el.opEntryMode.value === "debt") {
         return;
@@ -365,8 +351,6 @@
 
     return {
       trackCategoryUsage,
-      updateCreateCategoryFieldUi,
-      updateEditCategoryFieldUi,
       openCreateCategoryPopover,
       closeCreateCategoryPopover,
       openEditCategoryPopover,

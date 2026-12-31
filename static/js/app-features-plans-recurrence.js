@@ -3,11 +3,11 @@
     const { el, core } = deps;
 
     function isWorkdaysOnlyEnabled() {
-      return String(el.planRecurrenceWorkdaysOnly?.value || "off") === "on";
+      return Boolean(el.planRecurrenceWorkdaysOnly?.checked);
     }
 
     function isMonthEndModeEnabled() {
-      return String(el.planRecurrenceMonthEnd?.value || "off") === "on";
+      return Boolean(el.planRecurrenceMonthEnd?.checked);
     }
 
     function getMonthEndIso(isoDate) {
@@ -42,24 +42,12 @@
     }
 
     function setMonthEndMode(enabled) {
-      const next = enabled ? "on" : "off";
-      if (el.planRecurrenceMonthEnd) {
-        el.planRecurrenceMonthEnd.value = next;
-      }
-      if (el.planRecurrenceMonthEndSwitch) {
-        core.syncSegmentedActive(el.planRecurrenceMonthEndSwitch, "plan-month-end", next);
-      }
+      if (el.planRecurrenceMonthEnd) el.planRecurrenceMonthEnd.checked = enabled;
       syncMonthEndScheduleDateLock();
     }
 
     function setWorkdaysOnlyMode(enabled) {
-      const next = enabled ? "on" : "off";
-      if (el.planRecurrenceWorkdaysOnly) {
-        el.planRecurrenceWorkdaysOnly.value = next;
-      }
-      if (el.planRecurrenceWorkdaysSwitch) {
-        core.syncSegmentedActive(el.planRecurrenceWorkdaysSwitch, "plan-workdays-only", next);
-      }
+      if (el.planRecurrenceWorkdaysOnly) el.planRecurrenceWorkdaysOnly.checked = enabled;
     }
 
     function getPlanAnchorWeekday() {
@@ -95,6 +83,9 @@
       const enabled = (el.planScheduleMode?.value || "oneoff") === "recurring";
       el.planRecurrenceFields?.classList.toggle("hidden", !enabled);
       const frequency = el.planRecurrenceFrequency?.value || "monthly";
+      const unit = { daily: "дн.", weekly: "нед.", monthly: "мес.", yearly: "лет" }[frequency];
+      const intervalLabel = document.getElementById("planIntervalLabel");
+      if (intervalLabel) intervalLabel.textContent = unit ? "Шаг, " + unit : "Шаг";
       const daily = enabled && frequency === "daily";
       const weekly = enabled && frequency === "weekly";
       const monthly = enabled && frequency === "monthly";

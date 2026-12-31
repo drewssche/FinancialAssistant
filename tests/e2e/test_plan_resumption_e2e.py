@@ -117,7 +117,7 @@ def test_resume_preview_error_prevents_save_and_toggle_off_cancels_resume(static
     expect(page.locator("#planResumeHint")).to_contain_text(state["preview_error"])
     page.click("#submitCreateOperationBtn")
     assert state["updates"] == []
-    page.click('[data-plan-month-end="on"]')
+    page.check("#planRecurrenceMonthEnd")
     page.click('[data-plan-schedule-mode="oneoff"]')
     expect(page.locator("#planResumeFields")).to_be_hidden()
     expect(page.locator("#submitCreateOperationBtn")).to_have_attribute("aria-label", "Сохранить план")
@@ -188,6 +188,7 @@ def test_save_response_does_not_replace_new_plan_form(static_server_url, complet
     page.wait_for_function("typeof window.finishPlanSave === 'function'")
     page.evaluate("window.App.getRuntimeModule('operation-modal').closeCreateModal()")
     page.click("#addPlanCta")
+    page.locator("#createModal .operation-note-details summary").click()
     page.locator("#opNote").fill("Новый несохранённый план")
     page.evaluate("window.finishPlanSave({id: 12, kind: 'expense', original_amount: '2.99', status: 'confirmed', scheduled_date: '2026-08-28'})")
     expect(page.locator("#submitCreateOperationBtn")).to_be_enabled()

@@ -87,6 +87,7 @@ def test_edit_append_and_catalog_tags(catalog_page):
     page.locator("#closeEditModalBtn").click()
     expect(page.locator("#purchaseTagOptions")).to_have_count(0)
     page.evaluate("window.App.getRuntimeModule('catalog-products').openEditor(401)")
+    page.locator("#catalogProductTagDetails:not([open]) summary").click()
     page.locator("#catalogProductTags").click()
     page.get_by_role("option", name="#кофемашина").click()
     expect(page.locator("#catalogProductTags")).to_have_value("кофемашина")

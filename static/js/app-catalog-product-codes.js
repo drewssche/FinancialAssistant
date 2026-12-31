@@ -66,14 +66,14 @@
       host.dataset.codeKey=key;host.replaceChildren();
       sizeFields(host,id,selected);
       const barcode=inputField(host,'barcode','Штрихкод',480);
-      barcode.value=(barcodes.get(key)||variant?.codes||[]).join(', ');barcode.placeholder='Цифры под штрихкодом';
+      barcode.value=(barcodes.get(key)||variant?.codes||[]).join(', ');barcode.placeholder='Можно через запятую';
       barcode.disabled=!data||!key||Boolean(variant?.is_archived)||(selected.local&&!selected.own);
       barcode.oninput=()=>{barcodes.set(key,barcode.value.split(/[\s,;]+/).filter(Boolean));syncBarcode(key,barcode.value,barcode);};
       const sku=inputField(host,'sku','Артикул магазина',160);
       sku.value=retailers.get(id)??data?.offers?.find(o=>Number(o.template_id)===id)?.retailer_code??'';sku.placeholder='Например, 000-42';sku.disabled=!data;
       sku.oninput=()=>retailers.set(id,sku.value);
       const internal=inputField(host,'internal','Внутренние штрихкоды магазина',3300);
-      internal.value=(internals.get(id)??data?.offers?.find(o=>Number(o.template_id)===id)?.internal_codes??[]).join(', ');internal.placeholder='Коды через запятую';internal.disabled=!data;
+      internal.value=(internals.get(id)??data?.offers?.find(o=>Number(o.template_id)===id)?.internal_codes??[]).join(', ');internal.placeholder='Через запятую';internal.disabled=!data;
       internal.oninput=()=>internals.set(id,internal.value.split(/[\s,;]+/).filter(Boolean));
       const productUrl=data?.offers?.find(o=>Number(o.template_id)===id)?.product_url;
       if(productUrl){

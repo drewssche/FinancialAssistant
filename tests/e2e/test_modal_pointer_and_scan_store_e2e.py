@@ -12,6 +12,7 @@ def test_selecting_text_and_releasing_outside_keeps_operation(static_server_url,
     page.goto(static_server_url+'/static/index.html'); _login(page); _ensure_categories_loaded(page)
     if mode == 'create':
         page.click('#addOperationCta')
+        page.locator('#createModal .operation-note-details summary').click()
         field = page.locator('#opNote')
     else:
         page.evaluate("window.App.getRuntimeModule('operation-modal').openEditModal({id:77,kind:'expense',amount:'12.34',currency:'BYN',operation_date:'2026-10-16',note:'Текст'})")

@@ -227,6 +227,11 @@ def test_scan_review_to_unsaved_operation(static_server_url,page_with_receipt_ap
     start(page,static_server_url,width);stub(page);upload(page)
     page.screenshot(path=f'/tmp/fa-ocr-crop-{width}.png')
     page.click('#scanRun');expect(page.locator('#scanReview')).to_be_visible()
+    expect(page.locator('#scanDiscountReview')).to_have_js_property('open', False)
+    expect(page.locator('#scanDiscountLabel')).to_contain_text('0,50 BYN')
+    page.click('#scanDiscountLabel')
+    expect(page.locator('#scanPrintedDiscount')).to_be_visible()
+    page.click('#scanDiscountLabel')
     expect(page.locator('#scanRows .scan-row')).to_have_count(2)
     expect(page.locator('#scanTransfer')).to_be_disabled()
     expect(page.get_by_role('button',name='Перенести в черновик')).to_be_visible()
@@ -509,6 +514,7 @@ def test_green_receipt_discount_review(static_server_url, page_with_receipt_api_
     expect(page.locator('#scanGrossSum')).to_have_text('39,93 BYN')
     expect(page.locator('#scanDiscountSum')).to_have_text('2,76 BYN')
     expect(page.locator('#scanPaidSum')).to_have_text('37,17 BYN')
+    expect(page.locator('#scanDiscountReview')).to_have_js_property('open', True)
     expect(page.locator('#scanDiscountStatus')).to_contain_text('расхождение 0,01 BYN')
     page.check('#scanConfirmed')
     expect(page.locator('#scanTransfer')).to_be_disabled()
@@ -564,6 +570,10 @@ def test_green_receipt_discount_review(static_server_url, page_with_receipt_api_
     assert item['discount_mode'] == 'amount' and float(item['discount_value']) == .27
     assert float(item['regular_unit_price']) == 19.63 and float(item['quantity']) == .198
     page.click('#openReceiptScan')
+    # Returning to the same draft keeps the previously opened breakdown.
+    expect(page.locator('#scanDiscountReview')).to_have_js_property('open', True)
+    expect(page.locator('#scanDiscountLabel')).to_contain_text('2,76 BYN')
+    expect(page.locator('#scanPrintedDiscount')).to_be_visible()
     expect(page.locator('#scanDiscountStatus')).to_contain_text('Скидка совпадает с чеком')
     expect(page.locator('#scanPrintedDiscount')).to_have_value('2.76')
     page.click('#scanClose')

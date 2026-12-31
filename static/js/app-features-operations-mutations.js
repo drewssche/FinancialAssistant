@@ -389,7 +389,11 @@
 
     async function deleteOperationFlow(item) {
       core.runDestructiveAction({
-        confirmMessage: "Удалить операцию?",
+        confirmTitle: "Удалить операцию №" + item.id + "?",
+        confirmMessage: [
+          item.category_name, item.operation_date && core.formatDateRu(item.operation_date),
+          item.amount != null && core.formatMoney(item.original_amount ?? item.amount, {currency: item.currency}),
+        ].filter(Boolean).join(" · ") || "Операция будет удалена.",
         doDelete: async () => {
           await core.requestJson(`/api/v1/operations/${item.id}`, {
             method: "DELETE",

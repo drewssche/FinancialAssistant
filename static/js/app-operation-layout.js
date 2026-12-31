@@ -38,19 +38,28 @@
     });
     const exchange = form.querySelector('[data-entry-mode="currency"]');
     return (simple, regular, view, reset) => {
-      fields.hidden = details.hidden = !simple;
+      const plan = mode === 'create' && window.App.state.createFlowMode === 'plan';
+      fields.hidden = !simple;
+      details.hidden = !(simple || plan);
       actions.hidden = !regular;
       const scan = byId(mode === 'create' ? 'openReceiptScan' : 'openSavedReceiptScan');
       if (regular) {
         if (form.firstElementChild !== actions) form.prepend(actions);
         if (format.parentElement !== actions) actions.prepend(format);
         if (scan && scan.parentElement !== actions) actions.append(scan);
-        if (view.entry) view.extra.after(view.entry);
+        if (view.entry) view.modal.querySelector('.modal-footer').prepend(view.entry);
       } else {
         formatAnchor.after(format);
         if (scan && actions.contains(scan)) form.before(scan);
       }
       if (exchange) exchange.textContent = regular ? 'Обмен валюты' : 'Валюта';
+      if (simple || plan) {
+        view.extra.before(details);
+        view.noteLabel.append(byId(prefix + 'Note'));
+        details.append(view.noteLabel, byId(prefix + 'TagsField'));
+        if (reset) details.open = Boolean(byId(prefix + 'Note').value.trim() || byId(prefix + 'Tags').value.trim());
+        if (plan && !view.modal.classList.contains('is-receipt-editor')) view.sidebar.remove();
+      }
       if (!simple) {
         for (const {control, anchor} of slots) anchor.after(control);
         return;
@@ -60,10 +69,6 @@
       fields.querySelector('.basic-category').append(view.category);
       fields.querySelector('.basic-date-controls').prepend(date);
       for (const option of view.currency.options) option.label = option.value;
-      view.extra.before(details);
-      view.noteLabel.append(byId(prefix + 'Note'));
-      details.append(view.noteLabel, byId(prefix + 'TagsField'));
-      if (reset) details.open = Boolean(byId(prefix + 'Note').value.trim() || byId(prefix + 'Tags').value.trim());
       view.sidebar.remove();
     };
   }
@@ -115,7 +120,7 @@
     receipt.append(check);
     const store = document.createElement('div');
     store.className = 'receipt-store';
-    store.innerHTML = `<span>Магазин</span><input data-receipt-store="${mode}" aria-label="Магазин чека" placeholder="Выбрать или ввести магазин" autocomplete="off">`;
+    store.innerHTML = `<span>Магазин</span><input data-receipt-store="${mode}" aria-label="Магазин чека" placeholder="Поиск или новое название" autocomplete="off">`;
     const storeInput = store.querySelector('input');
     const storeRow = document.createElement('div'); storeRow.className = 'receipt-store-input-row';
     store.append(storeRow); storeRow.append(storeInput);
@@ -183,12 +188,12 @@
       if (currency.title === 'Валюта всего чека') currency.title = '';
       categoryAnchor.after(category);
     }
-    byId(`${prefix}Amount`).placeholder = receipt ? (desktop.matches ? 'Необязательно' : 'Сумма в бумажном чеке (необязательно)') : 'Сумма';
     if (reset) { view.previewDetails.hidden = true; view.syncPreview(); }
     const plan = mode === 'create' && window.App.state.createFlowMode === 'plan';
     const simple = operation && !receipt && !plan && !modal.classList.contains('editing-debt-movement');
     const regular = simple || (receipt && !plan);
     modal.classList.toggle('is-simple-operation', simple);
+    modal.classList.toggle('is-plan-editor', plan);
     if (mode === 'create' && byId('openReceiptScan')) byId('openReceiptScan').hidden = !operation || plan;
     const tagsField = byId(`${prefix}TagsField`);
     tagsField.hidden = !operation || modal.classList.contains("editing-debt-movement");
@@ -221,6 +226,11 @@
     }
     modal.classList.toggle('has-entry-format', regular);
     view.simpleForm(simple, regular, view, reset);
+    // These inputs move between labeled and unlabeled slots as the mode and width change.
+    byId(prefix + 'Amount').placeholder = receipt ? 'Необязательно' : simple ? '0,00' : 'Сумма';
+    byId(prefix + 'CategorySearch').placeholder = receipt ? 'Категория по умолчанию' : simple ? 'Название или тег' : 'Категория';
+    if (view.noteLabel.contains(note)) note.removeAttribute('placeholder');
+    else note.placeholder = 'Комментарий';
     window.App.entryHistory.editor(mode);
   }
   desktop.addEventListener('change', () => {

@@ -36,21 +36,21 @@
             <button type="button" class="btn btn-secondary btn-icon" data-date-step-target="scanDate" data-date-step="today" title="Сегодня" aria-label="Сегодня">${icons.svg('calendarToday')}</button>
           </div>
         </div>
-        <label class="field"><span>Магазин</span><input id="scanShop" maxlength="160" placeholder="Выбрать или ввести магазин" autocomplete="off" required></label>
+        <label class="field"><span>Магазин</span><input id="scanShop" maxlength="160" placeholder="Поиск или новое название" autocomplete="off" required></label>
       </div>
       <label class="field"><span>Итого по чеку</span><input id="scanTotal" inputmode="decimal" aria-describedby="scanMathHint" required></label><div class="field"><span>Валюта</span><select id="scanCurrency" data-choices="Валюта чека"><option>BYN</option><option>RUB</option><option>USD</option><option>EUR</option></select></div></div>
-    <section id="scanDiscountReview" aria-label="Сверка скидок" hidden>
+    <details id="scanDiscountReview" aria-label="Сверка скидок" hidden>
+      <summary id="scanDiscountLabel">Скидки</summary>
       <dl class="scan-discount-totals">
         <div><dt>До скидок</dt><dd id="scanGrossSum"></dd></div>
         <div><dt>Скидки по позициям</dt><dd id="scanDiscountSum"></dd></div>
         <div><dt>К оплате по позициям</dt><dd id="scanPaidSum"></dd></div>
       </dl>
-      <details><summary id="scanDiscountStatus" aria-live="polite">Сверить со строкой «Итого скидка»</summary>
+      <div id="scanDiscountStatus" aria-live="polite">Сверить со строкой «Итого скидка»</div>
         <label class="field"><span>«Итого скидка» с чека</span><input id="scanPrintedDiscount" inputmode="decimal" placeholder="Не указано" aria-describedby="scanDiscountStatus"></label>
-      </details>
       <button type="button" class="btn btn-secondary" id="scanFillDiscount" hidden></button>
-    </section>
-    <div class="scan-review-toolbar"><strong>Позиции</strong><button type="button" id="scanShowPhoto" class="btn btn-secondary" aria-haspopup="dialog">Посмотреть чек</button>${iconButton('scanAddRow','plus','Добавить строку')}${iconButton('scanShowText','receipt','Распознанный текст')}<button type="button" id="scanNextIssue" class="btn btn-secondary" hidden></button></div>
+    </details>
+    <div class="scan-review-toolbar"><strong>Позиции</strong><button type="button" id="scanShowPhoto" class="btn btn-secondary" aria-haspopup="dialog" aria-label="Посмотреть чек">Фото</button>${iconButton('scanAddRow','plus','Добавить строку')}${iconButton('scanShowText','receipt','Распознанный текст')}<button type="button" id="scanNextIssue" class="btn btn-secondary" hidden></button></div>
     <div id="scanEmptyRows" hidden><p>Позиции не найдены. Их можно добавить вручную кнопкой «+».</p><button type="button" id="scanRetry" class="btn btn-secondary">${icons.svg('refresh')}Распознать ещё раз</button><button type="button" id="scanRetryCancel" class="btn btn-secondary" hidden>Отменить распознавание</button><p id="scanRetryStatus" class="muted-small" role="status"></p></div>
     <p class="sr-only" id="scanMathHint">Можно вводить вычисления: 7,11 − 0,71 · Enter — получить результат.</p><div id="scanRows"></div>
     <p id="scanArithmetic" role="status"></p><div id="scanReplaceOperation" class="scan-toolbar" hidden><span>Заменить заполненные поля операции данными этого чека?</span>${iconButton('scanReplaceYes','save','Заменить данные операции')}${iconButton('scanReplaceNo','close','Оставить операцию')}</div><label class="scan-confirm"><input id="scanConfirmed" type="checkbox">Проверил дату, магазин, валюту и позиции</label>
@@ -61,7 +61,7 @@
     <section id="scanSubmission" hidden><strong id="scanSubmissionReceipt"></strong><p id="scanSubmissionMessage" role="status"></p><button type="button" id="scanSubmitRetry" class="btn btn-primary">Повторить сохранение</button></section>
     <p id="scanStatus" class="muted-small" role="status"></p><footer id="scanRunBar"><button id="scanCancel" type="button" class="btn btn-secondary btn-icon" aria-label="Отменить распознавание" title="Отменить распознавание" hidden>${icons.svg("close")}</button><button id="scanRun" type="button" class="btn btn-primary btn-icon" aria-label="Распознать чек" title="Распознать чек" disabled>${icons.svg("receipt")}</button></footer>
     <dialog id="scanPhotoDialog" class="choice-dialog" aria-labelledby="scanPhotoTitle"><header><h3 id="scanPhotoTitle">Фото чека</h3>${iconButton('scanPhotoClose','close','Вернуться к позициям')}</header></dialog>
-    <dialog id="scanTextDialog" class="choice-dialog task-dialog"><header><h3>Распознанный текст</h3>${iconButton('scanTextClose','close','Закрыть текст')}</header><div class="segmented" id="scanTextModes"><button type="button" class="segmented-btn active" data-text-mode="edited">Уточнённый</button><button type="button" class="segmented-btn" data-text-mode="original">Исходный</button></div><textarea id="scanText" rows="15" maxlength="80000" aria-label="Распознанный текст"></textarea><button id="scanReparse" class="btn btn-primary btn-icon" type="button" aria-label="Разобрать исправленный текст" title="Разобрать исправленный текст">${icons.svg("refresh")}</button></dialog>`;
+    <dialog id="scanTextDialog" class="choice-dialog task-dialog" aria-labelledby="scanTextTitle"><header><h3 id="scanTextTitle">Распознанный текст</h3>${iconButton('scanTextClose','close','Закрыть текст')}</header><div class="segmented" id="scanTextModes"><button type="button" class="segmented-btn active" data-text-mode="edited">Уточнённый</button><button type="button" class="segmented-btn" data-text-mode="original">Исходный</button></div><textarea id="scanText" rows="15" maxlength="80000" aria-label="Распознанный текст"></textarea><button id="scanReparse" class="btn btn-primary btn-icon" type="button" aria-label="Разобрать исправленный текст" title="Разобрать исправленный текст">${icons.svg("refresh")}</button></dialog>`;
   document.body.append(dialog);
   dialog.querySelectorAll("select[data-choices]").forEach(window.App.fixedChoices.sync);
   const scrollNav = node('scanScrollNav');
@@ -370,7 +370,6 @@
       if(token!==generation)return;
       const remote=node('scanEngine').value==='rapid';
       prepared=window.App.receiptScanImage.prepare(source,points,{enhance:!remote||retry,compact:retry&&!remote});
-      const started=performance.now();
       job=window.App.receiptScanEngine[remote?'recognizeRemote':'recognize'](prepared,p=>{if(token===generation)report(remote?'Распознавание на сервере… Это может занять до 90 секунд.':p===null?'Загрузка движка… В первый раз потребуется несколько мегабайт.':`Распознавание: ${p}%`);});
       const result=await job.promise;if(token!==generation||!result)return;
       if(!retry||result.text.trim()){
@@ -381,7 +380,7 @@
       // Keep the higher-resolution review photo when retrying at a different OCR scale.
       if(!retry){canvas.width=prepared.width;canvas.height=prepared.height;canvas.getContext('2d').drawImage(prepared,0,0);}
       if(retry)report(draft.rows.length?'':'Позиции снова не найдены. Попробуйте изменить границы фото или выбрать другой способ распознавания.');
-      status(`Черновик за ${((performance.now()-started)/1000).toFixed(1)} с. Проверьте каждую строку: OCR может ошибаться.`);
+      status('');
     }catch(e){if(token===generation)report(e.message||'Не удалось распознать. Повторите попытку или введите чек вручную.');}
     finally{if(prepared){prepared.width=prepared.height=1;}if(token===generation){job=null;setBusy(false);}}
   }
@@ -403,7 +402,7 @@
     }
     payment.reset(draft.receipt_adjustments, draft.review_payment);
     node('scanPrintedDiscount').value=decimal(draft.printed_discount);
-    node('scanDiscountReview').querySelector('details').open=false;
+    node('scanDiscountReview').open=false;
     node('scanReview').hidden=false;node('scanConfirmed').checked=false;renderRows();validate();
   }
   function setCatalogOpen(list, open){
@@ -444,7 +443,7 @@
   node('scanNextIssue').onclick = () => {
     const indexes = draft.rows.map((row, index) => rowsWithIssues.has(row) ? index : -1).filter(index => index >= 0);
     if (!indexes.length) {
-      node('scanDiscountReview').querySelector('details').open = true;
+      node('scanDiscountReview').open = true;
       node('scanPrintedDiscount').focus({preventScroll:true});
       node('scanPrintedDiscount').scrollIntoView({block:'center'});
       return;
@@ -463,7 +462,7 @@
     node('scanRows').replaceChildren();
     draft.rows.forEach((row,index)=>{
       const el=document.createElement('details');el.className='scan-row';
-      el.innerHTML=`<div class="scan-name"><label class="field"><span>Товар ${index+1}</span><input data-scan-field="name" maxlength="160" placeholder="Найти или ввести товар" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="scanCatalog${index}" required></label><div id="scanCatalog${index}" class="scan-catalog-list receipt-name-picker app-popover hidden" role="listbox" hidden></div></div><div class="scan-row-actions">${iconButton('', 'trash', 'Удалить позицию '+(index+1))}</div><div class="scan-match"></div><div class="scan-codes-host"></div><div class="field scan-category"><span>Категория</span><select data-scan-category aria-label="Категория позиции"></select></div><label class="field scan-brand"><span>Бренд</span><select data-scan-brand aria-label="Бренд товара"></select></label><div class="scan-sale-units" role="group" aria-label="Единица цены и количества"></div><div class="scan-catalog-reference" role="status" hidden></div><div class="scan-row-numbers">${[['price','Цена за ед.'],['quantity','Кол-во'],['discount','Скидка на всю позицию'],['total','Оплачено']].map(([field,label])=>`<label class="field"><span>${label}</span><input data-scan-field="${field}" inputmode="decimal" aria-describedby="scanMathHint" required></label>`).join('')}</div><p class="scan-row-calculation muted-small" hidden></p><p class="scan-row-error scan-error" id="scanRowError${index}" role="status" hidden></p><div class="field scan-discount-type"><span>Тип скидки</span><select data-scan-field="discount_type" data-choices="Тип скидки"><option value="promo">Акция</option><option value="loyalty_points">Баллы</option><option value="coupon">Купон</option></select></div>`;
+      el.innerHTML=`<div class="scan-name"><label class="field"><span>Товар ${index+1}</span><input data-scan-field="name" maxlength="160" placeholder="Найти или ввести название" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="scanCatalog${index}" required></label><div id="scanCatalog${index}" class="scan-catalog-list receipt-name-picker app-popover hidden" role="listbox" hidden></div></div><div class="scan-row-actions">${iconButton('', 'trash', 'Удалить позицию '+(index+1))}</div><div class="scan-match"></div><div class="scan-codes-host"></div><div class="field scan-category"><span>Категория</span><select data-scan-category aria-label="Категория позиции"></select></div><label class="field scan-brand"><span>Бренд</span><select data-scan-brand aria-label="Бренд товара"></select></label><div class="scan-sale-units" role="group" aria-label="Единица цены и количества"></div><div class="scan-catalog-reference" role="status" hidden></div><div class="scan-row-numbers">${[['price','Цена за ед.'],['quantity','Кол-во'],['discount','Скидка на всю позицию'],['total','Оплачено']].map(([field,label])=>`<label class="field"><span>${label}</span><input data-scan-field="${field}" inputmode="decimal" aria-describedby="scanMathHint" required></label>`).join('')}</div><p class="scan-row-calculation muted-small" hidden></p><p class="scan-row-error scan-error" id="scanRowError${index}" role="status" hidden></p><div class="field scan-discount-type"><span>Тип скидки</span><select data-scan-field="discount_type" data-choices="Тип скидки"><option value="promo">Акция</option><option value="loyalty_points">Баллы</option><option value="coupon">Купон</option></select></div>`;
       const fields = document.createElement('div');
       fields.className = 'scan-row-fields';
       fields.append(...el.children);
@@ -714,6 +713,14 @@
       draft.total > 0 && totals.gross > draft.total + discount);
     if (panel.hidden) return;
     const amount = cents => cents == null ? '—' : moneyFormat.format(cents / 100) + ' ' + currency;
+    // Keep the user's expansion while editing. A new discrepancy must always be visible.
+    const review = invalid || mismatch || totals.discount == null || totals.paid == null ||
+      draft.total == null || totals.paid - discount !== draft.total;
+    if (review) panel.open = true;
+    const label = node('scanDiscountLabel');
+    label.textContent = review ? 'Проверить скидки' :
+      (discount ? 'Скидки по позициям' : 'Скидки') + ' · ' + (totals.discount ? '−' : '') + amount(totals.discount);
+    label.classList.toggle('scan-error', invalid || mismatch);
     node('scanGrossSum').textContent = amount(totals.gross);
     node('scanDiscountSum').textContent = amount(totals.discount);
     node('scanPaidSum').textContent = amount(totals.paid);
@@ -810,7 +817,7 @@
     next.title = count ? 'Перейти к следующей позиции с ошибкой' : 'Сверить общую скидку с чеком';
     dialog.classList.toggle('has-positions', draft.rows.length > 0);
     node('scanEmptyRows').hidden=draft.rows.length>0;
-    summary.textContent=globalErrors.length?globalErrors.join(' · '):errors.length?'':'Суммы сходятся. Сверьте названия и цифры с фото.';
+    summary.textContent=globalErrors.length?globalErrors.join(' · '):errors.length?'':'Суммы сходятся';
     summary.hidden=!summary.textContent||(!draft.rows.length&&!draft.unsupported);summary.classList.toggle('scan-error',!!globalErrors.length);
     const submit=node('scanTransfer');
     const own = ownAmount();
@@ -1060,6 +1067,8 @@
   node('scanReplaceNo').onclick=()=>{node('scanReplaceOperation').hidden=true;};
   const button=document.createElement('button');button.type='button';button.id='openReceiptScan';button.className='btn btn-secondary receipt-scan-entry';
   button.innerHTML=icons.svg('receipt')+'<span>Сканировать чек</span>';
+  button.dataset.quickTip='';
+  button.setAttribute('aria-label','Сканировать чек');
   button.onclick=()=>open('create');
   node('createOperationForm').before(button);
   const savedButton=document.createElement('button');savedButton.type='button';savedButton.id='openSavedReceiptScan';savedButton.className='btn btn-secondary receipt-scan-entry';
@@ -1112,6 +1121,7 @@
     for(const entry of [button,node('scanReceiptCta')]){
       entry.querySelector('span').textContent=label;
       entry.classList.toggle('has-unfinished-receipt',awaiting||draftReady);
+      entry.setAttribute('aria-label',label);
       entry.title=hint;
     }
   }

@@ -1,0 +1,162 @@
+/* Dialog surfaces follow the journal's controls. Size by content, scroll only long forms. */
+.modal-card, dialog {
+  --dialog-gap: 10px;
+  --dialog-action: 42px;
+  overscroll-behavior: contain;
+}
+/* Native dialogs in the top layer use the same surface tokens, including nested pickers. */
+dialog[open] {
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+dialog[open]::backdrop { background: var(--shade); }
+dialog[open] > header { gap: var(--dialog-gap); align-items: center; }
+dialog[open] > header > :is(h2,h3,div) { min-width: 0; overflow-wrap: anywhere; }
+dialog[open] > header > .btn-icon { flex: 0 0 var(--dialog-action); }
+.modal-card > .panel-head.row.between {
+  display: flex;
+  align-items: center;
+  flex-flow: row nowrap;
+  gap: var(--dialog-gap);
+  margin-bottom: 12px;
+}
+.modal-card > .panel-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.modal-card > .panel-head > :is(.modal-head-actions, .modal-close-btn) {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.modal-card > .panel-head .modal-head-actions { width: auto; gap: 6px; flex-flow: row nowrap; }
+.modal-card > .modal-footer { gap: 8px; align-items: center; }
+.modal-card .modal-footer > .btn-icon:only-child { margin-left: auto; }
+.modal-card > .category-modal-form { gap: var(--dialog-gap); }
+.modal-card .field > label { color: var(--muted); font-size: .8125rem; }
+.modal-card :where(h3, .subtitle, .muted-small, .repayment-counterparty) { overflow-wrap: anywhere; }
+.modal-card :where(.segmented, .choice-strip) { max-width: 100%; }
+.modal-card .operation-note-details { font-size: .875rem; min-width: 0; }
+.modal-card .operation-note-details summary { line-height: 20px; padding: 12px 0; }
+.modal-card .operation-note-details:not([open]) > :not(summary) { display: none; }
+#confirmModal .modal-card { width: min(440px, 100%); }
+#confirmText { margin: 10px 0 16px; font-size: .9375rem; line-height: 1.45; color: var(--text-secondary); }
+#confirmModal .confirm-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#confirmModal .confirm-actions .btn { width: 100%; min-width: 0; padding-inline: 8px; white-space: normal; height: auto; }
+#confirmModal .confirm-actions .btn:only-child { grid-column: 1 / -1; }
+@media (max-width: 640px), (pointer: coarse) {
+  .modal-card, dialog { --dialog-action: 44px; }
+  .modal-card button.modal-head-icon-btn, .modal-card .panel-head button.modal-close-btn,
+  :is(#createModal, #editModal).operation-editor .modal-head-actions > button,
+  dialog[open] button.btn-icon {
+    width: 44px; min-width: 44px; min-height: 44px; height: 44px;
+    flex: 0 0 44px; padding: 0;
+  }
+  .modal-card .confirm-actions button, .modal-card .segmented-btn, .modal-card .repayment-preset-row button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 640px) {
+  #confirmModal .modal-card { width: 100%; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .modal-card .panel-head.row.between > .modal-head-actions { flex-wrap: nowrap; }
+  .modal-card .panel-head.row.between > .modal-close-btn { max-width: 44px; }
+  .modal-card > .panel-head.row.between { gap: 6px; margin-bottom: 10px; }
+  .modal-card > .modal-footer { margin-top: 10px; }
+  .modal-card > .category-modal-form input:not([type=checkbox],[type=radio],[type=file]),
+  .modal-card > .category-modal-form select { min-height: 44px; }
+  .modal-card .btn.modal-main-cta:not(.btn-icon) { width: auto; }
+  dialog[open] > header h3 { font-size: 1.0625rem; overflow-wrap: anywhere; }
+}
+/* Short viewports (including a raised keyboard) must leave room to edit. */
+@media (max-height: 480px) {
+  .modal-card > .panel-head.row.between { position: static; }
+  .modal-card { scroll-padding-top: 10px; }
+}
+
+/* Match the same direction, amount and balance at every debt entry point. */
+.modal-card .repayment-head.row.between {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,auto);
+  gap: 8px; align-items: center;
+}
+.repayment-head > div { min-width: 0; }
+.repayment-head .repayment-outstanding { justify-items: end; text-align: end; overflow-wrap: anywhere; }
+.modal-card .repayment-delta-box { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; overflow-wrap: anywhere; }
+.repayment-delta-box > :is([id],label) { grid-column: 1/-1; }
+.modal-card .repayment-preset-row { grid-template-columns: 1fr 1fr 1.35fr; gap: 6px; }
+.modal-card .repayment-preset-row .btn { padding-inline: 6px; }
+.modal-card .fx-policy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.modal-card .currency-exchange-rate {
+  display: grid; grid-column: 1/-1; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: end; gap: 6px 10px;
+}
+.currency-exchange-rate .field { min-width: 0; }
+.currency-exchange-rate .money-input-wrap { width: 100%; }
+.currency-exchange-rate #currencyTradeRateOrigin { overflow-wrap: anywhere; }
+.currency-exchange-rate #currencyUsePriorRate { grid-column: 1/-1; width: fit-content; white-space: normal; }
+
+/* Long lists keep the available height. Short histories don't reserve empty rows. */
+:is(#itemTemplateHistoryMeta,#operationReceiptMeta) { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+#operationReceiptItems .operation-receipt-head {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  align-items: center; gap: 6px;
+}
+#operationReceiptItems .operation-receipt-brand { max-width: 100%; }
+#operationReceiptItems .receipt-price-stack { max-width: 43vw; }
+#operationReceiptItems .operation-receipt-total { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.modal-card .debt-history-head .row.between { align-items: center; }
+.modal-card .debt-history-head .debt-direction-pill { flex-shrink: 0; }
+.modal-card .repayment-head strong { font-variant-numeric: tabular-nums; }
+
+/* Shared with catalog, manual receipts and the scanner, sized by the actual field. */
+.measurement-editor { container: units / inline-size; }
+@container units (width < 34rem) {
+  .measurement-sale .measurement-units { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); }
+  .measurement-sale .measurement-unit { grid-column: span 3; }
+  .measurement-sale .measurement-unit:nth-child(-n+3) { grid-column: span 4; }
+  .measurement-size { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; }
+  .measurement-size .measurement-units { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-column: 1/-1; }
+  .measurement-size > .btn-icon { grid-row: 1; grid-column: 2; }
+  .measurement-size > .field { min-width: 0; max-width: none; }
+  .measurement-units .measurement-unit.btn { min-width: 0; width: 100%; padding-inline: 2px; min-height: 44px; }
+}
+
+/* The short labels differ in length. Keep three options on a single balanced line. */
+.modal-card .choice-strip[data-choice-for=bulkOpKind] > .segmented,
+.modal-card .choice-strip[data-choice-for=catalogProductPriceMode] > .segmented {
+  grid-auto-flow: row;
+  grid-template-columns: 1.2fr 1fr .9fr;
+}
+.modal-card .choice-strip[data-choice-for=catalogProductPriceMode] > .segmented { grid-template-columns: 1fr .7fr 1.48fr; }
+.modal-card .choice-strip:is([data-choice-for=bulkOpKind],[data-choice-for=catalogProductPriceMode]) > .segmented > .segmented-btn {
+  grid-column: auto; padding-inline: 2px;
+}
+@container choices (width < 24rem) {
+  :is([data-choice-for=bulkOpKind],[data-choice-for=catalogProductPriceMode]) > .segmented .segmented-btn { font-size: .75rem; }
+}
+@container choices (width < 23rem) {
+  .receipt-code-line .choice-strip > .segmented {
+    grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@container units (width < 18rem) {
+  .measurement-sale .measurement-unit.btn { font-size: .75rem; }
+  .measurement-sale .measurement-unit:first-child { grid-column: span 5; }
+  .measurement-sale .measurement-unit:nth-child(2) { grid-column: span 3; }
+}
+#editCategoryGroupSearch, #categoryGroupSearch { width: 100%; }
+.modal-card > .panel-head .modal-head-icon-btn.btn {
+  width: var(--dialog-action); height: var(--dialog-action);
+  min-width: var(--dialog-action); min-height: var(--dialog-action);
+  flex: 0 0 var(--dialog-action); padding: 0;
+}
+@media (max-width: 365px) {
+  #createModal.has-entry-format #createOperationModeSwitch > .segmented-btn { font-size: min(.75rem, 12px); }
+  #confirmModal .confirm-actions .btn { font-size: .8125rem; padding-inline: 4px; }
+  #scanReview .scan-review-toolbar strong { font-size: .875rem; }
+  #scanReview .scan-review-toolbar .btn { padding-inline: 4px; }
+}
+
+@media (max-width: 440px) {
+  .modal-card .watch-connect-modes:has([data-watch-method=code]) {
+    display: grid; grid-template-columns: .8fr 1.3fr 1fr; width: 100%; gap: 2px;
+  }
+  .modal-card .watch-connect-modes .segmented-btn {
+    min-width: 0; padding-inline: 2px; font-size: .75rem; white-space: normal;
+  }
+}

@@ -217,3 +217,21 @@
   .scan-row { scroll-margin-top: 105px; }
   .scan-row-summary { min-height: 44px; }
 }
+
+/* The review column can be narrow even next to a large desktop photo. */
+#scanReview .scan-meta { container: scan-meta / inline-size; }
+#scanReview [data-choice-for=scanCurrency] .segmented-btn { white-space: nowrap; }
+@container scan-meta (width < 36rem) {
+  #scanReview .scan-meta > .field, #scanReview .scan-meta > .bill-heading { grid-column: 1/-1; }
+  #scanReview .scan-meta > .field > span { display: none; }
+  #scanReview .bill-heading > .field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 8px; }
+  #scanReview .scan-meta > .bill-heading { align-items: center; }
+}
+#scanDiscountReview { margin-top: 8px; padding: 0 10px; }
+#scanDiscountLabel { padding-block: 12px; font-size: .875rem; line-height: 20px; font-weight: 550; cursor: pointer; }
+#scanDiscountReview[open] { padding-bottom: 10px; }
+#scanDiscountReview #scanDiscountStatus { cursor: auto; }
+#scanReview .scan-review-toolbar { margin-top: 8px; }
+#scanRows .scan-row:not([open]) { padding-block: 6px; margin-bottom: 8px; }
+#scanArithmetic:not(.scan-error) { color: var(--text-positive); font-size: .875rem; margin: 6px 0; }
+#scanReview .scan-confirm { align-items: center; min-height: 44px; margin: 4px 0 8px; font-size: .875rem; }

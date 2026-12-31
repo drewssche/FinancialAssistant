@@ -495,6 +495,7 @@
     window.App.getRuntimeModule?.("activity")?.configureActivityButton?.(el.catalogProductActivityBtn, product ? "catalog_product" : null, product?.id);
     if (el.catalogProductModalTitle) el.catalogProductModalTitle.textContent = product ? product.name : "Новый товар";
     if (el.catalogProductName) el.catalogProductName.value = product?.name || "";
+    document.getElementById("catalogProductTagDetails").open = Boolean(product?.tags?.length);
     document.getElementById("catalogProductTags").value = (product?.tags || []).join(", ");
     document.getElementById("catalogProductTagLinks").innerHTML = window.App.purchaseTags.chips(product?.tags);
     el.catalogProductSaleUnit.value = product?.sale_unit || "";
